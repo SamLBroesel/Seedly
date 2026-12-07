@@ -33,5 +33,5 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | 2       | PWA: Offline-Start (Precache), Update-Hinweis, Speicherstatus (P02)                          | P02 bestanden (2026-12-07)                                   |
 | 3       | Lokale DB (Dexie) mit atomarer Outbox, Bestandsseite `#/bestand` (P03)                       | P03 bestanden (2026-12-07)                                   |
 | 4       | Schema v2 (Bewegung mit Richtung), Sicherung vor Migration, Fehlerpfade (P04)                | P04 bestanden (2026-12-07)                                   |
-| 5       | Sync-Engine mit Fake-Provider (P07–P10, P13, P15 automatisiert), Konfliktliste               | automatisiert grün; real mit Dropbox in Schritt 7            |
-| 7       | DropboxProvider, Sync-Karte auf `#/bestand`, Beitritt, Fehler-Simulation (P07–P10, P13, P15) | automatisiert grün; Gerätetest durch Auftraggeber offen      |
+| 5       | Sync-Engine mit Fake-Provider (P07–P10, P13, P15 automatisiert), Konfliktliste               | automatisiert grün; real siehe Schritt 7                     |
+| 7       | DropboxProvider, Sync-Karte auf `#/bestand`, Beitritt, Fehler-Simulation (P07–P10, P13, P15) | P07–P10, P13, P15 bestanden (2026-12-07)                     |
