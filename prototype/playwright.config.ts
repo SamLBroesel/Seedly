@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: 'e2e',
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  // Lokal begrenzt: Mehr parallele Chrome-Instanzen führten zu Zeitüberschreitungen beim Seitenaufbau.
+  ...(process.env.CI ? {} : { workers: 2 }),
   reporter: process.env.CI ? 'github' : 'list',
   use: {
     baseURL: `http://localhost:${port}${base}`,

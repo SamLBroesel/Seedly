@@ -1,10 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
+import { currentDatabaseVersion as target } from '../src/data/db';
 import { buildV1Fixture, seedV1Database } from '../src/data/testing/seedV1';
 import { expect, test } from './fixtures';
 
-// P04: Eine von Build 9264c9f (Schema v1) hinterlassene Datenbank wird beim Start auf v2 gehoben.
+// P04: Eine von Build 9264c9f (Schema v1) hinterlassene Datenbank wird beim Start auf die aktuelle Version gehoben.
 test.use({ locale: 'de-DE' });
+// Lange Abläufe (Seed, Migration, Download, mehrfaches Neuladen); unter paralleler Last > 30 s möglich.
+test.describe.configure({ timeout: 90_000 });
 
 const databaseName = 'seedly-prototype';
 
@@ -41,15 +44,17 @@ function readRaw(page: Page) {
   );
 }
 
-test('v1-Daten werden nach Sicherung verlustfrei auf v2 aktualisiert', async ({ page }) => {
+test('v1-Daten werden nach Sicherung verlustfrei auf die aktuelle Version aktualisiert', async ({
+  page,
+}) => {
   await seedV1(page);
   await page.goto('./#/bestand');
 
-  await expect(page.getByTestId('migration-notice')).toContainText('von Schema v1 auf v2');
+  await expect(page.getByTestId('migration-notice')).toContainText(`von Schema v1 auf v${target}`);
   const lot = page.getByTestId('lot').filter({ hasText: 'Migrationstest' });
   await expect(lot.getByTestId('stock')).toHaveText('70 Stück');
   await expect(page.getByTestId('outbox-pending')).toHaveText('4');
-  await expect(page.getByTestId('backups')).toContainText('v1 → v2, 9 Datensätze');
+  await expect(page.getByTestId('backups')).toContainText(`v1 → v${target}, 9 Datensätze`);
 
   // Sicherung herunterladen und Inhalt prüfen: unveränderter v1-Stand.
   const downloadPromise = page.waitForEvent('download');
@@ -65,7 +70,7 @@ test('v1-Daten werden nach Sicherung verlustfrei auf v2 aktualisiert', async ({ 
   expect(json.tables.movements.map((m) => m.quantity).sort()).toEqual([-30, 100]);
 
   const raw = await readRaw(page);
-  expect(raw.version).toBe(20); // Dexie-Version 2
+  expect(raw.version).toBe(target * 10); // Dexie-Version × 10
   expect(raw.movements.every((m) => !('quantity' in m) && 'direction' in m)).toBe(true);
 
   // Zweiter Start: keine erneute Migration, keine neue Sicherung.
@@ -75,7 +80,7 @@ test('v1-Daten werden nach Sicherung verlustfrei auf v2 aktualisiert', async ({ 
   await expect(page.getByTestId('backups').getByRole('listitem')).toHaveCount(1);
 
   await page.goto('./#/diagnose');
-  await expect(page.getByTestId('diagnostics')).toContainText('Schema v2');
+  await expect(page.getByTestId('diagnostics')).toContainText(`Schema v${target}`);
 });
 
 test('fehlschlagende Migration verliert nichts und bietet die Sicherung an', async ({ page }) => {
@@ -84,7 +89,7 @@ test('fehlschlagende Migration verliert nichts und bietet die Sicherung an', asy
 
   await expect(page.getByRole('alert')).toContainText('Es ging nichts verloren');
   await expect(page.getByText('Erhalten: Daten in Schema-Version v1.')).toBeVisible();
-  await expect(page.getByTestId('backups')).toContainText('v1 → v2, 9 Datensätze');
+  await expect(page.getByTestId('backups')).toContainText(`v1 → v${target}, 9 Datensätze`);
 
   const raw = await readRaw(page);
   expect(raw.version).toBe(10); // weiterhin Dexie-Version 1

@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { listSnapshots, readSnapshot } from './backup';
+import { currentDatabaseVersion } from './db';
 import { initDatabase, type DatabaseState } from './instance';
 import { buildV1Fixture, seedV1Database } from './testing/seedV1';
 
@@ -46,13 +47,13 @@ async function init(name: string, extra: Partial<Parameters<typeof initDatabase>
   return state;
 }
 
-describe('P04: Migration v1 → v2', () => {
+describe('P04: Migration v1 → aktuelle Version', () => {
   it('legt eine neue Datenbank ohne Migration und ohne Sicherung an', async () => {
     const name = freshName();
     const state = await init(name);
     expect(state).toMatchObject({
       status: 'ready',
-      version: 2,
+      version: currentDatabaseVersion,
       migratedFrom: null,
       snapshot: null,
     });
@@ -66,8 +67,12 @@ describe('P04: Migration v1 → v2', () => {
 
     const state = await init(name);
     if (state.status !== 'ready') throw new Error(JSON.stringify(state));
-    expect(state).toMatchObject({ version: 2, migratedFrom: 1 });
-    expect(state.snapshot).toMatchObject({ fromVersion: 1, toVersion: 2, rowCount: 9 });
+    expect(state).toMatchObject({ version: currentDatabaseVersion, migratedFrom: 1 });
+    expect(state.snapshot).toMatchObject({
+      fromVersion: 1,
+      toVersion: currentDatabaseVersion,
+      rowCount: 9,
+    });
 
     const repo = state.repository;
     const [view] = await repo.listLots('019af7a0-0000-7000-8000-000000000001');
@@ -136,13 +141,13 @@ describe('P04: Migration v1 → v2', () => {
   it('öffnet keine Datenbank aus einer neueren App-Version', async () => {
     const name = freshName();
     const future = new Dexie(name);
-    future.version(3).stores({ things: 'id' });
+    future.version(99).stores({ things: 'id' });
     await future.open();
     await future.table('things').put({ id: 'x' });
     future.close();
 
     const state = await init(name);
-    expect(state).toMatchObject({ status: 'failed', reason: 'newer-version', storedVersion: 3 });
+    expect(state).toMatchObject({ status: 'failed', reason: 'newer-version', storedVersion: 99 });
     expect((await readRaw(name)).tables).toEqual({ things: [{ id: 'x' }] });
   });
 

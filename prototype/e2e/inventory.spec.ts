@@ -113,3 +113,55 @@ test('Erstellen, Bearbeiten und Löschen funktionieren offline (P03)', async ({ 
     await context.setOffline(false);
   }
 });
+
+test('Konflikte werden angezeigt und lassen sich quittieren', async ({ page }) => {
+  await page.goto('./#/bestand');
+  await expect(page.getByText('Arbeitsbereich: Mein Garten')).toBeVisible();
+  await expect(page.getByTestId('conflicts')).toHaveCount(0);
+
+  // Konflikte entstehen erst durch echten Sync (Schritt 7); hier direkt in die lokale DB schreiben.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('seedly-prototype');
+        request.onerror = () => reject(request.error ?? new Error('open'));
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction(['workspaces', 'conflicts'], 'readwrite');
+          const all = tx.objectStore('workspaces').getAll();
+          all.onsuccess = () => {
+            const [workspace] = all.result as { id: string }[];
+            tx.objectStore('conflicts').put({
+              id: 'test-conflict',
+              workspaceId: workspace?.id,
+              entityType: 'lot',
+              entityId: '019af7a0-0000-7000-8000-000000000002',
+              kind: 'field',
+              field: 'name',
+              localValue: 'Tomate rot',
+              remoteValue: 'Tomate gelb',
+              outcome: 'remote',
+              operationId: '019af7a0-0000-7000-8000-0000000000b1',
+              createdAt: Date.now(),
+              acknowledgedAt: null,
+            });
+          };
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error ?? new Error('tx'));
+        };
+      }),
+  );
+  await page.reload();
+  const panel = page.getByTestId('conflicts');
+  await expect(panel).toContainText('„Name“ gleichzeitig geändert');
+  await expect(panel).toContainText('„Tomate gelb“');
+  await expect(panel).toContainText('Es gilt der Wert des anderen Geräts.');
+  await panel.getByRole('button', { name: 'Zur Kenntnis genommen' }).click();
+  await expect(page.getByTestId('conflicts')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Arbeitsbereich: Mein Garten')).toBeVisible();
+  await expect(page.getByTestId('conflicts')).toHaveCount(0);
+});

@@ -47,7 +47,7 @@ describe('upcastOperation', () => {
     payload: { ...base, quantity: -4 },
     schemaVersion: 1,
     createdAt: 1,
-    status: 'pending',
+    base: null,
     ...overrides,
   });
 

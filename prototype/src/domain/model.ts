@@ -115,7 +115,7 @@ export type EntityType = z.infer<typeof entityTypeSchema>;
 export const operationActionSchema = z.enum(['create', 'update', 'delete']);
 export type OperationAction = z.infer<typeof operationActionSchema>;
 
-/** Outbox-Eintrag: eine fachliche Änderung, atomar mit den Fachdaten gespeichert (A6). */
+/** Operation: eine fachliche Änderung, wie sie zwischen Geräten übertragen wird (A6). */
 export const operationSchema = z.object({
   operationId: id,
   /** Gemeinsame Kennung aller Operationen einer Transaktion. */
@@ -131,9 +131,56 @@ export const operationSchema = z.object({
   action: operationActionSchema,
   /** create: vollständige Entität; update: nur geänderte Felder; delete: Löschmarkierung. */
   payload: z.record(z.string(), z.unknown()),
+  /**
+   * Basisversion (A6): HLC der zuletzt gesehenen Änderung je Feld, auf der diese Änderung beruht.
+   * Erkennt gleichzeitige Änderungen. Fehlt bei Operationen vor Schritt 5 (dann null).
+   */
+  base: z.record(z.string(), z.string()).nullable().default(null),
   /** Schema der Nutzlast; ältere Operationen bleiben unverändert und werden beim Anwenden angehoben. */
   schemaVersion: z.union([z.literal(1), z.literal(2)]),
   createdAt: timestamp,
-  status: z.enum(['pending', 'uploaded']),
 });
 export type Operation = z.infer<typeof operationSchema>;
+
+/** Lokaler Outbox-Eintrag: Operation plus Übertragungszustand (nicht Teil der Übertragung). */
+export const outboxEntrySchema = operationSchema.extend({
+  status: z.enum(['pending', 'uploaded']),
+  /** Zugeordnetes Paket; fest, sobald vergeben, damit Wiederholungen denselben Pfad nutzen. */
+  packPath: z.string().min(1).nullable().default(null),
+});
+export type OutboxEntry = z.infer<typeof outboxEntrySchema>;
+
+/** Felder, deren gleichzeitige Änderung als Konflikt angezeigt wird (übrige: still letzte gewinnt). */
+export const conflictFields: Record<EntityType, readonly string[]> = {
+  workspace: ['name'],
+  lot: ['name', 'unit'],
+  movement: [],
+  note: ['text'],
+  task: ['title', 'quantity', 'status'],
+};
+
+export const conflictKinds = [
+  'field',
+  'edited-after-delete',
+  'deleted-while-edited',
+  'duplicate-completion',
+  'movement-on-deleted-lot',
+] as const;
+export type ConflictKind = (typeof conflictKinds)[number];
+
+/** Lokal sichtbarer Konflikt; jedes Gerät führt seine eigene Liste. */
+export interface Conflict {
+  id: string;
+  workspaceId: string;
+  entityType: EntityType;
+  entityId: string;
+  kind: ConflictKind;
+  field: string | null;
+  localValue: unknown;
+  remoteValue: unknown;
+  /** Welcher Wert gilt: remote, local, deleted (Löschung bleibt), kept (beide Buchungen bleiben). */
+  outcome: 'remote' | 'local' | 'deleted' | 'kept';
+  operationId: string;
+  createdAt: number;
+  acknowledgedAt: number | null;
+}

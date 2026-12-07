@@ -108,6 +108,7 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 - Snapshot schreiben und laden (Zustand und Sequenzvektor).
 - Simulationstests mit 2–3 virtuellen Geräten und allen Reihenfolgen und Wiederholungen: 100/−20/+50 → 130; Abbruch nach dem Upload und vor dem Quittieren; doppelter Abschluss; Löschen vs. Bearbeiten; 429/5xx mit Backoff; Quota; ungültige Datei (Zod-Fehler, Quarantäne statt Absturz); zwei Tabs (Lock).
 - **Akzeptanz:** Alle Szenarien laufen automatisiert und deterministisch (Seed-basierter Zufall).
+- **Umsetzung (2026-12-07):** `src/sync` (Provider-Schnittstelle, FakeProvider, Format, Anwenden, Engine, Sperre), Schema v3 (rein additive Sync-Tabellen). 31 Szenario-Tests; Konfliktliste auf `#/bestand`. Abweichung von A7: kein eigenes `workspace.json` und kein `Snapshots/`-Ordner, sondern genau eine `snapshot.json` je Arbeitsbereich (bedingt überschrieben); Pakete heißen `<von>-<bis>.json` (Sequenzbereich statt Paket-ID), der Pfad wird vor dem Upload in der Outbox festgehalten.
 
 ### Schritt 6 – OAuth und Drive-Spike (P05, P06) — **Architektur-Gate, früh vorziehbar**
 - GIS-Token-Client, Abbruch und Ablauf behandeln, erneute Autorisierung. Ein Build-Check stellt sicher, dass im Bundle kein `client_secret` und kein Token steht.

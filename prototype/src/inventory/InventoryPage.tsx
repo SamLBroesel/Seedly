@@ -160,6 +160,7 @@ function InventoryContent(props: {
       {workspace && (
         <>
           <NewLotForm t={t} run={run} workspaceId={workspace.id} />
+          <ConflictPanel t={t} run={run} locale={locale} workspaceId={workspace.id} />
           <LotList t={t} run={run} locale={locale} workspaceId={workspace.id} />
         </>
       )}
@@ -586,10 +587,66 @@ function NoteSection(props: { t: T; run: Run; locale: Locale; lotId: string }) {
   );
 }
 
+function ConflictPanel(props: { t: T; run: Run; locale: Locale; workspaceId: string }) {
+  const { t, run, locale, workspaceId } = props;
+  const conflicts = useLiveQuery(
+    () => getRepository().listOpenConflicts(workspaceId),
+    `conflicts:${workspaceId}`,
+  );
+  // Ohne offene Konflikte keine eigene Karte (bis zum echten Sync in Schritt 7 der Normalfall).
+  if (conflicts.status !== 'ready' || conflicts.value.length === 0) return null;
+  return (
+    <section className="card" aria-labelledby="conflicts-heading" data-testid="conflicts">
+      <h2 id="conflicts-heading">
+        {t('conflictsHeading')} ({conflicts.value.length})
+      </h2>
+      <p className="muted">{t('conflictsIntro')}</p>
+      <ul className="plain-list">
+        {conflicts.value.map((conflict) => (
+          <li key={conflict.id} className="row">
+            <span>
+              <strong>{t(`entity.${conflict.entityType}`)}</strong> ·{' '}
+              {fill(t(`conflict.${conflict.kind}`), {
+                field: conflict.field ? fieldLabel(t, conflict.field) : '',
+                local: showValue(conflict.localValue, locale),
+                remote: showValue(conflict.remoteValue, locale),
+              })}{' '}
+              {t(`outcome.${conflict.outcome}`)}
+            </span>
+            <button
+              type="button"
+              onClick={() => void run(() => getRepository().acknowledgeConflict(conflict.id))}
+            >
+              {t('acknowledge')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function fieldLabel(t: T, field: string): string {
+  const known = ['name', 'unit', 'text', 'title', 'quantity', 'status'] as const;
+  return (known as readonly string[]).includes(field)
+    ? t(`field.${field as (typeof known)[number]}`)
+    : field;
+}
+
+function showValue(value: unknown, locale: Locale): string {
+  if (value === null || value === undefined) return '–';
+  if (typeof value === 'number') return formatQuantity(value, locale);
+  if (typeof value === 'string') return value;
+  if (typeof value === 'object' && 'amount' in value && typeof value.amount === 'number') {
+    return formatQuantity(value.amount, locale);
+  }
+  return JSON.stringify(value);
+}
+
 function OutboxPanel({ t, locale }: { t: T; locale: Locale }) {
   const summary = useLiveQuery(() => getRepository().outboxSummary(10), 'outbox');
   if (summary.status !== 'ready') return null;
-  const { deviceId, pending, recent } = summary.value;
+  const { deviceId, pending, recent, quarantined } = summary.value;
   return (
     <section className="card" aria-labelledby="outbox-heading">
       <h2 id="outbox-heading">{t('outboxHeading')}</h2>
@@ -602,6 +659,12 @@ function OutboxPanel({ t, locale }: { t: T; locale: Locale }) {
           <dt>{t('pending')}</dt>
           <dd data-testid="outbox-pending">{pending}</dd>
         </div>
+        {quarantined > 0 && (
+          <div>
+            <dt>{t('quarantined')}</dt>
+            <dd>{quarantined}</dd>
+          </div>
+        )}
       </dl>
       {recent.length > 0 && (
         <>

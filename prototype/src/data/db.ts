@@ -1,6 +1,15 @@
 import { Dexie, type DexieOptions, type EntityTable } from 'dexie';
 import { migrateMovementV1 } from '../domain/migrations';
-import type { Lot, Movement, Note, Operation, Task, Workspace } from '../domain/model';
+import type {
+  Conflict,
+  EntityType,
+  Lot,
+  Movement,
+  Note,
+  OutboxEntry,
+  Task,
+  Workspace,
+} from '../domain/model';
 import type { HlcState } from './hlc';
 
 /** Gerätezustand je Installation; liegt in derselben Datenbank wie die Outbox. */
@@ -12,18 +21,60 @@ export interface DeviceMeta {
   hlc: HlcState | null;
 }
 
+/** HLC der letzten wirksamen Änderung je Feld einer Entität (Grundlage der Konflikterkennung). */
+export interface FieldVersions {
+  /** `<entityType>:<entityId>` */
+  key: string;
+  workspaceId: string;
+  entityType: EntityType;
+  entityId: string;
+  fields: Record<string, string>;
+}
+
+/** Angewandte fremde Operation (Idempotenz, Cursor). */
+export interface AppliedOperation {
+  operationId: string;
+  workspaceId: string;
+  deviceId: string;
+  deviceSeq: number;
+  hlc: string;
+  appliedAt: number;
+}
+
+/** Sync-Zustand je Arbeitsbereich: Cursor = höchste lückenlos angewandte Sequenz je Gerät. */
+export interface SyncState {
+  workspaceId: string;
+  cursors: Record<string, number>;
+  lastSyncAt: number | null;
+  lastError: string | null;
+}
+
+/** Nicht verwendbare entfernte Datei; wird angezeigt statt die App abstürzen zu lassen. */
+export interface QuarantineEntry {
+  id: string;
+  workspaceId: string;
+  path: string;
+  reason: string;
+  detectedAt: number;
+}
+
 export type SeedlyDatabase = Dexie & {
   workspaces: EntityTable<Workspace, 'id'>;
   lots: EntityTable<Lot, 'id'>;
   movements: EntityTable<Movement, 'id'>;
   notes: EntityTable<Note, 'id'>;
   tasks: EntityTable<Task, 'id'>;
-  outbox: EntityTable<Operation, 'operationId'>;
+  outbox: EntityTable<OutboxEntry, 'operationId'>;
   meta: EntityTable<DeviceMeta, 'key'>;
+  versions: EntityTable<FieldVersions, 'key'>;
+  appliedOps: EntityTable<AppliedOperation, 'operationId'>;
+  syncState: EntityTable<SyncState, 'workspaceId'>;
+  conflicts: EntityTable<Conflict, 'id'>;
+  quarantine: EntityTable<QuarantineEntry, 'id'>;
 };
 
 export const defaultDatabaseName = 'seedly-prototype';
-export const currentDatabaseVersion = 2;
+export const currentDatabaseVersion = 3;
 
 /** Schema v1 (Schritt 3, Build 9264c9f) – eingefroren, nie ändern. */
 export const schemaV1 = {
@@ -55,5 +106,35 @@ export function openDatabase(
       const migrated = (await table.toArray()).map(migrateMovementV1);
       await table.bulkPut(migrated);
     });
+  // v3: Tabellen für die Synchronisierung (rein additiv, keine Datenumwandlung).
+  db.version(3).stores({
+    versions: 'key, workspaceId',
+    appliedOps: 'operationId, [deviceId+deviceSeq], workspaceId',
+    syncState: 'workspaceId',
+    conflicts: 'id, workspaceId',
+    quarantine: 'id, workspaceId',
+  });
   return db;
+}
+
+/** Alle Tabellen mit Fachdaten oder Sync-Zustand (für Transaktionen über alles). */
+export function allTables(db: SeedlyDatabase) {
+  return [
+    db.workspaces,
+    db.lots,
+    db.movements,
+    db.notes,
+    db.tasks,
+    db.outbox,
+    db.meta,
+    db.versions,
+    db.appliedOps,
+    db.syncState,
+    db.conflicts,
+    db.quarantine,
+  ];
+}
+
+export function versionKey(entityType: EntityType, entityId: string): string {
+  return `${entityType}:${entityId}`;
 }

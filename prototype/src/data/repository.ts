@@ -2,7 +2,7 @@ import {
   lotSchema,
   movementSchema,
   noteSchema,
-  operationSchema,
+  outboxEntrySchema,
   schemaVersion,
   taskSchema,
   workspaceSchema,
@@ -12,14 +12,15 @@ import {
   type Movement,
   type MovementReason,
   type Note,
-  type Operation,
+  type Conflict,
+  type OutboxEntry,
   type OperationAction,
   type Task,
   type Unit,
   type Workspace,
 } from '../domain/model';
 import { computeStock, isValidAmount, type StockSummary } from '../domain/stock';
-import type { DeviceMeta, SeedlyDatabase } from './db';
+import { allTables, versionKey, type DeviceMeta, type SeedlyDatabase } from './db';
 import { formatHlc, nextHlc } from './hlc';
 import { uuidv7 } from './ids';
 
@@ -40,7 +41,7 @@ export interface RepositoryOptions {
    * Testnaht: wird innerhalb der Transaktion nach allen Schreibvorgängen aufgerufen.
    * Ein Fehler hier muss die gesamte Transaktion zurückrollen (P03).
    */
-  beforeCommit?: (operations: readonly Operation[]) => void;
+  beforeCommit?: (operations: readonly OutboxEntry[]) => void;
 }
 
 interface OperationDraft {
@@ -66,13 +67,15 @@ export interface OutboxSummary {
   deviceId: string | null;
   pending: number;
   total: number;
-  recent: Operation[];
+  recent: OutboxEntry[];
+  /** Nicht verwendbare entfernte Dateien (Sync). */
+  quarantined: number;
 }
 
 export class Repository {
   readonly db: SeedlyDatabase;
   private readonly now: () => number;
-  private readonly beforeCommit: ((operations: readonly Operation[]) => void) | undefined;
+  private readonly beforeCommit: ((operations: readonly OutboxEntry[]) => void) | undefined;
 
   constructor(db: SeedlyDatabase, options: RepositoryOptions = {}) {
     this.db = db;
@@ -306,14 +309,27 @@ export class Repository {
       .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   }
 
+  /** Offene Konflikte (nur lokal sichtbar; Quittieren erzeugt keine Operation). */
+  async listOpenConflicts(workspaceId: string): Promise<Conflict[]> {
+    const conflicts = await this.db.conflicts.where('workspaceId').equals(workspaceId).toArray();
+    return conflicts
+      .filter((conflict) => conflict.acknowledgedAt === null)
+      .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+  }
+
+  async acknowledgeConflict(conflictId: string): Promise<void> {
+    await this.db.conflicts.update(conflictId, { acknowledgedAt: this.now() });
+  }
+
   async outboxSummary(limit = 10): Promise<OutboxSummary> {
-    const [device, pending, total, recent] = await Promise.all([
+    const [device, pending, total, recent, quarantined] = await Promise.all([
       this.db.meta.get('device'),
       this.db.outbox.where('status').equals('pending').count(),
       this.db.outbox.count(),
       this.db.outbox.orderBy('deviceSeq').reverse().limit(limit).toArray(),
+      this.db.quarantine.count(),
     ]);
-    return { deviceId: device?.deviceId ?? null, pending, total, recent };
+    return { deviceId: device?.deviceId ?? null, pending, total, recent, quarantined };
   }
 
   // ---------- Intern ----------
@@ -324,44 +340,81 @@ export class Repository {
    */
   private async mutate<T>(work: (ctx: MutationContext) => Promise<T>): Promise<T> {
     const db = this.db;
-    return db.transaction(
-      'rw',
-      [db.workspaces, db.lots, db.movements, db.notes, db.tasks, db.outbox, db.meta],
-      async () => {
-        const now = this.now();
-        const drafts: OperationDraft[] = [];
-        const result = await work({
-          now,
-          newId: () => uuidv7(now),
-          record: (draft) => drafts.push(draft),
-        });
-        if (drafts.length === 0) return result;
+    return db.transaction('rw', allTables(db), async () => {
+      const now = this.now();
+      const drafts: OperationDraft[] = [];
+      const result = await work({
+        now,
+        newId: () => uuidv7(now),
+        record: (draft) => drafts.push(draft),
+      });
+      if (drafts.length === 0) return result;
 
-        const device = (await db.meta.get('device')) ?? newDevice(now);
-        const batchId = uuidv7(now);
-        let { deviceSeq, hlc } = device;
-        const operations = drafts.map((draft) => {
-          deviceSeq += 1;
-          hlc = nextHlc(hlc, now);
-          return operationSchema.parse({
+      const device = (await db.meta.get('device')) ?? newDevice(now);
+      const batchId = uuidv7(now);
+      let { deviceSeq, hlc } = device;
+      const operations: OutboxEntry[] = [];
+      for (const draft of drafts) {
+        deviceSeq += 1;
+        hlc = nextHlc(hlc, now);
+        const hlcText = formatHlc(hlc, device.deviceId);
+        const base = await this.trackVersions(draft, hlcText);
+        operations.push(
+          outboxEntrySchema.parse({
             ...draft,
+            base,
             operationId: uuidv7(now),
             batchId,
             deviceId: device.deviceId,
             actorId: null,
             deviceSeq,
-            hlc: formatHlc(hlc, device.deviceId),
+            hlc: hlcText,
             schemaVersion,
             createdAt: now,
             status: 'pending',
-          });
-        });
-        await db.outbox.bulkAdd(operations);
-        await db.meta.put({ ...device, deviceSeq, hlc });
-        this.beforeCommit?.(operations);
-        return result;
-      },
-    );
+            packPath: null,
+          }),
+        );
+      }
+      await db.outbox.bulkAdd(operations);
+      await db.meta.put({ ...device, deviceSeq, hlc });
+      this.beforeCommit?.(operations);
+      return result;
+    });
+  }
+
+  /**
+   * Führt die Feldversionen nach und liefert die Basisversion der Operation:
+   * update – Versionen der geänderten Felder; delete – alle Versionen; create – keine.
+   */
+  private async trackVersions(
+    draft: OperationDraft,
+    hlc: string,
+  ): Promise<Record<string, string> | null> {
+    // Bewegungen sind unveränderlich: keine Feldversionen nötig (gleich wie beim Anwenden fremder Operationen).
+    if (draft.entityType === 'movement') return null;
+    const key = versionKey(draft.entityType, draft.entityId);
+    const row = await this.db.versions.get(key);
+    const current = row?.fields ?? {};
+    const changed = Object.keys(draft.payload);
+    let base: Record<string, string> | null = null;
+    if (draft.action === 'update') {
+      base = Object.fromEntries(
+        changed.flatMap((field) => (current[field] ? [[field, current[field]]] : [])),
+      );
+    } else if (draft.action === 'delete') {
+      base = { ...current };
+    }
+    const fields = { ...current };
+    for (const field of changed) fields[field] = hlc;
+    await this.db.versions.put({
+      key,
+      workspaceId: draft.workspaceId,
+      entityType: draft.entityType,
+      entityId: draft.entityId,
+      fields,
+    });
+    return base;
   }
 
   private async writeMovement(
@@ -432,5 +485,11 @@ function remove(
   entityId: string,
   deletedAt: number,
 ): OperationDraft {
-  return { workspaceId, entityType, entityId, action: 'delete', payload: { deletedAt } };
+  return {
+    workspaceId,
+    entityType,
+    entityId,
+    action: 'delete',
+    payload: { deletedAt, updatedAt: deletedAt },
+  };
 }
