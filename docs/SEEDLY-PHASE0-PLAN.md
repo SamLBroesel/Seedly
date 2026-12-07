@@ -113,11 +113,11 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 - **Entschieden 2026-12-07:** Dieser Spike läuft als **Schritt 1b** direkt nach dem Deployment. Fällt er negativ aus, ändert sich das Sync-Design (A7), bevor Schritt 5 gebaut wird.
 - **Akzeptanz:** Ein Protokoll je Variante liegt vor. Ist `drive.file` nicht ausreichend, wird **gestoppt und mit dem Auftraggeber abgestimmt**.
 
-### Schritt 7 – DriveProvider und echter Gerätesync (P07–P10, P13, P15 real)
-- **Angepasst nach P06-Gate (2026-12-07):** nur Personal Cloud Mode – **ein Google-Konto, mehrere Geräte** (PC, Tablet, Smartphone). Alle Dateien legt die App selbst an, daher genügt `drive.file`. P11 (Freigaben) entfällt.
-- `DriveProvider` gegen dieselbe Provider-Testsuite wie der Fake-Provider (Vertragstests).
+### Schritt 7 – DropboxProvider und echter Gerätesync (P07–P10, P13, P15 real)
+- **Angepasst 2026-12-07 nach Dropbox-Spike:** Der Gerätesync wird zuerst mit **Dropbox** (App-Ordner, PKCE) nachgewiesen. Ablage wie A7 unter `/Seedly/…` im App-Ordner. Pakete per `add` unter deterministischem Pfad (409 + `content_hash` = bereits hochgeladen), Zustands-/Snapshot-Dateien per `update` mit Revision, neue Pakete über den Änderungscursor. Drive (`drive.file`) folgt später als zweiter Provider gegen dieselbe Provider-Testsuite.
+- **Angepasst nach P06-Gate (2026-12-07):** nur Personal Cloud Mode – **ein Konto, mehrere Geräte** (PC, Tablet, Smartphone). P11 (Freigaben) entfällt.
+- `DropboxProvider` (später `DriveProvider`) gegen dieselbe Provider-Testsuite wie der Fake-Provider (Vertragstests).
 - Erkennung von gelöschtem Seedly-Ordner, entzogenem App-Zugriff (403/404) und abgelaufenem Token mit erklärender Meldung; lokale Daten und Outbox bleiben erhalten.
-- Zu prüfen: Sieht ein zweites Gerät desselben Kontos die von der App auf Gerät 1 angelegten Dateien ohne Picker? (Erwartung: ja, da die Freigabe je Konto und App gilt.)
 - **Akzeptanz:** Testprotokoll des Auftraggebers mit einem Konto auf zwei bis drei Geräten.
 
 ### Schritt 8 – Anhänge (P12)
