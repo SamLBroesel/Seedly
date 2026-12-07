@@ -29,4 +29,4 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | ------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, CI, Pages-Deployment (P01)           | P01 bestanden (2026-12-07)                                   |
 | 1b      | OAuth + Drive-Spike (P05/P06), Testseite `#/drive-test`                                      | P05 bestanden; P06: Freigaben mit drive.file nicht tragfähig |
-| 1c      | Dropbox-Spike (PKCE, Refresh-Token, Konflikte, Revision, Cursor), Testseite `#/dropbox-test` | gebaut; Test offen                                           |
+| 1c      | Dropbox-Spike (PKCE, Refresh-Token, Konflikte, Revision, Cursor), Testseite `#/dropbox-test` | bestanden (2026-12-07)                                       |

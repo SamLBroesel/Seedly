@@ -20,3 +20,17 @@ Gemäß SEEDLY-PROTOTYPE.md. Ergebnis: offen / bestanden / fehlgeschlagen. Reale
 | P14 | | | offen | | | |
 | P15 | | | offen | | | |
 | P16 | | | offen | | | |
+
+## Zusätzlicher Spike: Dropbox als Provider (nicht Teil von P01–P16)
+
+| Prüfung | Datum | Umgebung | Ergebnis | Nachweis |
+|---|---|---|---|---|
+| Anmeldung PKCE ohne Secret, Refresh-Token | 2026-12-07 | Build `ac37b89`/`38740a3`; Pages; PC Windows/Chrome, Android-Smartphone/Chrome; ein Dropbox-Konto; App-Ordner-Zugriff | bestanden | Access-Token 240 min; Verbindung bleibt nach Neuladen ohne Anmeldung erhalten |
+| Automatische Token-Erneuerung | 2026-12-07 | wie oben | bestanden | Simulierter Ablauf → HTTP 401 → Erneuerung ohne Nutzeraktion → Aufruf erfolgreich wiederholt |
+| Konflikt beim Anlegen (`add`, ohne Umbenennen) | 2026-12-07 | wie oben | bestanden | Zweiter Upload auf denselben Pfad stets `409 path/conflict`, auch bei identischem Inhalt; genau 1 Datei |
+| Bedingtes Überschreiben mit Revision (`update`) | 2026-12-07 | wie oben | bestanden | Aktuelle Revision akzeptiert, veraltete Revision `409 path/conflict` |
+| Auflisten, Lesen | 2026-12-07 | wie oben | bestanden | 3/3 Dateien gelesen |
+| Änderungscursor über zwei Geräte | 2026-12-07 | PC + Smartphone, fester Ordner `/Seedly-Test` | bestanden | Schreiben auf beiden Geräten; „Änderungen seit Cursor“ liefert genau die neuen Dateien |
+| Trennen/Widerruf | – | – | offen | – |
+
+Folgerungen für das Sync-Design: Wiederholter Upload eines Operationspakets unter deterministischem Pfad ist sicher; ein 409 wird über `content_hash` als „bereits hochgeladen“ erkannt. Snapshots/Zustandsdateien können mit Revision bedingt aktualisiert werden. Neue Pakete werden über den Cursor statt durch vollständiges Auflisten gefunden.
