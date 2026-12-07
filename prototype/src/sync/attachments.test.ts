@@ -206,6 +206,15 @@ describe('P12: Anhänge', () => {
         data: new ArrayBuffer(0),
       }),
     ).rejects.toMatchObject({ code: 'attachment-size' });
+    // Hartes Limit 5 MB (nach dem Verkleinern).
+    await expect(
+      a.repo.addAttachment({
+        lotId: lot.id,
+        name: 'riesig.jpg',
+        mimeType: 'image/jpeg',
+        data: new ArrayBuffer(5 * 1024 * 1024 + 1),
+      }),
+    ).rejects.toMatchObject({ code: 'attachment-size' });
   });
 });
 

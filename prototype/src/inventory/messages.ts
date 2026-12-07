@@ -136,7 +136,9 @@ const de = {
   'error.invalid-quantity':
     'Ungültige Menge: nicht 0, bei Stück und Tüten ganzzahlig, bei Aufgaben positiv.',
   'error.workspace-linked': 'Der Arbeitsbereich ist mit der Cloud verbunden.',
-  'error.attachment-size': 'Das Foto ist leer oder größer als 20 MB.',
+  'error.attachment-size': 'Das Foto ist auch verkleinert noch größer als 5 MB.',
+  'error.attachment-format':
+    'Das Bildformat kann hier nicht gelesen werden (z. B. HEIC). Bitte als JPEG aufnehmen.',
   'error.invalid': 'Eingabe ungültig (z. B. leerer Name).',
   'error.storage': 'Speichern fehlgeschlagen:',
 } as const;
@@ -277,7 +279,9 @@ const en: Record<InventoryMessageKey, string> = {
   'error.invalid-quantity':
     'Invalid quantity: not 0, whole numbers for pieces and packets, positive for tasks.',
   'error.workspace-linked': 'The workspace is linked to the cloud.',
-  'error.attachment-size': 'The photo is empty or larger than 20 MB.',
+  'error.attachment-size': 'The photo is still larger than 5 MB after resizing.',
+  'error.attachment-format':
+    'This image format cannot be read here (e.g. HEIC). Please take it as JPEG.',
   'error.invalid': 'Invalid input (e.g. empty name).',
   'error.storage': 'Saving failed:',
 };

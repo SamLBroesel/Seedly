@@ -34,7 +34,8 @@ export type DomainErrorCode =
   | 'unit-mismatch'
   | 'invalid-quantity'
   | 'workspace-linked'
-  | 'attachment-size';
+  | 'attachment-size'
+  | 'attachment-format';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

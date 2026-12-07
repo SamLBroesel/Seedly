@@ -4,6 +4,7 @@ import type { AttachmentView } from '../data/repository';
 import { useLiveQuery } from '../data/useLiveQuery';
 import type { Locale } from '../i18n';
 import { fill, type InventoryMessageKey } from './messages';
+import { jpegName, resizePhoto } from './resizePhoto';
 
 type T = (key: InventoryMessageKey) => string;
 type Run = (action: () => Promise<unknown>) => Promise<boolean>;
@@ -22,14 +23,16 @@ export function PhotoSection(props: { t: T; run: Run; locale: Locale; lotId: str
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    void run(async () =>
-      getRepository().addAttachment({
+    void run(async () => {
+      // Vor dem Speichern verkleinern; Hash und Upload beziehen sich auf das verkleinerte Bild.
+      const photo = await resizePhoto(file);
+      return getRepository().addAttachment({
         lotId,
-        name: file.name,
-        mimeType: file.type || 'image/unknown',
-        data: await file.arrayBuffer(),
-      }),
-    ).finally(() => {
+        name: jpegName(file.name),
+        mimeType: photo.mimeType,
+        data: photo.data,
+      });
+    }).finally(() => {
       input.value = '';
     });
   };

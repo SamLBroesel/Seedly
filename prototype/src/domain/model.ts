@@ -108,8 +108,11 @@ export const taskSchema = z.object({
 });
 export type Task = z.infer<typeof taskSchema>;
 
-/** Höchstgröße eines Anhangs im Prototyp (Originaldatei, keine Verkleinerung: Hash muss stimmen). */
-export const maxAttachmentBytes = 20 * 1024 * 1024;
+/**
+ * Fotos: höchstens 5 MB nach dem Verkleinern (Entscheidung Auftraggeber 2026-12-07; Ziel
+ * etwa 1–2 MB). Der Hash wird über das verkleinerte Bild gebildet und gilt auf allen Geräten.
+ */
+export const maxAttachmentBytes = 5 * 1024 * 1024;
 
 /**
  * Anhang (Schritt 8, P12): nur Metadaten werden als Operation übertragen; der Inhalt liegt lokal
