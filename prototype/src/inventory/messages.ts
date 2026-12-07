@@ -78,6 +78,8 @@ const de = {
   photosHeading: 'Fotos',
   takePhoto: 'Foto aufnehmen',
   choosePhoto: 'Bild auswählen',
+  cameraNotOpened:
+    'Die Kamera hat sich nicht geöffnet. Meist fehlt Chrome die Kamera-Berechtigung: Android-Einstellungen › Apps › Chrome › Berechtigungen › Kamera › „Nur während der Nutzung zulassen“. Alternativ „Bild auswählen“ – dort lässt sich oft auch die Kamera wählen.',
   noPhotos: 'Keine Fotos.',
   photoHash: 'SHA-256',
   deletePhoto: 'Foto löschen',
@@ -221,6 +223,8 @@ const en: Record<InventoryMessageKey, string> = {
   photosHeading: 'Photos',
   takePhoto: 'Take photo',
   choosePhoto: 'Choose image',
+  cameraNotOpened:
+    'The camera did not open. Usually Chrome lacks camera permission: Android settings › Apps › Chrome › Permissions › Camera › “Allow only while using the app”. Alternatively use “Choose image” – it often offers the camera too.',
   noPhotos: 'No photos.',
   photoHash: 'SHA-256',
   deletePhoto: 'Delete photo',

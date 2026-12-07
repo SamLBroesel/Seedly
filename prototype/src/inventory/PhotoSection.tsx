@@ -7,6 +7,9 @@ import { fill, type InventoryMessageKey } from './messages';
 import { jpegName, resizePhoto } from './resizePhoto';
 
 type T = (key: InventoryMessageKey) => string;
+
+/** Zeit, in der sich die Kamera geöffnet haben sollte. */
+const cameraTimeoutMs = 2000;
 type Run = (action: () => Promise<unknown>) => Promise<boolean>;
 
 /**
@@ -19,7 +22,30 @@ export function PhotoSection(props: { t: T; run: Run; locale: Locale; lotId: str
   const fileId = useId();
   const photos = useLiveQuery(() => getRepository().listAttachments(lotId), `attachments:${lotId}`);
 
+  const [cameraHint, setCameraHint] = useState(false);
+
+  /**
+   * Öffnet sich die Kamera, verliert die Seite den Fokus. Geschieht das nicht, hat Android das
+   * Öffnen verweigert (häufig: Chrome fehlt die Kamera-Berechtigung). Die Web-App erfährt davon
+   * sonst nichts – deshalb nach kurzer Zeit erklären statt still zu bleiben.
+   */
+  const watchCamera = () => {
+    setCameraHint(false);
+    let opened = false;
+    const mark = () => {
+      opened = true;
+    };
+    window.addEventListener('blur', mark);
+    document.addEventListener('visibilitychange', mark);
+    window.setTimeout(() => {
+      window.removeEventListener('blur', mark);
+      document.removeEventListener('visibilitychange', mark);
+      if (!opened) setCameraHint(true);
+    }, cameraTimeoutMs);
+  };
+
   const add = (event: ChangeEvent<HTMLInputElement>) => {
+    setCameraHint(false);
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
@@ -49,6 +75,7 @@ export function PhotoSection(props: { t: T; run: Run; locale: Locale; lotId: str
           type="file"
           accept="image/*"
           capture="environment"
+          onClick={watchCamera}
           onChange={add}
         />
         <label className="file-button" htmlFor={fileId}>
@@ -62,6 +89,11 @@ export function PhotoSection(props: { t: T; run: Run; locale: Locale; lotId: str
           onChange={add}
         />
       </div>
+      {cameraHint && (
+        <p className="notice-inline" role="status" data-testid="camera-hint">
+          {t('cameraNotOpened')}
+        </p>
+      )}
       {photos.status === 'ready' &&
         (photos.value.length === 0 ? (
           <p className="muted">{t('noPhotos')}</p>

@@ -101,3 +101,14 @@ test('großes Foto wird vor dem Speichern verkleinert (JPEG, höchstens 2048 px)
   expect(bytes).toHaveLength(1);
   expect(bytes[0]).toBeLessThanOrEqual(2 * 1024 * 1024);
 });
+
+test('Kamera öffnet sich nicht: Hinweis statt Stille', async ({ page }) => {
+  await page.goto('./#/bestand');
+  await page.getByLabel('Name', { exact: true }).fill('Kamerabohne');
+  await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
+  const lot = page.getByTestId('lot').filter({ hasText: 'Kamerabohne' });
+  await lot.locator('summary', { hasText: 'Fotos' }).click();
+  // Ohne Dateiauswahl-Dialog bleibt die Seite im Fokus – wie bei verweigerter Kamera.
+  await lot.getByText('Foto aufnehmen').click();
+  await expect(lot.getByTestId('camera-hint')).toContainText('Kamera-Berechtigung');
+});
