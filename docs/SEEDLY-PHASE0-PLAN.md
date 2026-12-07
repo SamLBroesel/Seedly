@@ -132,6 +132,7 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 ### Schritt 9 – Backup und Wiederherstellung (P14)
 - Export als ZIP oder JSON mit Manifest (Version, Hashes), Daten und Anhängen. Import mit Validierung, Vorschau und atomarem Ersetzen. Ein Roundtrip-Test ist automatisiert.
 - Prüfen, ob eine ZIP-Bibliothek nötig ist (Lizenz) oder ein eigenes Containerformat ausreicht. **[E]**
+- **Umsetzung (2026-12-07):** Eigenes Containerformat `.seedly` (Entscheidung Auftraggeber), ganzes Gerät, Wiederherstellung als neues Gerät; `src/data/backupFile.ts`, Karte „Sicherung und Wiederherstellung“ auf `#/bestand`. Details in DECISIONS.
 
 ### Schritt 10 – Grenzen dokumentieren (P16) und Abschluss
 - Matrix der Zielgeräte: geschlossene App, Tokenablauf, Speicher-Eviction, Hintergrundsync, Install-Verhalten.

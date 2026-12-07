@@ -14,7 +14,7 @@ export interface Snapshot {
   tables: Record<string, unknown[]>;
 }
 
-export type BackupReason = 'before-migration' | 'before-delete';
+export type BackupReason = 'before-migration' | 'before-delete' | 'before-import';
 
 export type SnapshotInfo = Omit<Snapshot, 'tables'> & { rowCount: number };
 

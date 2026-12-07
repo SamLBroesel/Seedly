@@ -36,3 +36,4 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | 5       | Sync-Engine mit Fake-Provider (P07–P10, P13, P15 automatisiert), Konfliktliste               | automatisiert grün; real siehe Schritt 7                     |
 | 7       | DropboxProvider, Sync-Karte auf `#/bestand`, Beitritt, Fehler-Simulation (P07–P10, P13, P15) | P07–P10, P13, P15 bestanden (2026-12-07)                     |
 | 8       | Fotos je Charge, wiederaufnehmbarer Upload, Hash-Prüfung (P12)                               | P12 bestanden (2026-12-07)                                   |
+| 9       | Sicherung `.seedly` mit Fotos, Prüfung, Vorschau, Wiederherstellung als neues Gerät (P14)    | automatisiert grün; Gerätetest offen                         |

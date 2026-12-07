@@ -102,6 +102,7 @@ export class SyncController {
   private engine: SyncEngine | null = null;
   private running: Promise<SyncResult | null> | null = null;
   private again = false;
+  private suspended = false;
   private readonly repository: Repository;
   private readonly storage: Storage;
   private readonly now: () => number;
@@ -251,7 +252,17 @@ export class SyncController {
    * Ein Abgleich des verknüpften Arbeitsbereichs. Läuft bereits einer, wird genau ein weiterer
    * nachgeholt. Offline oder ohne Verbindung: nichts tun (die Outbox bleibt erhalten).
    */
+  /**
+   * Abgleich anhalten und auf einen laufenden warten (z. B. vor dem Wiederherstellen einer
+   * Sicherung). Danach lädt die Seite neu; ein Fortsetzen ist nicht vorgesehen.
+   */
+  async suspend(): Promise<void> {
+    this.suspended = true;
+    await this.running?.catch(() => undefined);
+  }
+
   async syncNow(): Promise<SyncResult | null> {
+    if (this.suspended) return null;
     if (this.running) {
       this.again = true;
       return this.running;

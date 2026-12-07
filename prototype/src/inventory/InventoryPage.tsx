@@ -15,6 +15,7 @@ import { databaseStore, getRepository, type DatabaseState } from '../data/instan
 import { DomainError, type LotView } from '../data/repository';
 import { useLiveQuery } from '../data/useLiveQuery';
 import { getSyncServices } from '../sync/instance';
+import { ExportPanel } from './ExportPanel';
 import { PhotoSection } from './PhotoSection';
 import { SyncPanel } from './SyncPanel';
 import type { Locale } from '../i18n';
@@ -200,10 +201,17 @@ function InventoryContent(props: {
         onMessage={setMessage}
       />
       <OutboxPanel t={t} locale={locale} />
+      <ExportPanel t={t} locale={locale} services={services} />
       <BackupPanel key={backupVersion} t={t} locale={locale} />
     </div>
   );
 }
+
+const backupEntryKey = {
+  'before-migration': 'backupEntry',
+  'before-delete': 'backupEntryDelete',
+  'before-import': 'backupEntryImport',
+} as const;
 
 function BackupPanel({ t, locale }: { t: T; locale: Locale }) {
   const [snapshots, setSnapshots] = useState<SnapshotInfo[] | null>(null);
@@ -246,12 +254,15 @@ function BackupPanel({ t, locale }: { t: T; locale: Locale }) {
           {snapshots.map((info) => (
             <li key={info.id} className="row">
               <span>
-                {fill(t(info.reason === 'before-delete' ? 'backupEntryDelete' : 'backupEntry'), {
-                  date: formatTime(info.createdAt, locale),
-                  from: info.fromVersion,
-                  to: info.toVersion,
-                  rows: info.rowCount,
-                })}
+                {fill(
+                  t(backupEntryKey[info.reason as keyof typeof backupEntryKey] ?? 'backupEntry'),
+                  {
+                    date: formatTime(info.createdAt, locale),
+                    from: info.fromVersion,
+                    to: info.toVersion,
+                    rows: info.rowCount,
+                  },
+                )}
               </span>
               <button type="button" onClick={() => void download(info).catch(() => undefined)}>
                 {t('download')}

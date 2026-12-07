@@ -56,6 +56,28 @@ const de = {
   noBackups: 'Keine Sicherungen vorhanden.',
   backupEntry: '{date}: v{from} → v{to}, {rows} Datensätze',
   backupEntryDelete: '{date}: vor dem Löschen eines Arbeitsbereichs, {rows} Datensätze',
+  backupEntryImport: '{date}: vor dem Wiederherstellen einer Sicherung, {rows} Datensätze',
+  exportHeading: 'Sicherung und Wiederherstellung',
+  exportIntro:
+    'Sichert alle Arbeitsbereiche dieses Geräts mit Fotos in eine Datei (.seedly). Beim Wiederherstellen werden alle lokalen Daten ersetzt.',
+  exportButton: 'Sicherung herunterladen',
+  exporting: 'Sicherung wird erstellt …',
+  exported: 'Sicherung erstellt: {name} ({size})',
+  importLabel: 'Sicherung einlesen',
+  importChecking: 'Datei wird geprüft …',
+  previewHeading: 'Inhalt der Sicherung',
+  previewMeta: 'Erstellt {date} mit Seedly {app} (Datenbank v{db})',
+  previewWorkspace:
+    '{name}: {lots} Chargen, {movements} Buchungen, {notes} Notizen, {tasks} Aufgaben, {photos} Fotos',
+  previewPhotos: 'Fotos insgesamt: {size}',
+  previewMissing: '{count} Foto(s) ohne Inhalt – werden nach dem Verbinden aus der Cloud geladen.',
+  previewWarning:
+    'Ersetzt alle lokalen Daten dieses Geräts. Vorher wird eine lokale Sicherung angelegt. Das Gerät erhält eine neue Kennung; der Abgleich holt neuere Änderungen nach und sendet noch nicht übertragene.',
+  restore: 'Wiederherstellen',
+  cancel: 'Abbrechen',
+  restoring: 'Wird wiederhergestellt …',
+  restored: 'Sicherung wiederhergestellt. Dieses Gerät hat eine neue Kennung.',
+  importFailed: 'Die Datei kann nicht wiederhergestellt werden:',
   download: 'Herunterladen (JSON)',
   'reason.initial': 'Anfangsbestand',
   'reason.inbound': 'Zugang',
@@ -201,6 +223,28 @@ const en: Record<InventoryMessageKey, string> = {
   noBackups: 'No backups available.',
   backupEntry: '{date}: v{from} → v{to}, {rows} records',
   backupEntryDelete: '{date}: before deleting a workspace, {rows} records',
+  backupEntryImport: '{date}: before restoring a backup, {rows} records',
+  exportHeading: 'Backup and restore',
+  exportIntro:
+    'Saves all workspaces of this device including photos to one file (.seedly). Restoring replaces all local data.',
+  exportButton: 'Download backup',
+  exporting: 'Creating backup …',
+  exported: 'Backup created: {name} ({size})',
+  importLabel: 'Read backup',
+  importChecking: 'Checking file …',
+  previewHeading: 'Backup contents',
+  previewMeta: 'Created {date} with Seedly {app} (database v{db})',
+  previewWorkspace:
+    '{name}: {lots} lots, {movements} movements, {notes} notes, {tasks} tasks, {photos} photos',
+  previewPhotos: 'Photos in total: {size}',
+  previewMissing: '{count} photo(s) without content – loaded from the cloud after connecting.',
+  previewWarning:
+    'Replaces all local data on this device. A local backup is created first. The device gets a new identity; sync fetches newer changes and sends those not yet transferred.',
+  restore: 'Restore',
+  cancel: 'Cancel',
+  restoring: 'Restoring …',
+  restored: 'Backup restored. This device has a new identity.',
+  importFailed: 'The file cannot be restored:',
   download: 'Download (JSON)',
   'reason.initial': 'Initial stock',
   'reason.inbound': 'Addition',
@@ -301,6 +345,16 @@ export function fill(text: string, values: Record<string, string | number>): str
   return text.replace(/\{(\w+)\}/g, (match, key: string) =>
     key in values ? String(values[key]) : match,
   );
+}
+
+/** Dateigröße lesbar (KB/MB). */
+export function formatBytes(bytes: number, locale: Locale): string {
+  const format = new Intl.NumberFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
+    maximumFractionDigits: 1,
+  });
+  return bytes >= 1024 * 1024
+    ? `${format.format(bytes / 1024 / 1024)} MB`
+    : `${format.format(bytes / 1024)} KB`;
 }
 
 /** Liest eine Mengeneingabe; akzeptiert Dezimalkomma. */
