@@ -1,0 +1,23 @@
+# Abhängigkeiten und Build
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Lokale Konfiguration – niemals committen
+.env
+.env.*
+!.env.example
+
+# Testausgaben
+test-results/
+playwright-report/
+blob-report/
+
+# Aus assets/branding kopierte Dateien (scripts/copy-branding.mjs)
+prototype/public/branding/
+prototype/src/branding/
+
+# Lokale Hilfsdateien
+Claude.bat
+StartPrompt.txt
+.claude/settings.local.json

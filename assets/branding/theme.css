@@ -1,0 +1,3 @@
+/* Seedly brand tokens */
+:root { --forest:#344E41; --garden:#588157; --sage:#A3B18A; --seed:#BC916C; --harvest:#DDA85A; --ivory:#F7F5EF; --background:#F7F5EF; --surface:#FFFFFF; --text:#24382B; --muted:#647268; --border:#DFE5D9; --primary:#344E41; --on-primary:#FFFFFF; --navigation:#EDF0E7; --hover:#E8EEDF; }
+[data-theme="dark"] { --background:#151E19; --surface:#202D25; --text:#E8EDE5; --muted:#AAB8AC; --border:#35473A; --primary:#A3B18A; --on-primary:#151E19; --navigation:#1B2820; --hover:#2D4032; }
