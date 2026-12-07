@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
   useSyncExternalStore,
   type FormEvent,
@@ -109,8 +110,12 @@ function InventoryContent(props: {
   const [services] = useState(() =>
     getSyncServices(state.repository, inventoryText(locale, 'defaultWorkspace')),
   );
-  const sync = useSyncExternalStore(services.controller.subscribe, services.controller.getState);
-  const workspace = sync.activeWorkspace;
+  // Nur den aktiven Arbeitsbereich beobachten: Fortschrittsmeldungen des Abgleichs sollen
+  // nicht die ganze Seite neu zeichnen.
+  const workspace = useSyncExternalStore(
+    services.controller.subscribe,
+    () => services.controller.getState().activeWorkspace,
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -125,8 +130,17 @@ function InventoryContent(props: {
   // Auslöser: online, sichtbar, Intervall, neue lokale Änderungen.
   useEffect(() => services.controller.attach(), [services]);
 
+  // Sichtbare Rückmeldung, solange gespeichert wird; nach kurzer Zeit mit Grund, falls die
+  // lokale Datenbank belegt ist (z. B. Abgleich oder ein anderes Seedly-Fenster).
+  const [saving, setSaving] = useState<'none' | 'saving' | 'slow'>('none');
+  const savingCount = useRef(0);
+  const slowTimer = useRef<number | undefined>(undefined);
   const run: Run = useCallback(
     async (action) => {
+      savingCount.current += 1;
+      setSaving((current) => (current === 'slow' ? 'slow' : 'saving'));
+      window.clearTimeout(slowTimer.current);
+      slowTimer.current = window.setTimeout(() => setSaving('slow'), slowSaveMs);
       try {
         await action();
         setMessage({ kind: 'ok', text: inventoryText(locale, 'saved') });
@@ -134,6 +148,12 @@ function InventoryContent(props: {
       } catch (error) {
         setMessage({ kind: 'error', text: describe(error, locale) });
         return false;
+      } finally {
+        savingCount.current -= 1;
+        if (savingCount.current === 0) {
+          window.clearTimeout(slowTimer.current);
+          setSaving('none');
+        }
       }
     },
     [locale],
@@ -168,6 +188,10 @@ function InventoryContent(props: {
           <LotList t={t} run={run} locale={locale} workspaceId={workspace.id} />
         </>
       )}
+      <div className="save-status" role="status" aria-live="polite" data-testid="save-status">
+        {saving === 'saving' && t('saving')}
+        {saving === 'slow' && t('savingSlow')}
+      </div>
       <SyncPanel
         locale={locale}
         services={services}
@@ -246,12 +270,19 @@ function describe(error: unknown, locale: Locale): string {
   return `${inventoryText(locale, 'error.storage')} ${detail}`;
 }
 
+/** Wartezeit, ab der das Speichern als „dauert länger“ erklärt wird. */
+const slowSaveMs = 1500;
+
+/** Formular absenden; solange gespeichert wird, ist es gesperrt (kein doppeltes Anlegen). */
 function submitForm(run: Run, action: (data: FormData) => Promise<unknown>) {
   return (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
+    if (form.getAttribute('aria-busy') === 'true') return;
+    form.setAttribute('aria-busy', 'true');
     const data = new FormData(form);
     void run(() => action(data)).then((ok) => {
+      form.removeAttribute('aria-busy');
       if (ok) form.reset();
     });
   };

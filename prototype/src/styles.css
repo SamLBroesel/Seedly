@@ -464,3 +464,27 @@ ol.log {
   border-left: 4px solid var(--primary);
   background: var(--background);
 }
+
+/* Rückmeldung beim Speichern: unten fest sichtbar, auch wenn das Formular weiter unten liegt. */
+.save-status:empty {
+  display: none;
+}
+
+.save-status {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 8px 12px;
+  border-left: 4px solid var(--primary);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 20%);
+}
+
+form[aria-busy='true'] [type='submit'] {
+  opacity: 0.6;
+  cursor: progress;
+}

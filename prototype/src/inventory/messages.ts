@@ -7,6 +7,9 @@ const de = {
   defaultWorkspace: 'Mein Garten',
   workspace: 'Arbeitsbereich',
   loading: 'Wird geladen …',
+  saving: 'Wird gespeichert …',
+  savingSlow:
+    'Speichern dauert länger: Die lokale Datenbank ist gerade belegt (Abgleich oder ein anderes Seedly-Fenster). Die Eingabe geht nicht verloren.',
   newLotHeading: 'Neue Charge',
   name: 'Name',
   unit: 'Einheit',
@@ -133,6 +136,9 @@ const en: Record<InventoryMessageKey, string> = {
   defaultWorkspace: 'My garden',
   workspace: 'Workspace',
   loading: 'Loading …',
+  saving: 'Saving …',
+  savingSlow:
+    'Saving takes longer: the local database is busy (sync or another Seedly window). Your input is not lost.',
   newLotHeading: 'New lot',
   name: 'Name',
   unit: 'Unit',

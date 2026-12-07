@@ -29,7 +29,16 @@ export interface SyncEngineOptions {
   baseDelayMs?: number;
   maxDelayMs?: number;
   packSize?: number;
+  /** Fremde Operationen je Transaktion: kurze Transaktionen blockieren Nutzereingaben nicht lange. */
+  applyChunkSize?: number;
+  /** Fortschritt für die Anzeige und Diagnose (welcher Schritt dauert). */
+  onProgress?: (progress: SyncProgress) => void;
 }
+
+export type SyncProgress =
+  | { step: 'upload' | 'download' | 'apply'; done: number; total: number }
+  | { step: 'list' }
+  | { step: 'wait'; delayMs: number; reason: string };
 
 export type SyncErrorKind = ProviderError['kind'] | 'pack-mismatch' | 'unknown';
 
@@ -57,6 +66,8 @@ export class SyncEngine {
   private readonly baseDelayMs: number;
   private readonly maxDelayMs: number;
   private readonly packSize: number;
+  private readonly applyChunkSize: number;
+  private readonly onProgress: (progress: SyncProgress) => void;
 
   constructor(options: SyncEngineOptions) {
     this.db = options.db;
@@ -70,6 +81,8 @@ export class SyncEngine {
     this.baseDelayMs = options.baseDelayMs ?? 500;
     this.maxDelayMs = options.maxDelayMs ?? 30_000;
     this.packSize = options.packSize ?? 100;
+    this.applyChunkSize = options.applyChunkSize ?? 25;
+    this.onProgress = options.onProgress ?? (() => undefined);
   }
 
   private get lockName() {
@@ -131,7 +144,9 @@ export class SyncEngine {
       packs.set(path, [...(packs.get(path) ?? []), entry]);
     }
     let uploaded = 0;
-    for (const [path, entries] of [...packs].sort(([a], [b]) => a.localeCompare(b))) {
+    const sortedPacks = [...packs].sort(([a], [b]) => a.localeCompare(b));
+    for (const [index, [path, entries]] of sortedPacks.entries()) {
+      this.onProgress({ step: 'upload', done: index, total: sortedPacks.length });
       const content = serializePack(entries.map(toOperation));
       const created = await this.retry(() => this.provider.createIfAbsent(path, content));
       if (created === 'exists') {
@@ -160,6 +175,7 @@ export class SyncEngine {
         (entry) => entry.path,
       ),
     );
+    this.onProgress({ step: 'list' });
     const paths = await this.retry(() => this.provider.list(operationsPrefix(this.workspaceId)));
     const candidates: { path: string; deviceId: string; from: number; to: number }[] = [];
     for (const path of paths) {
@@ -176,7 +192,8 @@ export class SyncEngine {
     candidates.sort((a, b) => a.deviceId.localeCompare(b.deviceId) || a.from - b.from);
 
     const operations: Operation[] = [];
-    for (const candidate of candidates) {
+    for (const [index, candidate] of candidates.entries()) {
+      this.onProgress({ step: 'download', done: index, total: candidates.length });
       const file = await this.retry(() => this.provider.read(candidate.path));
       if (!file) continue;
       try {
@@ -207,44 +224,55 @@ export class SyncEngine {
   ): Promise<{ applied: number; deferred: number; conflicts: Conflict[] }> {
     const db = this.db;
     if (operations.length === 0) return { applied: 0, deferred: 0, conflicts: [] };
-    return db.transaction('rw', allTables(db), async () => {
-      const now = this.now();
-      const already = await db.appliedOps.bulkGet(operations.map((op) => op.operationId));
-      const seen = new Set(already.flatMap((entry) => (entry ? [entry.operationId] : [])));
-      // Deterministische Reihenfolge: nach HLC, bei Gleichstand nach ID.
-      let remaining = operations
-        .filter((op) => !seen.has(op.operationId))
-        .sort((a, b) => a.hlc.localeCompare(b.hlc) || a.operationId.localeCompare(b.operationId));
-      const conflicts: Conflict[] = [];
-      let applied = 0;
-      let progress = true;
-      while (progress && remaining.length > 0) {
-        progress = false;
-        const next: Operation[] = [];
-        for (const op of remaining) {
-          if (seen.has(op.operationId)) continue; // doppelt im Download (überlappende Pakete)
-          const outcome = await applyOperation(db, op, now);
-          if (outcome.outcome === 'deferred') {
-            next.push(op);
-            continue;
+    const now = this.now();
+    // Deterministische Reihenfolge: nach HLC, bei Gleichstand nach ID.
+    let remaining = [...operations].sort(
+      (a, b) => a.hlc.localeCompare(b.hlc) || a.operationId.localeCompare(b.operationId),
+    );
+    const seen = new Set<string>();
+    const conflicts: Conflict[] = [];
+    let applied = 0;
+    let progress = true;
+    // In kleinen Transaktionen anwenden: dazwischen kommen Nutzereingaben sofort zum Zug.
+    // Unterbrechungen sind unkritisch, weil jede Operation über appliedOps idempotent ist.
+    while (progress && remaining.length > 0) {
+      progress = false;
+      const next: Operation[] = [];
+      for (let start = 0; start < remaining.length; start += this.applyChunkSize) {
+        this.onProgress({ step: 'apply', done: applied, total: operations.length });
+        const chunk = remaining.slice(start, start + this.applyChunkSize);
+        await db.transaction('rw', allTables(db), async () => {
+          for (const op of chunk) {
+            if (seen.has(op.operationId)) continue; // doppelt im Download (überlappende Pakete)
+            if (await db.appliedOps.get(op.operationId)) {
+              seen.add(op.operationId);
+              continue;
+            }
+            const outcome = await applyOperation(db, op, now);
+            if (outcome.outcome === 'deferred') {
+              next.push(op);
+              continue;
+            }
+            seen.add(op.operationId);
+            await db.appliedOps.put({
+              operationId: op.operationId,
+              workspaceId: op.workspaceId,
+              deviceId: op.deviceId,
+              deviceSeq: op.deviceSeq,
+              hlc: op.hlc,
+              appliedAt: now,
+            });
+            if (outcome.conflicts.length > 0) await db.conflicts.bulkPut(outcome.conflicts);
+            conflicts.push(...outcome.conflicts);
+            applied += 1;
+            progress = true;
           }
-          seen.add(op.operationId);
-          await db.appliedOps.put({
-            operationId: op.operationId,
-            workspaceId: op.workspaceId,
-            deviceId: op.deviceId,
-            deviceSeq: op.deviceSeq,
-            hlc: op.hlc,
-            appliedAt: now,
-          });
-          if (outcome.conflicts.length > 0) await db.conflicts.bulkPut(outcome.conflicts);
-          conflicts.push(...outcome.conflicts);
-          applied += 1;
-          progress = true;
-        }
-        remaining = next;
+        });
       }
+      remaining = next;
+    }
 
+    await db.transaction('rw', allTables(db), async () => {
       // Cursor: höchste lückenlos angewandte Sequenz je Gerät.
       const state = await this.loadState();
       for (const deviceId of new Set(operations.map((op) => op.deviceId))) {
@@ -268,8 +296,8 @@ export class SyncEngine {
         const remote = parseHlc(latest);
         await db.meta.put({ ...device, hlc: receiveHlc(device.hlc, remote, now) });
       }
-      return { applied, deferred: remaining.length, conflicts };
     });
+    return { applied, deferred: remaining.length, conflicts };
   }
 
   // ---------- Snapshot (P13) ----------
@@ -384,6 +412,7 @@ export class SyncEngine {
           error.retryAfterSeconds !== null
             ? error.retryAfterSeconds * 1000
             : Math.round(backoff / 2 + (this.random() * backoff) / 2);
+        this.onProgress({ step: 'wait', delayMs: delay, reason: error.kind });
         await this.sleep(delay);
       }
     }

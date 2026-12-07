@@ -4,7 +4,7 @@ import { Repository } from '../data/repository';
 import { SyncController } from './controller';
 import { SyncEngine } from './engine';
 import { FakeProvider } from './fakeProvider';
-import { memoryLock } from './lock';
+import { busy, memoryLock, type SyncLock } from './lock';
 import { newDatabase } from './testing';
 
 class MemoryStorage implements Storage {
@@ -37,7 +37,10 @@ afterEach(async () => {
   }
 });
 
-function device(name: string, options: { online?: () => boolean } = {}) {
+function device(
+  name: string,
+  options: { online?: () => boolean; visible?: () => boolean; lock?: SyncLock } = {},
+) {
   const db = newDatabase(name);
   opened.push(db);
   let clock = Date.UTC(2026, 11, 7, 9, 0, 0);
@@ -51,8 +54,10 @@ function device(name: string, options: { online?: () => boolean } = {}) {
     storage,
     now,
     isOnline: options.online ?? (() => true),
+    isVisible: options.visible ?? (() => true),
     engine: {
-      lock: memoryLock(),
+      lock: options.lock ?? memoryLock(),
+      applyChunkSize: 2,
       random: () => 0.5,
       sleep: async (ms) => {
         sleeps.push(ms);
@@ -261,5 +266,70 @@ describe('SyncController: gelöschter Cloud-Ordner', () => {
     expect(empty.paths()).toEqual([]);
     const ws = a.controller.getState().activeWorkspace?.id ?? '';
     expect((await a.repository.listLots(ws))[0]?.stock.quantity).toBe(5);
+  });
+});
+
+describe('SyncController: mehrere Fenster auf einem Gerät', () => {
+  it('gleicht im unsichtbaren Fenster nicht ab', async () => {
+    const provider = new FakeProvider();
+    let visible = true;
+    const a = device('A', { visible: () => visible });
+    await a.controller.start();
+    await a.controller.setConnection('konto-1', provider);
+    visible = false;
+    provider.calls.length = 0;
+    await addLot(a, 'Hintergrund', 1);
+    expect(await a.controller.syncNow()).toBeNull();
+    expect(provider.calls).toEqual([]);
+    visible = true;
+    expect((await a.controller.syncNow())?.uploadedOperations).toBe(2);
+  });
+
+  it('meldet ein anderes abgleichendes Fenster und behält das letzte Ergebnis', async () => {
+    const provider = new FakeProvider();
+    let held = false;
+    const lock: SyncLock = {
+      run: (name, task) => (held ? Promise.resolve(busy) : memoryLock().run(name, task)),
+    };
+    const a = device('A', { lock });
+    await a.controller.start();
+    await a.controller.setConnection('konto-1', provider);
+    const before = a.controller.getState().lastResult;
+    held = true;
+    expect((await a.controller.syncNow())?.status).toBe('busy');
+    expect(a.controller.getState()).toMatchObject({ otherWindow: true, lastResult: before });
+    held = false;
+    await a.controller.syncNow();
+    expect(a.controller.getState().otherWindow).toBe(false);
+  });
+
+  it('wendet viele Operationen in kleinen Transaktionen an und meldet Fortschritt', async () => {
+    const provider = new FakeProvider();
+    const a = device('A');
+    await a.controller.start();
+    await a.controller.setConnection('konto-1', provider);
+    const lot = await addLot(a, 'Bohne', 0);
+    for (let i = 0; i < 9; i += 1) {
+      await a.repository.addMovement({
+        lotId: lot.id,
+        direction: 'in',
+        amount: 1,
+        reason: 'inbound',
+      });
+    }
+    await a.controller.syncNow();
+    const b = device('B');
+    const steps: string[] = [];
+    b.controller.subscribe(() => {
+      const step = b.controller.getState().progress?.step;
+      if (step && steps.at(-1) !== step) steps.push(step);
+    });
+    await b.controller.start();
+    await b.controller.setConnection('konto-1', provider);
+    const shared = b.controller.getState().linkedWorkspaceId ?? '';
+    expect((await b.repository.listLots(shared))[0]?.stock.quantity).toBe(9);
+    expect(steps).toEqual(expect.arrayContaining(['list', 'download', 'apply']));
+    expect(b.controller.getState()).toMatchObject({ progress: null, phase: 'idle' });
+    expect(b.controller.getState().lastDurationMs).toBeGreaterThan(0);
   });
 });

@@ -41,3 +41,38 @@ test('abgebrochene Dropbox-Anmeldung kehrt zum Bestand zurück', async ({ page }
     page.getByTestId('sync-card').getByText(/^Nicht verbunden$|nicht eingerichtet/),
   ).toBeVisible();
 });
+
+test('belegte Datenbank: Speichern zeigt Rückmeldung, Doppelklick legt nur einmal an', async ({
+  page,
+}) => {
+  await page.goto('./#/bestand');
+  await expect(page.getByText('Arbeitsbereich: Mein Garten')).toBeVisible();
+  // Nachbildung des Gerätebefunds: Eine andere Verbindung (z. B. ein eingefrorenes zweites
+  // Seedly-Fenster) hält die Datenbank 3 s mit einer Schreibtransaktion belegt.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const request = indexedDB.open('seedly-prototype');
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction(['lots'], 'readwrite');
+          const until = Date.now() + 3000;
+          const spin = () => {
+            if (Date.now() < until) tx.objectStore('lots').count().onsuccess = spin;
+          };
+          spin();
+          tx.oncomplete = () => db.close();
+          resolve();
+        };
+      }),
+  );
+  await page.getByLabel('Name', { exact: true }).fill('Geduldige Bohne');
+  const button = page.getByRole('button', { name: 'Anlegen', exact: true });
+  await button.click();
+  await button.click();
+  const status = page.getByTestId('save-status');
+  await expect(status).toContainText('Speichern dauert länger');
+  await expect(page.getByTestId('lot')).toHaveCount(1, { timeout: 10_000 });
+  await expect(status).toBeEmpty();
+  await expect(page.getByTestId('outbox-pending')).toHaveText('2');
+});

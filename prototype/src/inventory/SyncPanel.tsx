@@ -7,6 +7,7 @@ import { useLiveQuery } from '../data/useLiveQuery';
 import { useOnline } from '../hooks';
 import type { Locale } from '../i18n';
 import type { Fault } from '../sync/faults';
+import type { SyncControllerState } from '../sync/controller';
 import type { SyncServices } from '../sync/instance';
 import { fill } from './messages';
 import { isSyncMessageKey, syncText, type SyncMessageKey } from './syncMessages';
@@ -119,6 +120,20 @@ export function SyncPanel(props: {
                 </dd>
               </div>
             )}
+            {state.progress && (
+              <div>
+                <dt>{t('phase.syncing')}</dt>
+                <dd data-testid="sync-progress">{describeProgress(state.progress, t)}</dd>
+              </div>
+            )}
+            {state.lastDurationMs !== null && (
+              <div>
+                <dt>{t('duration')}</dt>
+                <dd data-testid="sync-duration">
+                  {fill(t('seconds'), { seconds: formatSeconds(state.lastDurationMs, locale) })}
+                </dd>
+              </div>
+            )}
             {state.lastSnapshot && snapshotKey && isSyncMessageKey(snapshotKey) && (
               <div>
                 <dt>{t('snapshot')}</dt>
@@ -129,6 +144,7 @@ export function SyncPanel(props: {
             )}
           </dl>
           {connected && !online && <p role="status">{t('offline')}</p>}
+          {connected && state.otherWindow && <p role="status">{t('otherWindow')}</p>}
           {state.linkOutcome && connected && (
             <p role="status">{t(`outcome.${state.linkOutcome}`)}</p>
           )}
@@ -245,6 +261,33 @@ export function SyncPanel(props: {
       )}
     </section>
   );
+}
+
+function describeProgress(
+  progress: NonNullable<SyncControllerState['progress']>,
+  t: (key: SyncMessageKey) => string,
+): string {
+  switch (progress.step) {
+    case 'list':
+    case 'snapshot':
+      return t(`progress.${progress.step}`);
+    case 'wait':
+      return fill(t('progress.wait'), {
+        seconds: Math.ceil(progress.delayMs / 1000),
+        reason: progress.reason,
+      });
+    default:
+      return fill(t(`progress.${progress.step}`), {
+        done: progress.done + (progress.step === 'apply' ? 0 : 1),
+        total: progress.total,
+      });
+  }
+}
+
+function formatSeconds(ms: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
+    maximumFractionDigits: 1,
+  }).format(ms / 1000);
 }
 
 /** Bekannte Fehlerarten verständlich erklären; sonst die technische Angabe zeigen. */

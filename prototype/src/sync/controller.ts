@@ -1,7 +1,7 @@
 import { liveQuery } from 'dexie';
 import type { Workspace } from '../domain/model';
 import type { Repository } from '../data/repository';
-import { SyncEngine, type SyncEngineOptions, type SyncResult } from './engine';
+import { SyncEngine, type SyncEngineOptions, type SyncProgress, type SyncResult } from './engine';
 import { FaultyProvider, type Fault } from './faults';
 import { snapshotPath, snapshotSchema } from './format';
 import { ProviderError, type SyncProvider } from './provider';
@@ -44,6 +44,11 @@ export interface SyncControllerState {
   lastSnapshot: { at: number; outcome: string } | null;
   /** Ergebnis des letzten Verknüpfens: angelegt oder beigetreten (für die Anzeige). */
   linkOutcome: 'created' | 'joined' | 'resumed' | null;
+  /** Laufender Schritt (Diagnose: was dauert). */
+  progress: SyncProgress | { step: 'snapshot' } | null;
+  lastDurationMs: number | null;
+  /** Letzter Versuch fand die Sperre belegt: ein anderes Seedly-Fenster gleicht ab. */
+  otherWindow: boolean;
 }
 
 export interface SyncControllerOptions {
@@ -52,6 +57,11 @@ export interface SyncControllerOptions {
   storage?: Storage;
   now?: () => number;
   isOnline?: () => boolean;
+  /**
+   * Nur das sichtbare Fenster gleicht ab. Android friert Fenster im Hintergrund ein; ein
+   * eingefrorener Abgleich hielte Sperre und Datenbank fest und blockierte das sichtbare Fenster.
+   */
+  isVisible?: () => boolean;
   engine?: Partial<Omit<SyncEngineOptions, 'db' | 'provider' | 'workspaceId'>>;
   /** Automatischer Snapshot höchstens in diesem Abstand (Standard 10 min). */
   snapshotIntervalMs?: number;
@@ -74,6 +84,9 @@ export class SyncController {
     lastError: null,
     lastSnapshot: null,
     linkOutcome: null,
+    progress: null,
+    lastDurationMs: null,
+    otherWindow: false,
   };
   private readonly listeners = new Set<() => void>();
   private provider: FaultyProvider | null = null;
@@ -84,6 +97,7 @@ export class SyncController {
   private readonly storage: Storage;
   private readonly now: () => number;
   private readonly isOnline: () => boolean;
+  private readonly isVisible: () => boolean;
   private readonly snapshotIntervalMs: number;
 
   constructor(private readonly options: SyncControllerOptions) {
@@ -91,6 +105,9 @@ export class SyncController {
     this.storage = options.storage ?? localStorage;
     this.now = options.now ?? Date.now;
     this.isOnline = options.isOnline ?? (() => navigator.onLine);
+    this.isVisible =
+      options.isVisible ??
+      (() => typeof document === 'undefined' || document.visibilityState === 'visible');
     this.snapshotIntervalMs = options.snapshotIntervalMs ?? 10 * 60_000;
   }
 
@@ -231,14 +248,18 @@ export class SyncController {
       return this.running;
     }
     const engine = this.engine;
-    if (!engine || !this.isOnline()) return null;
-    this.update({ phase: 'syncing' });
+    if (!engine || !this.isOnline() || !this.isVisible()) return null;
+    const startedAt = this.now();
+    this.update({ phase: 'syncing', progress: null });
     this.running = (async () => {
       let result: SyncResult;
       do {
         this.again = false;
         result = await engine.sync();
-        if (result.status === 'ok') await this.autoSnapshot(engine, result);
+        if (result.status === 'ok') {
+          this.update({ progress: { step: 'snapshot' } });
+          await this.autoSnapshot(engine, result);
+        }
       } while (this.again && result.status === 'ok');
       return result;
     })();
@@ -246,13 +267,17 @@ export class SyncController {
       const result = await this.running;
       if (result) {
         this.update({
-          lastResult: result,
+          otherWindow: result.status === 'busy',
+          lastDurationMs: this.now() - startedAt,
+          // Sperre belegt: letztes echtes Ergebnis stehen lassen.
+          lastResult: result.status === 'busy' ? this.state.lastResult : result,
           lastError: result.error ? `${result.error.kind}: ${result.error.message}` : null,
         });
       }
       return result;
     } finally {
       this.running = null;
+      this.update({ progress: null });
       await this.refreshSyncInfo();
       if (this.state.phase === 'syncing') this.update({ phase: 'idle' });
     }
@@ -343,6 +368,7 @@ export class SyncController {
       provider: this.provider,
       workspaceId,
       now: this.now,
+      onProgress: (progress) => this.update({ progress }),
       ...this.options.engine,
     });
   }
