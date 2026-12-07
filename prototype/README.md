@@ -25,7 +25,7 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 
 ## Stand
 
-| Schritt | Inhalt                                                                             | Status                                |
-| ------- | ---------------------------------------------------------------------------------- | ------------------------------------- |
-| 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, CI, Pages-Deployment (P01) | lokal grün; Deployment-Nachweis offen |
-| 1b      | OAuth + Drive-Spike (P05/P06)                                                      | offen                                 |
+| Schritt | Inhalt                                                                             | Status                     |
+| ------- | ---------------------------------------------------------------------------------- | -------------------------- |
+| 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, CI, Pages-Deployment (P01) | P01 bestanden (2026-12-07) |
+| 1b      | OAuth + Drive-Spike (P05/P06)                                                      | offen                      |
