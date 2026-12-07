@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { buildInfo } from '../buildInfo';
-import { DropboxClient, type DropboxMetadata } from '../dropbox/api';
+import { DropboxClient, DropboxError, type DropboxMetadata } from '../dropbox/api';
 import { DropboxSession, type DropboxAuthEvent } from '../dropbox/auth';
 import { takeDropboxRedirect } from '../dropbox/redirect';
 import type { Locale } from '../i18n';
@@ -9,7 +9,8 @@ import { describeError, formatLog, maskEmail, type LogEntry, type LogOutcome } f
 import { LogPanel } from './LogPanel';
 
 const appKey = import.meta.env.VITE_DROPBOX_APP_KEY?.trim() ?? '';
-const folderStorageKey = 'seedly.dropbox.folder';
+// Fester Testordner: alle Geräte desselben Kontos arbeiten im selben Ordner.
+const testFolder = '/Seedly-Test';
 
 export function DropboxSpikePage({ locale }: { locale: Locale }) {
   if (!appKey) {
@@ -27,7 +28,6 @@ function DropboxSpike({ locale }: { locale: Locale }) {
   const t = (key: DropboxMessageKey) => dropboxText(locale, key);
   const [entries, setEntries] = useState<LogEntry[]>([]);
   const [account, setAccount] = useState('');
-  const [folder, setFolder] = useState<string | null>(() => localStorage.getItem(folderStorageKey));
   const [listed, setListed] = useState<DropboxMetadata[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -142,11 +142,6 @@ function DropboxSpike({ locale }: { locale: Locale }) {
     }
   }
 
-  const requireFolder = () => {
-    if (!folder) throw new Error('Kein Ordner angelegt');
-    return folder;
-  };
-
   const timestamp = () => new Date().toISOString().replace(/[:.]/g, '-');
   const operationContent = (note: string) =>
     JSON.stringify({
@@ -158,20 +153,22 @@ function DropboxSpike({ locale }: { locale: Locale }) {
     });
 
   const createFolder = () =>
-    run('Ordner anlegen', async () => {
-      const created = await client.createFolder(`/Seedly-Test ${timestamp().slice(0, 16)}`);
-      const path = created.path_display ?? `/${created.name}`;
-      setFolder(path);
-      setListed([]);
-      setCursor(null);
-      localStorage.setItem(folderStorageKey, path);
-      return `„${path}“ angelegt (ID ${created.id ?? '?'})`;
+    run('Ordner prüfen', async () => {
+      try {
+        const created = await client.createFolder(testFolder);
+        return `„${created.path_display ?? testFolder}“ angelegt (ID ${created.id ?? '?'})`;
+      } catch (error) {
+        if (error instanceof DropboxError && error.kind === 'conflict') {
+          return `„${testFolder}“ existiert bereits und wird verwendet`;
+        }
+        throw error;
+      }
     });
 
   const writeFile = () =>
     run('Datei schreiben', async () => {
       const file = await client.upload(
-        `${requireFolder()}/op-${timestamp()}.json`,
+        `${testFolder}/op-${timestamp()}.json`,
         operationContent('Testdatei'),
         { '.tag': 'add' },
       );
@@ -180,7 +177,7 @@ function DropboxSpike({ locale }: { locale: Locale }) {
 
   const conflictTest = () =>
     run('Konflikt-Test', async () => {
-      const path = `${requireFolder()}/konflikt-${timestamp()}.json`;
+      const path = `${testFolder}/konflikt-${timestamp()}.json`;
       const content = operationContent('erster Upload');
       const first = await client.upload(path, content, { '.tag': 'add' });
       const outcome = async (label: string, body: string) => {
@@ -193,7 +190,7 @@ function DropboxSpike({ locale }: { locale: Locale }) {
       };
       const same = await outcome('Wiederholung mit gleichem Inhalt', content);
       const different = await outcome('anderer Inhalt', operationContent('zweiter Upload'));
-      const copies = (await client.listFolder(requireFolder())).entries.filter((entry) =>
+      const copies = (await client.listFolder(testFolder)).entries.filter((entry) =>
         entry.name.startsWith(path.split('/').pop()?.replace('.json', '') ?? '§'),
       ).length;
       return `erster Upload rev ${first.rev ?? '?'}; ${same}; ${different}; Dateien mit diesem Namen: ${copies}`;
@@ -201,7 +198,7 @@ function DropboxSpike({ locale }: { locale: Locale }) {
 
   const revisionTest = () =>
     run('Revision', async () => {
-      const path = `${requireFolder()}/postfach-${timestamp()}.json`;
+      const path = `${testFolder}/postfach-${timestamp()}.json`;
       const v1 = await client.upload(path, operationContent('Version 1'), { '.tag': 'add' });
       const v2 = await client.upload(path, operationContent('Version 2'), {
         '.tag': 'update',
@@ -222,7 +219,7 @@ function DropboxSpike({ locale }: { locale: Locale }) {
 
   const listFolder = () =>
     run('Auflisten', async () => {
-      const result = await client.listFolder(requireFolder());
+      const result = await client.listFolder(testFolder);
       setListed(result.entries);
       setCursor(result.cursor);
       return `${result.entries.length} Einträge: ${result.entries.map((entry) => entry.name).join(', ') || '-'}; Cursor gemerkt`;
@@ -322,7 +319,7 @@ function DropboxSpike({ locale }: { locale: Locale }) {
       <section className="card" aria-labelledby="dropbox-folder-heading">
         <h2 id="dropbox-folder-heading">{t('folderHeading')}</h2>
         <p>
-          {t('currentFolder')}: <strong>{folder ?? t('noFolder')}</strong>
+          {t('currentFolder')}: <strong>{testFolder}</strong>
         </p>
         <div className="actions">
           <button type="button" disabled={disabled} onClick={() => void createFolder()}>
@@ -334,18 +331,18 @@ function DropboxSpike({ locale }: { locale: Locale }) {
       <section className="card" aria-labelledby="dropbox-checks-heading">
         <h2 id="dropbox-checks-heading">{t('checksHeading')}</h2>
         <div className="actions">
-          <button type="button" disabled={disabled || !folder} onClick={() => void writeFile()}>
+          <button type="button" disabled={disabled} onClick={() => void writeFile()}>
             {t('writeFile')}
           </button>
-          <button type="button" disabled={disabled || !folder} onClick={() => void conflictTest()}>
+          <button type="button" disabled={disabled} onClick={() => void conflictTest()}>
             {t('conflictTest')}
           </button>
-          <button type="button" disabled={disabled || !folder} onClick={() => void revisionTest()}>
+          <button type="button" disabled={disabled} onClick={() => void revisionTest()}>
             {t('revisionTest')}
           </button>
         </div>
         <div className="actions">
-          <button type="button" disabled={disabled || !folder} onClick={() => void listFolder()}>
+          <button type="button" disabled={disabled} onClick={() => void listFolder()}>
             {t('listFolder')}
           </button>
           <button

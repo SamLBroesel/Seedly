@@ -8,9 +8,9 @@ const de = {
   procedure1:
     'Mit Dropbox verbinden, Zugriff erlauben. Danach Seite neu laden: Die Verbindung muss erhalten bleiben.',
   procedure2:
-    'Testordner anlegen → Testdatei schreiben → Konflikt-Test → Aktualisierung mit Revision.',
+    'Ordner prüfen bzw. anlegen → Testdatei schreiben → Konflikt-Test → Aktualisierung mit Revision.',
   procedure3:
-    'Inhalt auflisten (merkt Cursor) → Alle lesen. Auf einem zweiten Gerät mit demselben Konto verbinden, dort eine Datei schreiben; hier „Änderungen seit Cursor“.',
+    'Inhalt auflisten (merkt Cursor) → Alle lesen. Zweites Gerät mit demselben Konto verbinden und dort „Testdatei schreiben“; hier danach „Änderungen seit Cursor“.',
   procedure4:
     'Token-Ablauf simulieren → beliebige Prüfung: Das Token muss automatisch erneuert werden. Danach Trennen testen und Protokoll kopieren.',
   configMissing: 'Konfiguration fehlt im Build:',
@@ -27,10 +27,9 @@ const de = {
   simulateExpiry: 'Token-Ablauf simulieren',
   refreshNow: 'Token jetzt erneuern',
   disconnect: 'Trennen und Zugriff widerrufen',
-  folderHeading: '2. Testordner',
+  folderHeading: '2. Testordner (fest für alle Geräte)',
   currentFolder: 'Aktueller Ordner',
-  noFolder: 'keiner',
-  createFolder: 'Testordner anlegen',
+  createFolder: 'Ordner prüfen bzw. anlegen',
   checksHeading: '3. Prüfungen',
   writeFile: 'Testdatei schreiben',
   conflictTest: 'Konflikt-Test (gleicher Pfad zweimal)',
@@ -54,9 +53,9 @@ const en: Record<DropboxMessageKey, string> = {
   procedureHeading: 'Procedure',
   procedure1:
     'Connect to Dropbox and allow access. Then reload the page: the connection must persist.',
-  procedure2: 'Create test folder → write test file → conflict test → update with revision.',
+  procedure2: 'Check or create folder → write test file → conflict test → update with revision.',
   procedure3:
-    'List contents (stores cursor) → read all. Connect a second device with the same account and write a file there; here use “Changes since cursor”.',
+    'List contents (stores cursor) → read all. Connect a second device with the same account and “Write test file” there; then use “Changes since cursor” here.',
   procedure4:
     'Simulate token expiry → run any check: the token must be renewed automatically. Then test disconnecting and copy the log.',
   configMissing: 'Configuration missing in build:',
@@ -73,10 +72,9 @@ const en: Record<DropboxMessageKey, string> = {
   simulateExpiry: 'Simulate token expiry',
   refreshNow: 'Renew token now',
   disconnect: 'Disconnect and revoke access',
-  folderHeading: '2. Test folder',
+  folderHeading: '2. Test folder (shared by all devices)',
   currentFolder: 'Current folder',
-  noFolder: 'none',
-  createFolder: 'Create test folder',
+  createFolder: 'Check or create folder',
   checksHeading: '3. Checks',
   writeFile: 'Write test file',
   conflictTest: 'Conflict test (same path twice)',
