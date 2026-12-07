@@ -30,4 +30,5 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, CI, Pages-Deployment (P01)           | P01 bestanden (2026-12-07)                                   |
 | 1b      | OAuth + Drive-Spike (P05/P06), Testseite `#/drive-test`                                      | P05 bestanden; P06: Freigaben mit drive.file nicht tragfähig |
 | 1c      | Dropbox-Spike (PKCE, Refresh-Token, Konflikte, Revision, Cursor), Testseite `#/dropbox-test` | bestanden (2026-12-07)                                       |
-| 2       | PWA: Offline-Start (Precache), Update-Hinweis, Speicherstatus (P02)                          | automatisiert grün; Installation auf Geräten offen           |
+| 2       | PWA: Offline-Start (Precache), Update-Hinweis, Speicherstatus (P02)                          | P02 bestanden (2026-12-07)                                   |
+| 3       | Lokale DB (Dexie) mit atomarer Outbox, Bestandsseite `#/bestand` (P03)                       | automatisiert grün; Gerätetest offen                         |

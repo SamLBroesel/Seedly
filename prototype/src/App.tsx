@@ -23,6 +23,7 @@ import {
   type MessageKey,
 } from './i18n';
 import { hrefFor, type PageName, type Route } from './router';
+import { InventoryPage } from './inventory/InventoryPage';
 import { DriveSpikePage } from './spike/DriveSpikePage';
 import { DropboxSpikePage } from './spike/DropboxSpikePage';
 import { isThemePreference, resolveTheme, themePreferences } from './theme';
@@ -77,6 +78,7 @@ export function App() {
         <nav aria-label={t('nav.label')}>
           <ul className="nav-list">
             <NavItem route={route} target="home" label={t('nav.home')} />
+            <NavItem route={route} target="inventory" label={t('nav.inventory')} />
             <NavItem route={route} target="diagnostics" label={t('nav.diagnostics')} />
             <NavItem route={route} target="drive-test" label={t('nav.driveTest')} />
             <NavItem route={route} target="dropbox-test" label={t('nav.dropboxTest')} />
@@ -168,6 +170,8 @@ function Page({ route, locale }: { route: Route; locale: Locale }) {
   switch (route.name) {
     case 'home':
       return <HomePage />;
+    case 'inventory':
+      return <InventoryPage locale={locale} />;
     case 'diagnostics':
       return <DiagnosticsPage />;
     case 'drive-test':

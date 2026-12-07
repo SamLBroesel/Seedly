@@ -1,0 +1,432 @@
+import {
+  lotSchema,
+  movementSchema,
+  noteSchema,
+  operationSchema,
+  schemaVersion,
+  taskSchema,
+  workspaceSchema,
+  type EntityType,
+  type Lot,
+  type Movement,
+  type MovementReason,
+  type Note,
+  type Operation,
+  type OperationAction,
+  type Task,
+  type Unit,
+  type Workspace,
+} from '../domain/model';
+import { computeStock, isValidQuantityForUnit, type StockSummary } from '../domain/stock';
+import type { DeviceMeta, SeedlyDatabase } from './db';
+import { formatHlc, nextHlc } from './hlc';
+import { uuidv7 } from './ids';
+
+export type DomainErrorCode = 'not-found' | 'deleted' | 'unit-mismatch' | 'invalid-quantity';
+
+export class DomainError extends Error {
+  readonly code: DomainErrorCode;
+  constructor(code: DomainErrorCode, message: string) {
+    super(message);
+    this.name = 'DomainError';
+    this.code = code;
+  }
+}
+
+export interface RepositoryOptions {
+  now?: () => number;
+  /**
+   * Testnaht: wird innerhalb der Transaktion nach allen Schreibvorgängen aufgerufen.
+   * Ein Fehler hier muss die gesamte Transaktion zurückrollen (P03).
+   */
+  beforeCommit?: (operations: readonly Operation[]) => void;
+}
+
+interface OperationDraft {
+  workspaceId: string;
+  entityType: EntityType;
+  entityId: string;
+  action: OperationAction;
+  payload: Record<string, unknown>;
+}
+
+interface MutationContext {
+  now: number;
+  newId: () => string;
+  record: (draft: OperationDraft) => void;
+}
+
+export interface LotView {
+  lot: Lot;
+  stock: StockSummary;
+}
+
+export interface OutboxSummary {
+  deviceId: string | null;
+  pending: number;
+  total: number;
+  recent: Operation[];
+}
+
+export class Repository {
+  readonly db: SeedlyDatabase;
+  private readonly now: () => number;
+  private readonly beforeCommit: ((operations: readonly Operation[]) => void) | undefined;
+
+  constructor(db: SeedlyDatabase, options: RepositoryOptions = {}) {
+    this.db = db;
+    this.now = options.now ?? Date.now;
+    this.beforeCommit = options.beforeCommit;
+  }
+
+  // ---------- Schreiben ----------
+
+  /** Liefert den ersten Arbeitsbereich und legt ihn beim ersten Start an. */
+  async ensureWorkspace(defaultName: string): Promise<Workspace> {
+    return this.mutate(async (ctx) => {
+      const existing = await this.db.workspaces.orderBy('id').first();
+      if (existing) return existing;
+      const workspace = workspaceSchema.parse({
+        id: ctx.newId(),
+        name: defaultName,
+        createdAt: ctx.now,
+        updatedAt: ctx.now,
+      });
+      await this.db.workspaces.add(workspace);
+      ctx.record(create(workspace.id, 'workspace', workspace.id, workspace));
+      return workspace;
+    });
+  }
+
+  async createLot(input: {
+    workspaceId: string;
+    name: string;
+    unit: Unit;
+    initialQuantity?: number;
+  }): Promise<Lot> {
+    return this.mutate(async (ctx) => {
+      await this.requireWorkspace(input.workspaceId);
+      const lot = lotSchema.parse({
+        id: ctx.newId(),
+        workspaceId: input.workspaceId,
+        name: input.name,
+        unit: input.unit,
+        createdAt: ctx.now,
+        updatedAt: ctx.now,
+        deletedAt: null,
+      });
+      await this.db.lots.add(lot);
+      ctx.record(create(lot.workspaceId, 'lot', lot.id, lot));
+      if (input.initialQuantity !== undefined && input.initialQuantity !== 0) {
+        await this.writeMovement(ctx, lot, {
+          quantity: input.initialQuantity,
+          reason: 'initial',
+          taskId: null,
+          executionKey: null,
+        });
+      }
+      return lot;
+    });
+  }
+
+  async renameLot(lotId: string, name: string): Promise<void> {
+    await this.mutate(async (ctx) => {
+      const lot = await this.requireActiveLot(lotId);
+      const next = lotSchema.parse({ ...lot, name, updatedAt: ctx.now });
+      if (next.name === lot.name) return;
+      await this.db.lots.put(next);
+      ctx.record(update(lot.workspaceId, 'lot', lot.id, { name: next.name, updatedAt: ctx.now }));
+    });
+  }
+
+  async deleteLot(lotId: string): Promise<void> {
+    await this.mutate(async (ctx) => {
+      const lot = await this.requireActiveLot(lotId);
+      await this.db.lots.put({ ...lot, deletedAt: ctx.now, updatedAt: ctx.now });
+      ctx.record(remove(lot.workspaceId, 'lot', lot.id, ctx.now));
+    });
+  }
+
+  async addMovement(input: {
+    lotId: string;
+    quantity: number;
+    reason: Exclude<MovementReason, 'initial' | 'task'>;
+    /** Optional zur Prüfung; muss zur Einheit der Charge passen. */
+    unit?: Unit;
+  }): Promise<Movement> {
+    return this.mutate(async (ctx) => {
+      const lot = await this.requireActiveLot(input.lotId);
+      if (input.unit !== undefined && input.unit !== lot.unit) {
+        throw new DomainError(
+          'unit-mismatch',
+          `Einheit ${input.unit} passt nicht zur Charge (${lot.unit})`,
+        );
+      }
+      return this.writeMovement(ctx, lot, {
+        quantity: input.quantity,
+        reason: input.reason,
+        taskId: null,
+        executionKey: null,
+      });
+    });
+  }
+
+  async addNote(input: { lotId: string; text: string }): Promise<Note> {
+    return this.mutate(async (ctx) => {
+      const lot = await this.requireActiveLot(input.lotId);
+      const note = noteSchema.parse({
+        id: ctx.newId(),
+        workspaceId: lot.workspaceId,
+        lotId: lot.id,
+        text: input.text,
+        createdAt: ctx.now,
+        updatedAt: ctx.now,
+        deletedAt: null,
+      });
+      await this.db.notes.add(note);
+      ctx.record(create(note.workspaceId, 'note', note.id, note));
+      return note;
+    });
+  }
+
+  async deleteNote(noteId: string): Promise<void> {
+    await this.mutate(async (ctx) => {
+      const note = await this.db.notes.get(noteId);
+      if (!note) throw new DomainError('not-found', `Notiz ${noteId} nicht gefunden`);
+      if (note.deletedAt !== null) return;
+      await this.db.notes.put({ ...note, deletedAt: ctx.now, updatedAt: ctx.now });
+      ctx.record(remove(note.workspaceId, 'note', note.id, ctx.now));
+    });
+  }
+
+  async createTask(input: { lotId: string; title: string; quantity: number }): Promise<Task> {
+    return this.mutate(async (ctx) => {
+      const lot = await this.requireActiveLot(input.lotId);
+      if (!isValidQuantityForUnit(input.quantity, lot.unit) || input.quantity <= 0) {
+        throw new DomainError('invalid-quantity', `Ungültige Menge ${input.quantity}`);
+      }
+      const task = taskSchema.parse({
+        id: ctx.newId(),
+        workspaceId: lot.workspaceId,
+        lotId: lot.id,
+        title: input.title,
+        quantity: input.quantity,
+        status: 'open',
+        completedAt: null,
+        createdAt: ctx.now,
+        updatedAt: ctx.now,
+        deletedAt: null,
+      });
+      await this.db.tasks.add(task);
+      ctx.record(create(task.workspaceId, 'task', task.id, task));
+      return task;
+    });
+  }
+
+  /**
+   * Schließt eine Aufgabe ab und bucht die Entnahme in derselben Transaktion.
+   * Idempotent: Ein zweiter Abschluss erzeugt weder Bewegung noch Operation.
+   */
+  async completeTask(taskId: string): Promise<{ completed: boolean }> {
+    return this.mutate(async (ctx) => {
+      const task = await this.db.tasks.get(taskId);
+      if (!task) throw new DomainError('not-found', `Aufgabe ${taskId} nicht gefunden`);
+      if (task.deletedAt !== null) throw new DomainError('deleted', `Aufgabe ${taskId} gelöscht`);
+      const executionKey = `${task.id}:complete`;
+      const alreadyBooked = await this.db.movements
+        .where('executionKey')
+        .equals(executionKey)
+        .count();
+      if (task.status === 'done' || alreadyBooked > 0) return { completed: false };
+
+      const lot = await this.db.lots.get(task.lotId);
+      if (!lot) throw new DomainError('not-found', `Charge ${task.lotId} nicht gefunden`);
+      await this.db.tasks.put({
+        ...task,
+        status: 'done',
+        completedAt: ctx.now,
+        updatedAt: ctx.now,
+      });
+      ctx.record(
+        update(task.workspaceId, 'task', task.id, {
+          status: 'done',
+          completedAt: ctx.now,
+          updatedAt: ctx.now,
+        }),
+      );
+      await this.writeMovement(ctx, lot, {
+        quantity: -task.quantity,
+        reason: 'task',
+        taskId: task.id,
+        executionKey,
+      });
+      return { completed: true };
+    });
+  }
+
+  // ---------- Lesen ----------
+
+  async getWorkspace(): Promise<Workspace | undefined> {
+    return this.db.workspaces.orderBy('id').first();
+  }
+
+  async listLots(workspaceId: string): Promise<LotView[]> {
+    const [lots, movements] = await Promise.all([
+      this.db.lots.where('workspaceId').equals(workspaceId).toArray(),
+      this.db.movements.where('workspaceId').equals(workspaceId).toArray(),
+    ]);
+    return lots
+      .filter((lot) => lot.deletedAt === null)
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+      .map((lot) => ({ lot, stock: computeStock(lot, movements) }));
+  }
+
+  async listMovements(lotId: string): Promise<Movement[]> {
+    const movements = await this.db.movements.where('lotId').equals(lotId).toArray();
+    return movements.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+  }
+
+  async listNotes(lotId: string): Promise<Note[]> {
+    const notes = await this.db.notes.where('lotId').equals(lotId).toArray();
+    return notes
+      .filter((note) => note.deletedAt === null)
+      .sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+  }
+
+  async listTasks(lotId: string): Promise<Task[]> {
+    const tasks = await this.db.tasks.where('lotId').equals(lotId).toArray();
+    return tasks
+      .filter((task) => task.deletedAt === null)
+      .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  }
+
+  async outboxSummary(limit = 10): Promise<OutboxSummary> {
+    const [device, pending, total, recent] = await Promise.all([
+      this.db.meta.get('device'),
+      this.db.outbox.where('status').equals('pending').count(),
+      this.db.outbox.count(),
+      this.db.outbox.orderBy('deviceSeq').reverse().limit(limit).toArray(),
+    ]);
+    return { deviceId: device?.deviceId ?? null, pending, total, recent };
+  }
+
+  // ---------- Intern ----------
+
+  /**
+   * Führt eine Änderung aus: Fachdaten, Outbox-Einträge und Gerätezähler werden in genau
+   * einer IndexedDB-Transaktion geschrieben. Wirft `work` oder `beforeCommit`, bleibt nichts zurück.
+   */
+  private async mutate<T>(work: (ctx: MutationContext) => Promise<T>): Promise<T> {
+    const db = this.db;
+    return db.transaction(
+      'rw',
+      [db.workspaces, db.lots, db.movements, db.notes, db.tasks, db.outbox, db.meta],
+      async () => {
+        const now = this.now();
+        const drafts: OperationDraft[] = [];
+        const result = await work({
+          now,
+          newId: () => uuidv7(now),
+          record: (draft) => drafts.push(draft),
+        });
+        if (drafts.length === 0) return result;
+
+        const device = (await db.meta.get('device')) ?? newDevice(now);
+        const batchId = uuidv7(now);
+        let { deviceSeq, hlc } = device;
+        const operations = drafts.map((draft) => {
+          deviceSeq += 1;
+          hlc = nextHlc(hlc, now);
+          return operationSchema.parse({
+            ...draft,
+            operationId: uuidv7(now),
+            batchId,
+            deviceId: device.deviceId,
+            actorId: null,
+            deviceSeq,
+            hlc: formatHlc(hlc, device.deviceId),
+            schemaVersion,
+            createdAt: now,
+            status: 'pending',
+          });
+        });
+        await db.outbox.bulkAdd(operations);
+        await db.meta.put({ ...device, deviceSeq, hlc });
+        this.beforeCommit?.(operations);
+        return result;
+      },
+    );
+  }
+
+  private async writeMovement(
+    ctx: MutationContext,
+    lot: Lot,
+    input: Pick<Movement, 'quantity' | 'reason' | 'taskId' | 'executionKey'>,
+  ): Promise<Movement> {
+    if (!isValidQuantityForUnit(input.quantity, lot.unit)) {
+      throw new DomainError(
+        'invalid-quantity',
+        `Ungültige Menge ${input.quantity} für ${lot.unit}`,
+      );
+    }
+    const movement = movementSchema.parse({
+      id: ctx.newId(),
+      workspaceId: lot.workspaceId,
+      lotId: lot.id,
+      quantity: input.quantity,
+      unit: lot.unit,
+      reason: input.reason,
+      occurredAt: ctx.now,
+      createdAt: ctx.now,
+      taskId: input.taskId,
+      executionKey: input.executionKey,
+    });
+    await this.db.movements.add(movement);
+    ctx.record(create(movement.workspaceId, 'movement', movement.id, movement));
+    return movement;
+  }
+
+  private async requireWorkspace(workspaceId: string): Promise<Workspace> {
+    const workspace = await this.db.workspaces.get(workspaceId);
+    if (!workspace) throw new DomainError('not-found', `Arbeitsbereich ${workspaceId} fehlt`);
+    return workspace;
+  }
+
+  private async requireActiveLot(lotId: string): Promise<Lot> {
+    const lot = await this.db.lots.get(lotId);
+    if (!lot) throw new DomainError('not-found', `Charge ${lotId} nicht gefunden`);
+    if (lot.deletedAt !== null) throw new DomainError('deleted', `Charge ${lotId} ist gelöscht`);
+    return lot;
+  }
+}
+
+function newDevice(now: number): DeviceMeta {
+  return { key: 'device', deviceId: uuidv7(now), deviceSeq: 0, hlc: null };
+}
+
+function create(
+  workspaceId: string,
+  entityType: EntityType,
+  entityId: string,
+  entity: object,
+): OperationDraft {
+  return { workspaceId, entityType, entityId, action: 'create', payload: { ...entity } };
+}
+
+function update(
+  workspaceId: string,
+  entityType: EntityType,
+  entityId: string,
+  changes: Record<string, unknown>,
+): OperationDraft {
+  return { workspaceId, entityType, entityId, action: 'update', payload: changes };
+}
+
+function remove(
+  workspaceId: string,
+  entityType: EntityType,
+  entityId: string,
+  deletedAt: number,
+): OperationDraft {
+  return { workspaceId, entityType, entityId, action: 'delete', payload: { deletedAt } };
+}

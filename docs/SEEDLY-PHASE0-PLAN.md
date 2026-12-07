@@ -94,6 +94,7 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 - Repository-Schicht über Dexie. Jede Änderung schreibt Fachdaten und Outbox in einer Transaktion.
 - Minimale UI (DE/EN gemäß Entscheidung L6): Arbeitsbereich, Chargenliste, Bewegung buchen, Notiz, Task abschließen.
 - **Akzeptanz:** Erstellen, Bearbeiten und Löschen offline. Daten überstehen einen Neustart. Ein Test mit erzwungenem Fehler in der Transaktion zeigt weder Fachdaten noch Outbox-Rest.
+- **Umsetzung (2026-12-07):** `src/domain` (Zod-Schemas, abgeleiteter Bestand), `src/data` (UUIDv7, HLC, Dexie-Schema v1, Repository mit Outbox), Seite `#/bestand`. Abweichung: Anhang-Metadaten erst mit Schritt 8 (P12), weil ohne Anhangsspeicher nicht prüfbar.
 
 ### Schritt 4 – Schema-Migration und Update (P04)
 - Version 2 des Schemas mit echter Datenumwandlung (z. B. Mengenfeld neu strukturiert). Vor der Migration wird automatisch ein lokaler Export-Snapshot angelegt.

@@ -1,25 +1,6 @@
-import { expect, test as base } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // P01: Unterpfad, Reload, Navigation und Assets funktionieren auf dem statischen Build.
-// Jeder Test schlägt zusätzlich fehl, wenn Konsolenfehler oder HTTP-Fehler auftreten.
-const test = base.extend<{ pageErrors: string[] }>({
-  pageErrors: [
-    async ({ page }, use) => {
-      const errors: string[] = [];
-      page.on('console', (message) => {
-        if (message.type() === 'error') errors.push(message.text());
-      });
-      page.on('pageerror', (error) => errors.push(error.message));
-      page.on('response', (response) => {
-        if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
-      });
-      await use(errors);
-      expect(errors).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
-
 test('Startseite lädt unter dem Pages-Unterpfad mit Logo', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -28,7 +9,7 @@ test('Startseite lädt unter dem Pages-Unterpfad mit Logo', async ({ page }) => 
 
 test('Navigation und Reload auf einer Unterseite (Hash-Routing)', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('navigation').getByRole('link').nth(1).click();
+  await page.getByRole('navigation').locator('a[href="#/diagnose"]').click();
   await expect(page).toHaveURL(/#\/diagnose$/);
   await expect(page.getByTestId('diagnostics')).toBeVisible();
   await expect(page.locator('main h1')).toBeFocused();

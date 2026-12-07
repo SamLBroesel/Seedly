@@ -8,6 +8,7 @@ const de = {
     'Technischer Machbarkeitsnachweis (Phase 0). Nur Testdaten verwenden – keine privaten Gartendaten.',
   'nav.label': 'Hauptnavigation',
   'nav.home': 'Start',
+  'nav.inventory': 'Bestand',
   'nav.diagnostics': 'Diagnose',
   'nav.driveTest': 'Drive-Test',
   'nav.dropboxTest': 'Dropbox-Test',
@@ -23,7 +24,7 @@ const de = {
   'home.text':
     'Diese Test-PWA prüft, ob Seedly ohne eigenen Server auf GitHub Pages betrieben werden kann. Funktionen werden schrittweise gemäß SEEDLY-PHASE0-PLAN.md ergänzt.',
   'home.nextSteps':
-    'Noch nicht enthalten: Offline-Start, lokale Datenbank, Synchronisierung. Der Drive-Test prüft vorab Anmeldung und Ordnerfreigaben.',
+    'Enthalten: Offline-Start und lokale Datenbank mit Outbox (Seite „Bestand“). Noch nicht enthalten: Synchronisierung zwischen Geräten.',
   'diagnostics.heading': 'Diagnose',
   'diagnostics.intro': 'Diese Angaben gehören in jedes Testprotokoll.',
   'diagnostics.version': 'Version',
@@ -64,6 +65,7 @@ const en: Record<MessageKey, string> = {
     'Technical feasibility study (phase 0). Use test data only – no private garden data.',
   'nav.label': 'Main navigation',
   'nav.home': 'Home',
+  'nav.inventory': 'Inventory',
   'nav.diagnostics': 'Diagnostics',
   'nav.driveTest': 'Drive test',
   'nav.dropboxTest': 'Dropbox test',
@@ -79,7 +81,7 @@ const en: Record<MessageKey, string> = {
   'home.text':
     'This test PWA checks whether Seedly can run on GitHub Pages without a server of its own. Features are added step by step according to SEEDLY-PHASE0-PLAN.md.',
   'home.nextSteps':
-    'Not included yet: offline start, local database, synchronization. The Drive test checks sign-in and folder sharing up front.',
+    'Included: offline start and local database with outbox (“Inventory” page). Not included yet: synchronisation between devices.',
   'diagnostics.heading': 'Diagnostics',
   'diagnostics.intro': 'Include this information in every test report.',
   'diagnostics.version': 'Version',
