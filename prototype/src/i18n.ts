@@ -9,6 +9,7 @@ const de = {
   'nav.label': 'Hauptnavigation',
   'nav.home': 'Start',
   'nav.diagnostics': 'Diagnose',
+  'nav.driveTest': 'Drive-Test',
   'settings.language': 'Sprache',
   'settings.theme': 'Darstellung',
   'settings.theme.system': 'System',
@@ -21,7 +22,7 @@ const de = {
   'home.text':
     'Diese Test-PWA prüft, ob Seedly ohne eigenen Server auf GitHub Pages betrieben werden kann. Funktionen werden schrittweise gemäß SEEDLY-PHASE0-PLAN.md ergänzt.',
   'home.nextSteps':
-    'Noch nicht enthalten: Offline-Start, lokale Datenbank, Google-Drive-Anbindung.',
+    'Noch nicht enthalten: Offline-Start, lokale Datenbank, Synchronisierung. Der Drive-Test prüft vorab Anmeldung und Ordnerfreigaben.',
   'diagnostics.heading': 'Diagnose',
   'diagnostics.intro': 'Diese Angaben gehören in jedes Testprotokoll.',
   'diagnostics.version': 'Version',
@@ -47,6 +48,7 @@ const en: Record<MessageKey, string> = {
   'nav.label': 'Main navigation',
   'nav.home': 'Home',
   'nav.diagnostics': 'Diagnostics',
+  'nav.driveTest': 'Drive test',
   'settings.language': 'Language',
   'settings.theme': 'Appearance',
   'settings.theme.system': 'System',
@@ -58,7 +60,8 @@ const en: Record<MessageKey, string> = {
   'home.heading': 'Welcome',
   'home.text':
     'This test PWA checks whether Seedly can run on GitHub Pages without a server of its own. Features are added step by step according to SEEDLY-PHASE0-PLAN.md.',
-  'home.nextSteps': 'Not included yet: offline start, local database, Google Drive connection.',
+  'home.nextSteps':
+    'Not included yet: offline start, local database, synchronization. The Drive test checks sign-in and folder sharing up front.',
   'diagnostics.heading': 'Diagnostics',
   'diagnostics.intro': 'Include this information in every test report.',
   'diagnostics.version': 'Version',

@@ -17,14 +17,17 @@ function resolveCommit(): string {
 }
 
 // Restriktive CSP nur im Build: Pages erlaubt keine eigenen Header, daher <meta>.
-// Ausnahmen für Google (GIS, Picker, Drive) folgen in Schritt 1b.
+// Google-Ausnahmen für Identity Services (Anmeldung), Picker und Drive API (Schritt 1b).
+// Verstöße protokolliert die Drive-Testseite, damit fehlende Ausnahmen sichtbar werden.
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data: blob:",
-  "font-src 'self'",
-  "connect-src 'self'",
+  "script-src 'self' https://accounts.google.com/gsi/client https://apis.google.com https://www.gstatic.com",
+  // Picker und GIS setzen Inline-Styles; ohne eigene Header ist keine Nonce-Lösung möglich.
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+  "img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://*.google.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/ https://content.googleapis.com",
+  'frame-src https://accounts.google.com https://docs.google.com https://drive.google.com https://content.googleapis.com',
   "manifest-src 'self'",
   "worker-src 'self'",
   "object-src 'none'",

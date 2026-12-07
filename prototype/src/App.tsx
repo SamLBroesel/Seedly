@@ -15,7 +15,8 @@ import {
   type Locale,
   type MessageKey,
 } from './i18n';
-import { hrefFor, type Route } from './router';
+import { hrefFor, type PageName, type Route } from './router';
+import { DriveSpikePage } from './spike/DriveSpikePage';
 import { isThemePreference, resolveTheme, themePreferences } from './theme';
 
 type Translate = (key: MessageKey) => string;
@@ -62,6 +63,7 @@ export function App() {
           <ul className="nav-list">
             <NavItem route={route} target="home" label={t('nav.home')} />
             <NavItem route={route} target="diagnostics" label={t('nav.diagnostics')} />
+            <NavItem route={route} target="drive-test" label={t('nav.driveTest')} />
           </ul>
         </nav>
         <div className="settings">
@@ -88,7 +90,7 @@ export function App() {
         {t('app.prototypeNotice')}
       </p>
       <main id="main" tabIndex={-1}>
-        <Page route={route} />
+        <Page route={route} locale={locale} />
       </main>
       <footer className="app-footer">
         Seedly {buildInfo.version} · {buildInfo.commit}
@@ -103,7 +105,7 @@ function focusMain(event: React.MouseEvent) {
   document.getElementById('main')?.focus();
 }
 
-function NavItem(props: { route: Route; target: 'home' | 'diagnostics'; label: string }) {
+function NavItem(props: { route: Route; target: PageName; label: string }) {
   const isCurrent = props.route.name === props.target;
   return (
     <li>
@@ -145,12 +147,14 @@ function ConnectionStatus() {
   );
 }
 
-function Page({ route }: { route: Route }) {
+function Page({ route, locale }: { route: Route; locale: Locale }) {
   switch (route.name) {
     case 'home':
       return <HomePage />;
     case 'diagnostics':
       return <DiagnosticsPage />;
+    case 'drive-test':
+      return <DriveSpikePage locale={locale} />;
     case 'not-found':
       return <NotFoundPage />;
   }

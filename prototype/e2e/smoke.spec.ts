@@ -86,3 +86,27 @@ test('Content-Security-Policy ist im Build gesetzt', async ({ page }) => {
   expect(csp).toContain("default-src 'self'");
   expect(csp).toContain("object-src 'none'");
 });
+
+test('Drive-Test-Seite lädt ohne Google-Skripte und ohne Anmeldung', async ({ page }) => {
+  const googleRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/google\.com|googleapis\.com/.test(request.url())) googleRequests.push(request.url());
+  });
+  await page.goto('./#/drive-test');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Drive/);
+  // Google-Skripte werden erst bei Bedarf geladen (lokale Funktionen bleiben offline nutzbar).
+  expect(googleRequests).toEqual([]);
+
+  const configured = await page.getByRole('button', { name: /Anmelden|Sign in/ }).count();
+  if (configured > 0) {
+    // Ohne Anmeldung sind alle Drive-Aktionen gesperrt.
+    await expect(
+      page.getByRole('button', { name: /Testordner anlegen|Create test folder/ }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: /Inhalt auflisten|List contents/ }),
+    ).toBeDisabled();
+  } else {
+    await expect(page.getByRole('alert')).toContainText('VITE_GOOGLE_CLIENT_ID');
+  }
+});
