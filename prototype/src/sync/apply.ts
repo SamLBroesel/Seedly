@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { upcastOperation } from '../domain/migrations';
 import {
+  attachmentSchema,
   conflictFields,
   lotSchema,
   movementSchema,
@@ -25,6 +26,7 @@ const entitySchemas = {
   movement: movementSchema,
   note: noteSchema,
   task: taskSchema,
+  attachment: attachmentSchema,
 } as const;
 
 const deletePayloadSchema = z.object({
@@ -71,6 +73,7 @@ function tableFor(db: SeedlyDatabase, entityType: EntityType) {
     movement: db.movements,
     note: db.notes,
     task: db.tasks,
+    attachment: db.attachments,
   };
   // Die Tabellen unterscheiden sich nur im Typ; die Werte sind vorab validiert.
   return tables[entityType] as unknown as {

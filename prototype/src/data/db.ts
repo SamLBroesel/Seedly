@@ -1,6 +1,7 @@
 import { Dexie, type DexieOptions, type EntityTable } from 'dexie';
 import { migrateMovementV1 } from '../domain/migrations';
 import type {
+  Attachment,
   Conflict,
   EntityType,
   Lot,
@@ -61,6 +62,36 @@ export interface QuarantineEntry {
   path: string;
   reason: string;
   detectedAt: number;
+  /**
+   * Datenbankversion beim Erkennen (ab v5). Eine neuere App liest die Datei erneut: Sie kennt
+   * vielleicht, was die ältere nicht lesen konnte (z. B. neue Entitätsarten).
+   */
+  dbVersion?: number;
+}
+
+/** Lokal gespeicherter Inhalt eines Anhangs, Schlüssel = SHA-256 (gleicher Inhalt nur einmal). */
+export interface StoredBlob {
+  sha256: string;
+  mimeType: string;
+  size: number;
+  data: ArrayBuffer;
+  storedAt: number;
+}
+
+/**
+ * Übertragungszustand eines Inhalts (nur lokal). Für den wiederaufnehmbaren Upload werden
+ * Sitzung und bestätigter Versatz nach jedem Teil gespeichert.
+ */
+export interface Transfer {
+  sha256: string;
+  workspaceId: string;
+  /** pending: noch hochzuladen; uploading: Sitzung offen; done: in der Cloud; missing: Inhalt fehlt lokal und in der Cloud noch nicht vorhanden. */
+  status: 'pending' | 'uploading' | 'done' | 'missing';
+  sessionId: string | null;
+  offset: number;
+  size: number;
+  lastError: string | null;
+  updatedAt: number;
 }
 
 export type SeedlyDatabase = Dexie & {
@@ -76,10 +107,13 @@ export type SeedlyDatabase = Dexie & {
   syncState: EntityTable<SyncState, 'workspaceId'>;
   conflicts: EntityTable<Conflict, 'id'>;
   quarantine: EntityTable<QuarantineEntry, 'id'>;
+  attachments: EntityTable<Attachment, 'id'>;
+  blobs: EntityTable<StoredBlob, 'sha256'>;
+  transfers: EntityTable<Transfer, 'sha256'>;
 };
 
 export const defaultDatabaseName = 'seedly-prototype';
-export const currentDatabaseVersion = 4;
+export const currentDatabaseVersion = 5;
 
 /** Schema v1 (Schritt 3, Build 9264c9f) – eingefroren, nie ändern. */
 export const schemaV1 = {
@@ -129,6 +163,12 @@ export function openDatabase(
       const rows = backfillVersions(operations, existing);
       await tx.table('versions').bulkPut(rows);
     });
+  // v5: Anhänge (Metadaten synchronisiert), lokale Inhalte und Übertragungszustand; rein additiv.
+  db.version(5).stores({
+    attachments: 'id, lotId, workspaceId, sha256',
+    blobs: 'sha256',
+    transfers: 'sha256, workspaceId, status',
+  });
   return db;
 }
 
@@ -176,6 +216,9 @@ export function allTables(db: SeedlyDatabase) {
     db.syncState,
     db.conflicts,
     db.quarantine,
+    db.attachments,
+    db.blobs,
+    db.transfers,
   ];
 }
 

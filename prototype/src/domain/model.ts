@@ -108,7 +108,28 @@ export const taskSchema = z.object({
 });
 export type Task = z.infer<typeof taskSchema>;
 
-export const entityTypes = ['workspace', 'lot', 'movement', 'note', 'task'] as const;
+/** Höchstgröße eines Anhangs im Prototyp (Originaldatei, keine Verkleinerung: Hash muss stimmen). */
+export const maxAttachmentBytes = 20 * 1024 * 1024;
+
+/**
+ * Anhang (Schritt 8, P12): nur Metadaten werden als Operation übertragen; der Inhalt liegt lokal
+ * als Blob und in der Cloud unter seinem SHA-256 (inhaltsadressiert, dadurch idempotent).
+ */
+export const attachmentSchema = z.object({
+  id,
+  workspaceId: id,
+  lotId: id,
+  name: z.string().trim().min(1).max(200),
+  mimeType: z.string().regex(/^image\/[a-z0-9.+-]+$/i),
+  size: z.number().int().positive().max(maxAttachmentBytes),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+  deletedAt,
+});
+export type Attachment = z.infer<typeof attachmentSchema>;
+
+export const entityTypes = ['workspace', 'lot', 'movement', 'note', 'task', 'attachment'] as const;
 export const entityTypeSchema = z.enum(entityTypes);
 export type EntityType = z.infer<typeof entityTypeSchema>;
 
@@ -157,6 +178,7 @@ export const conflictFields: Record<EntityType, readonly string[]> = {
   movement: [],
   note: ['text'],
   task: ['title', 'quantity', 'status'],
+  attachment: [],
 };
 
 export const conflictKinds = [

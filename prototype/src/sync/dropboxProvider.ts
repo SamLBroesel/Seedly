@@ -1,6 +1,11 @@
 import { DropboxAuthError } from '../dropbox/auth';
-import { DropboxError, type DropboxClient, type DropboxMetadata } from '../dropbox/api';
-import { ProviderError, type StoredFile, type SyncProvider } from './provider';
+import {
+  correctOffsetOf,
+  DropboxError,
+  type DropboxClient,
+  type DropboxMetadata,
+} from '../dropbox/api';
+import { ProviderError, UploadOffsetError, type StoredFile, type SyncProvider } from './provider';
 
 /**
  * SyncProvider über Dropbox (App-Ordner-Zugriff). Unveränderliche Pakete mit Modus `add`
@@ -68,6 +73,45 @@ export class DropboxProvider implements SyncProvider {
     }
   }
 
+  async startUpload(): Promise<string> {
+    try {
+      return (await this.client.uploadSessionStart()).session_id;
+    } catch (error) {
+      throw toProviderError(error);
+    }
+  }
+
+  async appendUpload(sessionId: string, offset: number, chunk: ArrayBuffer): Promise<void> {
+    try {
+      await this.client.uploadSessionAppend(sessionId, offset, chunk);
+    } catch (error) {
+      throw toUploadError(error);
+    }
+  }
+
+  async finishUpload(
+    sessionId: string,
+    offset: number,
+    path: string,
+  ): Promise<'created' | 'exists'> {
+    try {
+      await this.client.uploadSessionFinish(sessionId, offset, this.full(path));
+      return 'created';
+    } catch (error) {
+      if (error instanceof DropboxError && error.kind === 'conflict') return 'exists';
+      throw toUploadError(error);
+    }
+  }
+
+  async readBinary(path: string): Promise<ArrayBuffer | null> {
+    try {
+      return await this.client.downloadBinary(this.full(path));
+    } catch (error) {
+      if (error instanceof DropboxError && error.kind === 'not-found') return null;
+      throw toProviderError(error);
+    }
+  }
+
   private async listEntries(prefix: string, recursive: boolean): Promise<DropboxMetadata[]> {
     try {
       return (await this.client.listFolder(this.full(prefix), recursive)).entries;
@@ -89,6 +133,15 @@ export class DropboxProvider implements SyncProvider {
       ? pathDisplay.slice(prefix.length)
       : pathDisplay;
   }
+}
+
+/** Upload-Sitzungen: abweichender Versatz → Wiederaufnahme an der bestätigten Stelle. */
+function toUploadError(error: unknown): ProviderError {
+  if (error instanceof DropboxError) {
+    const correct = correctOffsetOf(error.details);
+    if (correct !== null) return new UploadOffsetError(correct);
+  }
+  return toProviderError(error);
 }
 
 /** Übersetzt Dropbox-Fehler in die provider-neutralen Fehlerarten. */

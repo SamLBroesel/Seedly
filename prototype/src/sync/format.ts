@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  attachmentSchema,
+  entityTypeSchema,
   lotSchema,
   movementSchema,
   noteSchema,
@@ -26,6 +28,11 @@ export function operationsPrefix(workspaceId: string): string {
 export function packPath(workspaceId: string, deviceId: string, from: number, to: number): string {
   const pad = (value: number) => value.toString().padStart(seqWidth, '0');
   return `${operationsPrefix(workspaceId)}${deviceId}/${pad(from)}-${pad(to)}.json`;
+}
+
+/** Anhang-Inhalt, inhaltsadressiert: gleicher Hash = gleicher Pfad = gleicher Inhalt. */
+export function attachmentPath(workspaceId: string, sha256: string): string {
+  return `${workspaceRoot(workspaceId)}/Attachments/${sha256}`;
 }
 
 export function snapshotPath(workspaceId: string): string {
@@ -98,11 +105,13 @@ export const snapshotSchema = z.object({
     movements: z.array(movementSchema),
     notes: z.array(noteSchema),
     tasks: z.array(taskSchema),
+    // Ab Schritt 8; ältere Snapshots haben keine Anhänge.
+    attachments: z.array(attachmentSchema).default([]),
     versions: z.array(
       z.object({
         key: z.string(),
         workspaceId: z.uuid(),
-        entityType: z.enum(['workspace', 'lot', 'movement', 'note', 'task']),
+        entityType: entityTypeSchema,
         entityId: z.uuid(),
         fields: z.record(z.string(), z.string()),
       }),

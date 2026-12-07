@@ -15,6 +15,7 @@ import { databaseStore, getRepository, type DatabaseState } from '../data/instan
 import { DomainError, type LotView } from '../data/repository';
 import { useLiveQuery } from '../data/useLiveQuery';
 import { getSyncServices } from '../sync/instance';
+import { PhotoSection } from './PhotoSection';
 import { SyncPanel } from './SyncPanel';
 import type { Locale } from '../i18n';
 import { units, type Movement, type Unit } from '../domain/model';
@@ -449,6 +450,11 @@ function LotCard({ t, run, locale, view }: { t: T; run: Run; locale: Locale; vie
       <details>
         <summary>{t('notesHeading')}</summary>
         <NoteSection t={t} run={run} locale={locale} lotId={lot.id} />
+      </details>
+
+      <details>
+        <summary>{t('photosHeading')}</summary>
+        <PhotoSection t={t} run={run} locale={locale} lotId={lot.id} />
       </details>
 
       <details>

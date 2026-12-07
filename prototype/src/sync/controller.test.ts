@@ -333,3 +333,32 @@ describe('SyncController: mehrere Fenster auf einem Gerät', () => {
     expect(b.controller.getState().lastDurationMs).toBeGreaterThan(0);
   });
 });
+
+describe('SyncController: Foto-Upload (P12)', () => {
+  it('Abbruch nach 2 Teilen, Fortsetzung beim nächsten Abgleich', async () => {
+    const provider = new FakeProvider();
+    const a = device('A');
+    await a.controller.start();
+    await a.controller.setConnection('konto-1', provider);
+    const lot = await addLot(a, 'Bohne', 1);
+    const data = new Uint8Array(600 * 1024).map((_, i) => i % 251).buffer;
+    const attachment = await a.repository.addAttachment({
+      lotId: lot.id,
+      name: 'beet.jpg',
+      mimeType: 'image/jpeg',
+      data,
+    });
+    a.controller.injectFault({ kind: 'network', method: 'appendUpload', skip: 2 });
+    for (let i = 0; i < 4; i += 1)
+      a.controller.injectFault({ kind: 'network', method: 'appendUpload' });
+    const failed = await a.controller.syncNow();
+    expect(failed).toMatchObject({ status: 'error', error: { kind: 'network' } });
+    expect(await a.db.transfers.get(attachment.sha256)).toMatchObject({
+      status: 'uploading',
+      offset: 2 * 256 * 1024,
+    });
+    expect(await a.controller.syncNow()).toMatchObject({ status: 'ok' });
+    expect(a.controller.getState().lastTransfer).toMatchObject({ uploaded: 1 });
+    expect(provider.calls.filter((c) => c.method === 'startUpload')).toHaveLength(1);
+  });
+});

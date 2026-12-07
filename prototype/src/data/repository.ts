@@ -1,4 +1,6 @@
 import {
+  attachmentSchema,
+  maxAttachmentBytes,
   lotSchema,
   movementSchema,
   noteSchema,
@@ -6,6 +8,7 @@ import {
   schemaVersion,
   taskSchema,
   workspaceSchema,
+  type Attachment,
   type Direction,
   type EntityType,
   type Lot,
@@ -20,12 +23,18 @@ import {
   type Workspace,
 } from '../domain/model';
 import { computeStock, isValidAmount, type StockSummary } from '../domain/stock';
-import { allTables, versionKey, type DeviceMeta, type SeedlyDatabase } from './db';
+import { allTables, versionKey, type DeviceMeta, type SeedlyDatabase, type Transfer } from './db';
+import { sha256Hex } from './hash';
 import { formatHlc, nextHlc } from './hlc';
 import { uuidv7 } from './ids';
 
 export type DomainErrorCode =
-  'not-found' | 'deleted' | 'unit-mismatch' | 'invalid-quantity' | 'workspace-linked';
+  | 'not-found'
+  | 'deleted'
+  | 'unit-mismatch'
+  | 'invalid-quantity'
+  | 'workspace-linked'
+  | 'attachment-size';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
@@ -62,6 +71,13 @@ interface MutationContext {
 export interface LotView {
   lot: Lot;
   stock: StockSummary;
+}
+
+export interface AttachmentView {
+  attachment: Attachment;
+  /** Inhalt liegt auf diesem Gerät. */
+  local: boolean;
+  transfer: { status: Transfer['status']; offset: number; lastError: string | null } | null;
 }
 
 export interface OutboxSummary {
@@ -230,6 +246,73 @@ export class Repository {
     });
   }
 
+  /**
+   * Foto ablegen (P12): Inhalt lokal als Blob unter seinem SHA-256, Metadaten als Operation.
+   * Der Hash wird vor der Transaktion gebildet (WebCrypto ist asynchron und hielte sie sonst
+   * nicht offen). Der Upload folgt beim nächsten Abgleich.
+   */
+  async addAttachment(input: {
+    lotId: string;
+    name: string;
+    mimeType: string;
+    data: ArrayBuffer;
+  }): Promise<Attachment> {
+    if (input.data.byteLength === 0 || input.data.byteLength > maxAttachmentBytes) {
+      throw new DomainError('attachment-size', `Größe ${input.data.byteLength} Bytes`);
+    }
+    const sha256 = await sha256Hex(input.data);
+    return this.mutate(async (ctx) => {
+      const lot = await this.requireActiveLot(input.lotId);
+      const attachment = attachmentSchema.parse({
+        id: ctx.newId(),
+        workspaceId: lot.workspaceId,
+        lotId: lot.id,
+        name: input.name.trim() || 'foto',
+        mimeType: input.mimeType,
+        size: input.data.byteLength,
+        sha256,
+        createdAt: ctx.now,
+        updatedAt: ctx.now,
+        deletedAt: null,
+      });
+      if (!(await this.db.blobs.get(sha256))) {
+        await this.db.blobs.put({
+          sha256,
+          mimeType: input.mimeType,
+          size: input.data.byteLength,
+          data: input.data,
+          storedAt: ctx.now,
+        });
+      }
+      if (!(await this.db.transfers.get(sha256))) {
+        await this.db.transfers.put({
+          sha256,
+          workspaceId: lot.workspaceId,
+          status: 'pending',
+          sessionId: null,
+          offset: 0,
+          size: input.data.byteLength,
+          lastError: null,
+          updatedAt: ctx.now,
+        });
+      }
+      await this.db.attachments.add(attachment);
+      ctx.record(create(attachment.workspaceId, 'attachment', attachment.id, attachment));
+      return attachment;
+    });
+  }
+
+  /** Markiert den Anhang als gelöscht; der Inhalt bleibt (gleicher Inhalt kann mehrfach vorkommen). */
+  async deleteAttachment(attachmentId: string): Promise<void> {
+    await this.mutate(async (ctx) => {
+      const attachment = await this.db.attachments.get(attachmentId);
+      if (!attachment) throw new DomainError('not-found', `Anhang ${attachmentId} nicht gefunden`);
+      if (attachment.deletedAt !== null) return;
+      await this.db.attachments.put({ ...attachment, deletedAt: ctx.now, updatedAt: ctx.now });
+      ctx.record(remove(attachment.workspaceId, 'attachment', attachment.id, ctx.now));
+    });
+  }
+
   async createTask(input: { lotId: string; title: string; quantity: number }): Promise<Task> {
     return this.mutate(async (ctx) => {
       const lot = await this.requireActiveLot(input.lotId);
@@ -313,7 +396,16 @@ export class Repository {
       if (await db.syncState.get(workspaceId)) {
         throw new DomainError('workspace-linked', 'Arbeitsbereich ist mit der Cloud verbunden');
       }
-      for (const table of [db.lots, db.movements, db.notes, db.tasks, db.versions, db.conflicts]) {
+      for (const table of [
+        db.lots,
+        db.movements,
+        db.notes,
+        db.tasks,
+        db.attachments,
+        db.transfers,
+        db.versions,
+        db.conflicts,
+      ]) {
         await table.where('workspaceId').equals(workspaceId).delete();
       }
       await db.outbox.filter((entry) => entry.workspaceId === workspaceId).delete();
@@ -353,6 +445,33 @@ export class Repository {
     return notes
       .filter((note) => note.deletedAt === null)
       .sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+  }
+
+  /** Anhänge einer Charge mit Übertragungs- und Inhaltszustand. */
+  async listAttachments(lotId: string): Promise<AttachmentView[]> {
+    const attachments = (await this.db.attachments.where('lotId').equals(lotId).toArray())
+      .filter((attachment) => attachment.deletedAt === null)
+      .sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+    return Promise.all(
+      attachments.map(async (attachment) => {
+        const [blob, transfer] = await Promise.all([
+          this.db.blobs.get(attachment.sha256),
+          this.db.transfers.get(attachment.sha256),
+        ]);
+        return {
+          attachment,
+          local: blob !== undefined,
+          transfer: transfer
+            ? { status: transfer.status, offset: transfer.offset, lastError: transfer.lastError }
+            : null,
+        };
+      }),
+    );
+  }
+
+  async getBlob(sha256: string): Promise<{ data: ArrayBuffer; mimeType: string } | undefined> {
+    const blob = await this.db.blobs.get(sha256);
+    return blob && { data: blob.data, mimeType: blob.mimeType };
   }
 
   async listTasks(lotId: string): Promise<Task[]> {

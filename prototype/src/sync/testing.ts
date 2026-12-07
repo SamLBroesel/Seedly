@@ -64,6 +64,7 @@ export async function digest(db: SeedlyDatabase): Promise<string> {
     movements: byId(await db.movements.toArray()),
     notes: byId(await db.notes.toArray()),
     tasks: byId(await db.tasks.toArray()),
+    attachments: byId(await db.attachments.toArray()),
     versions: (await db.versions.toArray()).sort((a, b) => a.key.localeCompare(b.key)),
   });
 }

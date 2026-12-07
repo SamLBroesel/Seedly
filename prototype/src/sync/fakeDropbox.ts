@@ -1,16 +1,19 @@
 // Simulierte Dropbox-HTTP-API für Tests (nur die vom DropboxProvider genutzten Endpunkte).
 // Verhalten nach Dropbox-Doku und Spike-Ergebnissen: Pfade ohne Groß-/Kleinschreibung,
-// `add` → 409 path/conflict, `update` mit veralteter Revision → 409, Ordner implizit.
+// `add` → 409 path/conflict, `update` mit veralteter Revision → 409, Ordner implizit,
+// Upload-Sitzungen mit `incorrect_offset` (bestätigter Versatz im Fehler).
 
 interface FakeFile {
   pathDisplay: string;
-  content: string;
+  data: Uint8Array;
   rev: string;
 }
 
 export class FakeDropboxServer {
   private readonly files = new Map<string, FakeFile>();
+  private readonly sessions = new Map<string, number[]>();
   private revCounter = 0;
+  private sessionCounter = 0;
   /** Einträge je Seite beim Auflisten (klein, um Pagination zu prüfen). */
   pageSize = 2;
   /** Nächste Antworten mit diesem HTTP-Status (z. B. 429, 500, 507). */
@@ -28,29 +31,64 @@ export class FakeDropboxServer {
         failure.retryAfter === undefined ? {} : { 'Retry-After': String(failure.retryAfter) },
       );
     }
-    const arg = headers.get('Dropbox-API-Arg');
-    const body = init?.body;
+    const arg = JSON.parse(headers.get('Dropbox-API-Arg') ?? '{}') as Record<string, unknown>;
+    const body = await bodyBytes(init?.body);
+    const rpc = () => JSON.parse(new TextDecoder().decode(body)) as Record<string, unknown>;
     switch (endpoint) {
       case 'files/upload':
-        return this.upload(JSON.parse(arg ?? '{}') as UploadArg, await bodyText(body));
+        return this.upload(arg as unknown as UploadArg, body);
       case 'files/download':
-        return this.download((JSON.parse(arg ?? '{}') as { path: string }).path);
+        return this.download((arg as { path: string }).path);
       case 'files/list_folder':
-        return this.listFolder(JSON.parse(await bodyText(body)) as ListArg);
+        return this.listFolder(rpc() as unknown as ListArg);
       case 'files/list_folder/continue':
-        return this.listContinue((JSON.parse(await bodyText(body)) as { cursor: string }).cursor);
+        return this.listContinue((rpc() as { cursor: string }).cursor);
       case 'files/get_metadata': {
-        const file = this.files.get(
-          (JSON.parse(await bodyText(body)) as { path: string }).path.toLowerCase(),
-        );
+        const file = this.files.get((rpc() as { path: string }).path.toLowerCase());
         return file ? json(this.metadata(file)) : notFound();
+      }
+      case 'files/upload_session/start': {
+        this.sessionCounter += 1;
+        const id = `sitzung-${this.sessionCounter}`;
+        this.sessions.set(id, [...body]);
+        return json({ session_id: id });
+      }
+      case 'files/upload_session/append_v2': {
+        const cursor = (arg as unknown as SessionArg).cursor;
+        const bytes = this.sessions.get(cursor.session_id);
+        if (!bytes)
+          return json({ error_summary: 'not_found/..', error: { '.tag': 'not_found' } }, 409);
+        if (bytes.length !== cursor.offset) return incorrectOffset(bytes.length, false);
+        for (const byte of body) bytes.push(byte);
+        return json(null);
+      }
+      case 'files/upload_session/finish': {
+        const { cursor, commit } = arg as unknown as SessionArg & { commit: UploadArg };
+        const bytes = this.sessions.get(cursor.session_id);
+        if (!bytes) {
+          return json(
+            {
+              error_summary: 'lookup_failed/not_found/..',
+              error: { '.tag': 'lookup_failed', lookup_failed: { '.tag': 'not_found' } },
+            },
+            409,
+          );
+        }
+        if (bytes.length !== cursor.offset) return incorrectOffset(bytes.length, true);
+        this.sessions.delete(cursor.session_id);
+        for (const byte of body) bytes.push(byte);
+        return this.upload(commit, Uint8Array.from(bytes));
       }
       default:
         return json({ error_summary: `unbekannter Endpunkt ${endpoint}` }, 400);
     }
   };
 
-  private upload(arg: UploadArg, content: string): Response {
+  get openSessions(): number {
+    return this.sessions.size;
+  }
+
+  private upload(arg: UploadArg, data: Uint8Array): Response {
     const key = arg.path.toLowerCase();
     const existing = this.files.get(key);
     const mode = arg.mode['.tag'];
@@ -59,7 +97,7 @@ export class FakeDropboxServer {
       return conflict();
     }
     this.revCounter += 1;
-    const file = { pathDisplay: arg.path, content, rev: `0${this.revCounter.toString(16)}a` };
+    const file = { pathDisplay: arg.path, data, rev: `0${this.revCounter.toString(16)}a` };
     this.files.set(key, file);
     return json(this.metadata(file));
   }
@@ -67,7 +105,7 @@ export class FakeDropboxServer {
   private download(path: string): Response {
     const file = this.files.get(path.toLowerCase());
     if (!file) return notFound();
-    return new Response(file.content, {
+    return new Response(file.data.slice(), {
       status: 200,
       headers: { 'Dropbox-API-Result': JSON.stringify(this.metadata(file)) },
     });
@@ -120,7 +158,7 @@ export class FakeDropboxServer {
       name: file.pathDisplay.split('/').at(-1),
       path_display: file.pathDisplay,
       rev: file.rev,
-      size: file.content.length,
+      size: file.data.length,
     };
   }
 }
@@ -135,9 +173,13 @@ interface ListArg {
   recursive: boolean;
 }
 
-async function bodyText(body: BodyInit | null | undefined): Promise<string> {
-  if (body === null || body === undefined) return '';
-  return new Response(body).text();
+interface SessionArg {
+  cursor: { session_id: string; offset: number };
+}
+
+async function bodyBytes(body: BodyInit | null | undefined): Promise<Uint8Array> {
+  if (body === null || body === undefined) return new Uint8Array(0);
+  return new Uint8Array(await new Response(body).arrayBuffer());
 }
 
 function json(value: unknown, status = 200, headers: Record<string, string> = {}): Response {
@@ -153,4 +195,15 @@ function conflict(): Response {
 
 function notFound(): Response {
   return json({ error_summary: 'path/not_found/..' }, 409);
+}
+
+function incorrectOffset(correct: number, lookup: boolean): Response {
+  const inner = { '.tag': 'incorrect_offset', correct_offset: correct };
+  return json(
+    {
+      error_summary: `${lookup ? 'lookup_failed/' : ''}incorrect_offset/..`,
+      error: lookup ? { '.tag': 'lookup_failed', lookup_failed: inner } : inner,
+    },
+    409,
+  );
 }

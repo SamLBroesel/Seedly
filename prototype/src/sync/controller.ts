@@ -1,7 +1,13 @@
 import { liveQuery } from 'dexie';
 import type { Workspace } from '../domain/model';
 import type { Repository } from '../data/repository';
-import { SyncEngine, type SyncEngineOptions, type SyncProgress, type SyncResult } from './engine';
+import {
+  SyncEngine,
+  type SyncEngineOptions,
+  type SyncProgress,
+  type SyncResult,
+  type TransferResult,
+} from './engine';
 import { FaultyProvider, type Fault } from './faults';
 import { snapshotPath, snapshotSchema } from './format';
 import { ProviderError, type SyncProvider } from './provider';
@@ -39,6 +45,8 @@ export interface SyncControllerState {
   linkedWorkspaceId: string | null;
   choices: RemoteWorkspace[];
   lastResult: SyncResult | null;
+  /** Letzte Übertragung von Anhang-Inhalten (P12). */
+  lastTransfer: TransferResult | null;
   lastSyncAt: number | null;
   lastError: string | null;
   lastSnapshot: { at: number; outcome: string } | null;
@@ -80,6 +88,7 @@ export class SyncController {
     linkedWorkspaceId: null,
     choices: [],
     lastResult: null,
+    lastTransfer: null,
     lastSyncAt: null,
     lastError: null,
     lastSnapshot: null,
@@ -257,6 +266,13 @@ export class SyncController {
         this.again = false;
         result = await engine.sync();
         if (result.status === 'ok') {
+          // Inhalte nach den Metadaten: Fotos hoch- und herunterladen (wiederaufnehmbar).
+          const transfer = await engine.transferAttachments();
+          this.update({ lastTransfer: transfer });
+          if (transfer.error) {
+            result = { ...result, status: 'error', error: transfer.error };
+            break;
+          }
           this.update({ progress: { step: 'snapshot' } });
           await this.autoSnapshot(engine, result);
         }

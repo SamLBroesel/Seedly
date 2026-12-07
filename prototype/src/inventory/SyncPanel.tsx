@@ -13,12 +13,20 @@ import { fill } from './messages';
 import { isSyncMessageKey, syncText, type SyncMessageKey } from './syncMessages';
 
 // Gerätetest P15: welche simulierten Fehler angeboten werden und wo sie greifen.
-const faults: { key: SyncMessageKey; fault: Fault }[] = [
+const faults: { key: SyncMessageKey; fault: Fault | readonly Fault[] }[] = [
   { key: 'fault.rate-limit', fault: { kind: 'rate-limit', retryAfterSeconds: 2 } },
   { key: 'fault.server', fault: { kind: 'server' } },
   { key: 'fault.network', fault: { kind: 'network' } },
   { key: 'fault.lost-response', fault: { kind: 'lost-response', method: 'createIfAbsent' } },
   { key: 'fault.quota', fault: { kind: 'quota', method: 'createIfAbsent' } },
+  // P12: zwei Teile gehen durch, dann scheitern alle Wiederholungen → Abbruch, Fortsetzung später.
+  {
+    key: 'fault.upload-abort',
+    fault: [
+      { kind: 'network', method: 'appendUpload', skip: 2 },
+      ...Array.from({ length: 4 }, () => ({ kind: 'network', method: 'appendUpload' }) as const),
+    ],
+  },
 ];
 
 export function SyncPanel(props: {
@@ -120,6 +128,20 @@ export function SyncPanel(props: {
                 </dd>
               </div>
             )}
+            {state.lastTransfer && state.lastTransfer.status === 'ok' && (
+              <div>
+                <dt>{t('transfer')}</dt>
+                <dd data-testid="sync-transfer">
+                  {fill(t('transferResult'), {
+                    up: state.lastTransfer.uploaded,
+                    down: state.lastTransfer.downloaded,
+                    waiting: state.lastTransfer.waiting,
+                  })}
+                  {state.lastTransfer.rejected.length > 0 &&
+                    ` · ${fill(t('transferRejected'), { count: state.lastTransfer.rejected.length })}`}
+                </dd>
+              </div>
+            )}
             {state.progress && (
               <div>
                 <dt>{t('phase.syncing')}</dt>
@@ -214,7 +236,10 @@ export function SyncPanel(props: {
                     key={key}
                     type="button"
                     onClick={() => {
-                      controller.injectFault(fault);
+                      for (const one of Array.isArray(fault) ? fault : [fault]) {
+                        // Kopie: die Warteschlange zählt `skip` herunter.
+                        controller.injectFault({ ...one } as Fault);
+                      }
                       setQueued(controller.pendingFaults);
                     }}
                   >
@@ -275,6 +300,13 @@ function describeProgress(
       return fill(t('progress.wait'), {
         seconds: Math.ceil(progress.delayMs / 1000),
         reason: progress.reason,
+      });
+    case 'attachment-upload':
+    case 'attachment-download':
+      return fill(t(`progress.${progress.step}`), {
+        index: progress.index + 1,
+        count: progress.count,
+        percent: progress.total > 0 ? Math.floor((progress.done / progress.total) * 100) : 0,
       });
     default:
       return fill(t(`progress.${progress.step}`), {

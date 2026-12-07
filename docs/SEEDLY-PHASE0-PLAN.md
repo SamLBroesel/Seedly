@@ -127,6 +127,7 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 ### Schritt 8 – Anhänge (P12)
 - Foto über `<input type="file" accept="image/*" capture>` offline speichern (Blob in IndexedDB) und SHA-256 per WebCrypto bilden. Später Resumable Upload mit Wiederaufnahme und Hash-Prüfung beim Download.
 - **Akzeptanz:** Ein abgebrochener Upload wird fortgesetzt, und der Hash stimmt auf Gerät B.
+- **Umsetzung (2026-12-07):** Abschnitt „Fotos“ je Charge auf `#/bestand` (aufnehmen oder auswählen), Upload-Sitzungen mit gespeichertem Versatz, Hash-Prüfung beim Herunterladen, Fehler-Simulation „Foto-Upload nach 2 Teilen abbrechen“. Schema v5.
 
 ### Schritt 9 – Backup und Wiederherstellung (P14)
 - Export als ZIP oder JSON mit Manifest (Version, Hashes), Daten und Anhängen. Import mit Validierung, Vorschau und atomarem Ersetzen. Ein Roundtrip-Test ist automatisiert.

@@ -23,6 +23,16 @@ export class ProviderError extends Error {
   }
 }
 
+/** Wiederaufnahme: Der Provider kennt einen anderen bestätigten Versatz als der Aufrufer. */
+export class UploadOffsetError extends ProviderError {
+  readonly correctOffset: number;
+  constructor(correctOffset: number) {
+    super('conflict', `Upload-Versatz abweichend, richtig: ${correctOffset}`);
+    this.name = 'UploadOffsetError';
+    this.correctOffset = correctOffset;
+  }
+}
+
 export interface StoredFile {
   content: string;
   rev: string;
@@ -38,6 +48,18 @@ export interface SyncProvider {
   listChildren(prefix: string): Promise<string[]>;
   /** Bedingtes Schreiben: expectedRev null = darf noch nicht existieren; sonst Revision muss passen. */
   write(path: string, content: string, expectedRev: string | null): Promise<{ rev: string }>;
+
+  // ---------- Binärinhalte (Anhänge, P12) ----------
+  /** Neue Upload-Sitzung; die Kennung wird lokal gespeichert, um nach Abbruch fortzusetzen. */
+  startUpload(): Promise<string>;
+  /**
+   * Hängt einen Teil an. Passt `offset` nicht (z. B. Antwort ging verloren), wirft der Provider
+   * `UploadOffsetError` mit dem bestätigten Versatz; abgelaufene Sitzung: `not-found`.
+   */
+  appendUpload(sessionId: string, offset: number, chunk: ArrayBuffer): Promise<void>;
+  /** Schließt ab und legt die Datei an; existiert sie schon (gleicher Hash = gleicher Inhalt): `exists`. */
+  finishUpload(sessionId: string, offset: number, path: string): Promise<'created' | 'exists'>;
+  readBinary(path: string): Promise<ArrayBuffer | null>;
 }
 
 /** Wiederholbare Fehler: Rate-Limit, Serverfehler, Netzabbruch. Quota/Auth erfordern Nutzeraktion. */

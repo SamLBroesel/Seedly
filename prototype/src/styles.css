@@ -488,3 +488,40 @@ form[aria-busy='true'] [type='submit'] {
   opacity: 0.6;
   cursor: progress;
 }
+
+/* Fotos (P12) */
+.photo {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.photo p {
+  margin: 0 0 4px;
+}
+
+.photo-thumb {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.photo-placeholder {
+  background: var(--background);
+}
+
+.file-button {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.file-button:has(+ input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}

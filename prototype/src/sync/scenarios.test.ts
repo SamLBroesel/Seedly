@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { currentDatabaseVersion } from '../data/db';
 import { FakeProvider } from './fakeProvider';
 import { packPath, snapshotPath } from './format';
 import { memoryLock } from './lock';
@@ -405,6 +406,41 @@ describe('P15 Fehler', () => {
     expect(await b.db.quarantine.count()).toBe(3);
     // Bereits in Quarantäne: nicht erneut gelesen.
     expect((await b.engine.sync()).quarantined).toEqual([]);
+  });
+
+  it('Quarantäne einer älteren App-Version wird nach dem Update erneut geprüft', async () => {
+    const { a, b, ws, lot } = await twoDevices();
+    await a.repo.addMovement({ lotId: lot.id, direction: 'in', amount: 5, reason: 'inbound' });
+    await a.engine.sync();
+    const latestPack = async () => (await a.db.outbox.orderBy('deviceSeq').last())?.packPath ?? '';
+    const pack = await latestPack();
+    // Ältere Version konnte das Paket nicht lesen (z. B. unbekannte Entitätsart).
+    await b.db.quarantine.put({
+      id: pack,
+      workspaceId: ws.id,
+      path: pack,
+      reason: 'unbekannt in v4',
+      detectedAt: 0,
+      dbVersion: currentDatabaseVersion - 1,
+    });
+    expect((await b.engine.sync()).status).toBe('ok');
+    expect(await stockOf(b, ws.id, 'Tomate')).toBe(105);
+
+    // Unter der aktuellen Version abgewiesen: wird übersprungen.
+    await a.repo.addMovement({ lotId: lot.id, direction: 'in', amount: 1, reason: 'inbound' });
+    await a.engine.sync();
+    const newest = await latestPack();
+    expect(newest).not.toBe(pack);
+    await b.db.quarantine.put({
+      id: newest,
+      workspaceId: ws.id,
+      path: newest,
+      reason: 'defekt',
+      detectedAt: 0,
+      dbVersion: currentDatabaseVersion,
+    });
+    await b.engine.sync();
+    expect(await stockOf(b, ws.id, 'Tomate')).toBe(105);
   });
 
   it('zwei Tabs: nur einer synchronisiert gleichzeitig', async () => {
