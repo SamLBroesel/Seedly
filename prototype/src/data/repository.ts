@@ -6,6 +6,7 @@ import {
   schemaVersion,
   taskSchema,
   workspaceSchema,
+  type Direction,
   type EntityType,
   type Lot,
   type Movement,
@@ -17,7 +18,7 @@ import {
   type Unit,
   type Workspace,
 } from '../domain/model';
-import { computeStock, isValidQuantityForUnit, type StockSummary } from '../domain/stock';
+import { computeStock, isValidAmount, type StockSummary } from '../domain/stock';
 import type { DeviceMeta, SeedlyDatabase } from './db';
 import { formatHlc, nextHlc } from './hlc';
 import { uuidv7 } from './ids';
@@ -119,7 +120,8 @@ export class Repository {
       ctx.record(create(lot.workspaceId, 'lot', lot.id, lot));
       if (input.initialQuantity !== undefined && input.initialQuantity !== 0) {
         await this.writeMovement(ctx, lot, {
-          quantity: input.initialQuantity,
+          direction: input.initialQuantity > 0 ? 'in' : 'out',
+          amount: Math.abs(input.initialQuantity),
           reason: 'initial',
           taskId: null,
           executionKey: null,
@@ -149,7 +151,9 @@ export class Repository {
 
   async addMovement(input: {
     lotId: string;
-    quantity: number;
+    direction: Direction;
+    /** Immer positiv; die Richtung bestimmt Zugang oder Entnahme. */
+    amount: number;
     reason: Exclude<MovementReason, 'initial' | 'task'>;
     /** Optional zur Prüfung; muss zur Einheit der Charge passen. */
     unit?: Unit;
@@ -163,7 +167,8 @@ export class Repository {
         );
       }
       return this.writeMovement(ctx, lot, {
-        quantity: input.quantity,
+        direction: input.direction,
+        amount: input.amount,
         reason: input.reason,
         taskId: null,
         executionKey: null,
@@ -202,7 +207,7 @@ export class Repository {
   async createTask(input: { lotId: string; title: string; quantity: number }): Promise<Task> {
     return this.mutate(async (ctx) => {
       const lot = await this.requireActiveLot(input.lotId);
-      if (!isValidQuantityForUnit(input.quantity, lot.unit) || input.quantity <= 0) {
+      if (!isValidAmount(input.quantity, lot.unit)) {
         throw new DomainError('invalid-quantity', `Ungültige Menge ${input.quantity}`);
       }
       const task = taskSchema.parse({
@@ -255,7 +260,8 @@ export class Repository {
         }),
       );
       await this.writeMovement(ctx, lot, {
-        quantity: -task.quantity,
+        direction: 'out',
+        amount: task.quantity,
         reason: 'task',
         taskId: task.id,
         executionKey,
@@ -361,19 +367,17 @@ export class Repository {
   private async writeMovement(
     ctx: MutationContext,
     lot: Lot,
-    input: Pick<Movement, 'quantity' | 'reason' | 'taskId' | 'executionKey'>,
+    input: Pick<Movement, 'direction' | 'amount' | 'reason' | 'taskId' | 'executionKey'>,
   ): Promise<Movement> {
-    if (!isValidQuantityForUnit(input.quantity, lot.unit)) {
-      throw new DomainError(
-        'invalid-quantity',
-        `Ungültige Menge ${input.quantity} für ${lot.unit}`,
-      );
+    if (!isValidAmount(input.amount, lot.unit)) {
+      throw new DomainError('invalid-quantity', `Ungültige Menge ${input.amount} für ${lot.unit}`);
     }
     const movement = movementSchema.parse({
       id: ctx.newId(),
       workspaceId: lot.workspaceId,
       lotId: lot.id,
-      quantity: input.quantity,
+      direction: input.direction,
+      amount: input.amount,
       unit: lot.unit,
       reason: input.reason,
       occurredAt: ctx.now,

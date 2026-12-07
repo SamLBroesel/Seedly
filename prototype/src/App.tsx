@@ -23,7 +23,9 @@ import {
   type MessageKey,
 } from './i18n';
 import { hrefFor, type PageName, type Route } from './router';
+import { databaseStore, type DatabaseState } from './data/instance';
 import { InventoryPage } from './inventory/InventoryPage';
+import { fill } from './inventory/messages';
 import { DriveSpikePage } from './spike/DriveSpikePage';
 import { DropboxSpikePage } from './spike/DropboxSpikePage';
 import { isThemePreference, resolveTheme, themePreferences } from './theme';
@@ -203,6 +205,7 @@ function DiagnosticsPage() {
   const standalone = useMediaQuery('(display-mode: standalone)');
   const serviceWorker = useServiceWorkerStatus();
   const [storage, reloadStorage] = useStorageInfo();
+  const database = useSyncExternalStore(databaseStore.subscribe, databaseStore.getState);
   const locale = document.documentElement.lang || 'de';
   const persisted =
     storage?.persisted === true
@@ -220,6 +223,7 @@ function DiagnosticsPage() {
       t(standalone ? 'diagnostics.displayMode.standalone' : 'diagnostics.displayMode.browser'),
     ],
     ['diagnostics.serviceWorker', t(serviceWorker)],
+    ['diagnostics.database', describeDatabase(database, t)],
     ['diagnostics.storagePersisted', persisted],
     [
       'diagnostics.storageUsage',
@@ -248,6 +252,27 @@ function DiagnosticsPage() {
       )}
     </section>
   );
+}
+
+function describeDatabase(state: DatabaseState, t: Translate): string {
+  switch (state.status) {
+    case 'opening':
+      return t('diagnostics.database.opening');
+    case 'outdated':
+      return t('diagnostics.database.outdated');
+    case 'failed':
+      return fill(t('diagnostics.database.failed'), {
+        reason: state.reason,
+        stored: state.storedVersion ?? '–',
+      });
+    case 'ready':
+      return state.migratedFrom === null
+        ? fill(t('diagnostics.database.ready'), { version: state.version })
+        : fill(t('diagnostics.database.migrated'), {
+            version: state.version,
+            from: state.migratedFrom,
+          });
+  }
 }
 
 function PwaNotices() {

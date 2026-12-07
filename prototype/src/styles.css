@@ -458,3 +458,9 @@ button.primary {
 ol.log {
   padding-left: 3rem;
 }
+
+.notice-inline {
+  padding: 8px 12px;
+  border-left: 4px solid var(--primary);
+  background: var(--background);
+}

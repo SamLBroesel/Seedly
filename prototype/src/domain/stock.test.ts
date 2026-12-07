@@ -6,9 +6,9 @@ const lot = { id: 'lot-1', unit: 'piece' as const };
 describe('computeStock', () => {
   it('summiert Zu- und Abgänge additiv (100 − 20 + 50 = 130)', () => {
     const stock = computeStock(lot, [
-      { lotId: 'lot-1', quantity: 100, unit: 'piece' },
-      { lotId: 'lot-1', quantity: -20, unit: 'piece' },
-      { lotId: 'lot-1', quantity: 50, unit: 'piece' },
+      { lotId: 'lot-1', direction: 'in', amount: 100, unit: 'piece' },
+      { lotId: 'lot-1', direction: 'out', amount: 20, unit: 'piece' },
+      { lotId: 'lot-1', direction: 'in', amount: 50, unit: 'piece' },
     ]);
     expect(stock).toEqual({
       quantity: 130,
@@ -21,16 +21,16 @@ describe('computeStock', () => {
 
   it('ignoriert Bewegungen anderer Chargen', () => {
     const stock = computeStock(lot, [
-      { lotId: 'lot-1', quantity: 5, unit: 'piece' },
-      { lotId: 'lot-2', quantity: 99, unit: 'piece' },
+      { lotId: 'lot-1', direction: 'in', amount: 5, unit: 'piece' },
+      { lotId: 'lot-2', direction: 'in', amount: 99, unit: 'piece' },
     ]);
     expect(stock.quantity).toBe(5);
   });
 
   it('zählt Bewegungen mit unverträglicher Einheit nicht mit, weist sie aber aus', () => {
     const stock = computeStock(lot, [
-      { lotId: 'lot-1', quantity: 10, unit: 'piece' },
-      { lotId: 'lot-1', quantity: 500, unit: 'gram' },
+      { lotId: 'lot-1', direction: 'in', amount: 10, unit: 'piece' },
+      { lotId: 'lot-1', direction: 'in', amount: 500, unit: 'gram' },
     ]);
     expect(stock.quantity).toBe(10);
     expect(stock.incompatibleCount).toBe(1);
@@ -38,9 +38,9 @@ describe('computeStock', () => {
 
   it('zeigt negativen Bestand an, statt ihn zu verhindern', () => {
     const stock = computeStock(lot, [
-      { lotId: 'lot-1', quantity: 10, unit: 'piece' },
-      { lotId: 'lot-1', quantity: -8, unit: 'piece' },
-      { lotId: 'lot-1', quantity: -8, unit: 'piece' },
+      { lotId: 'lot-1', direction: 'in', amount: 10, unit: 'piece' },
+      { lotId: 'lot-1', direction: 'out', amount: 8, unit: 'piece' },
+      { lotId: 'lot-1', direction: 'out', amount: 8, unit: 'piece' },
     ]);
     expect(stock.quantity).toBe(-6);
     expect(stock.negative).toBe(true);
@@ -49,8 +49,8 @@ describe('computeStock', () => {
   it('rundet Gleitkommareste bei Gramm', () => {
     const grams = { id: 'g', unit: 'gram' as const };
     const stock = computeStock(grams, [
-      { lotId: 'g', quantity: 0.1, unit: 'gram' },
-      { lotId: 'g', quantity: 0.2, unit: 'gram' },
+      { lotId: 'g', direction: 'in', amount: 0.1, unit: 'gram' },
+      { lotId: 'g', direction: 'in', amount: 0.2, unit: 'gram' },
     ]);
     expect(stock.quantity).toBe(0.3);
   });

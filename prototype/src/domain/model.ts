@@ -3,7 +3,9 @@ import { z } from 'zod';
 // Prototyp-Fachmodell (Phase 0, Schritt 3). Reduziert auf das, was P03/P07–P10 brauchen.
 // Löschen erfolgt über Löschmarkierungen (deletedAt), damit Sync keine Wiederauferstehung erzeugt.
 
-export const schemaVersion = 1 as const;
+/** Aktuelle Schema-Version der lokalen Daten und neuer Operationen. v1 → v2: Bewegung mit Richtung. */
+export const schemaVersion = 2 as const;
+export const supportedSchemaVersions = [1, 2] as const;
 
 export const units = ['piece', 'gram', 'packet'] as const;
 export const unitSchema = z.enum(units);
@@ -38,12 +40,20 @@ export const lotSchema = z.object({
 });
 export type Lot = z.infer<typeof lotSchema>;
 
-/** Unveränderliche Bestandsbewegung; Korrekturen nur durch Gegenbuchung. */
+export const directions = ['in', 'out'] as const;
+export const directionSchema = z.enum(directions);
+export type Direction = z.infer<typeof directionSchema>;
+
+/**
+ * Unveränderliche Bestandsbewegung (Schema v2); Korrekturen nur durch Gegenbuchung.
+ * Menge immer positiv, die Richtung bestimmt Zugang oder Entnahme.
+ */
 export const movementSchema = z.object({
   id,
   workspaceId: id,
   lotId: id,
-  quantity: z.number().refine((value) => value !== 0, 'Menge darf nicht 0 sein'),
+  direction: directionSchema,
+  amount: z.number().positive(),
   unit: unitSchema,
   reason: movementReasonSchema,
   occurredAt: timestamp,
@@ -53,6 +63,21 @@ export const movementSchema = z.object({
   executionKey: z.string().min(1).max(200).nullable(),
 });
 export type Movement = z.infer<typeof movementSchema>;
+
+/** Eingefrorene Form aus Schema v1 (vorzeichenbehaftete Menge); nur für Migration und Altoperationen. */
+export const movementV1Schema = z.object({
+  id,
+  workspaceId: id,
+  lotId: id,
+  quantity: z.number().refine((value) => value !== 0, 'Menge darf nicht 0 sein'),
+  unit: unitSchema,
+  reason: movementReasonSchema,
+  occurredAt: timestamp,
+  createdAt: timestamp,
+  taskId: id.nullable(),
+  executionKey: z.string().min(1).max(200).nullable(),
+});
+export type MovementV1 = z.infer<typeof movementV1Schema>;
 
 export const noteSchema = z.object({
   id,
@@ -106,7 +131,8 @@ export const operationSchema = z.object({
   action: operationActionSchema,
   /** create: vollständige Entität; update: nur geänderte Felder; delete: Löschmarkierung. */
   payload: z.record(z.string(), z.unknown()),
-  schemaVersion: z.literal(schemaVersion),
+  /** Schema der Nutzlast; ältere Operationen bleiben unverändert und werden beim Anwenden angehoben. */
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   createdAt: timestamp,
   status: z.enum(['pending', 'uploaded']),
 });

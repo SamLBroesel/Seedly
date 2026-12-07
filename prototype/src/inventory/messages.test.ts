@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatQuantity, parseQuantity } from './messages';
+import { fill, formatQuantity, parseQuantity } from './messages';
 
 describe('parseQuantity', () => {
   it('liest ganze Zahlen, Vorzeichen und Dezimalkomma', () => {
@@ -21,5 +21,11 @@ describe('formatQuantity', () => {
     expect(formatQuantity(1234.5, 'de')).toBe('1.234,5');
     expect(formatQuantity(1234.5, 'en')).toBe('1,234.5');
     expect(formatQuantity(-3, 'de')).toBe('-3');
+  });
+});
+
+describe('fill', () => {
+  it('ersetzt bekannte Platzhalter und lässt unbekannte stehen', () => {
+    expect(fill('v{from} → v{to} {x}', { from: 1, to: 2 })).toBe('v1 → v2 {x}');
   });
 });

@@ -25,8 +25,34 @@ const de = {
   'unitName.packet': 'Tüten',
   movementHeading: 'Bewegung buchen',
   quantity: 'Menge',
-  quantityHint: 'Zugang positiv, Entnahme negativ',
+  quantityHint: 'Ohne Vorzeichen – die Art bestimmt Zugang oder Entnahme',
   reason: 'Grund',
+  kind: 'Art',
+  'kind.inbound': 'Zugang',
+  'kind.outbound': 'Entnahme',
+  'kind.correction-in': 'Korrektur: mehr',
+  'kind.correction-out': 'Korrektur: weniger',
+  'db.opening': 'Lokale Datenbank wird geöffnet …',
+  'db.outdated':
+    'Seedly wurde in einem anderen Fenster aktualisiert. Bitte dieses Fenster neu laden.',
+  'db.reload': 'Neu laden',
+  'db.migrated':
+    'Die lokalen Daten wurden von Schema v{from} auf v{to} aktualisiert. Vorher wurde eine Sicherung angelegt (siehe unten).',
+  'db.failed.migration':
+    'Die Aktualisierung der lokalen Daten ist fehlgeschlagen. Es ging nichts verloren: Die bisherigen Daten sind unverändert gespeichert.',
+  'db.failed.backup':
+    'Vor der Aktualisierung konnte keine Sicherung angelegt werden. Deshalb wurde nichts verändert.',
+  'db.failed.newer-version':
+    'Die gespeicherten Daten stammen aus einer neueren Seedly-Version. Bitte die App aktualisieren.',
+  'db.failed.open': 'Die lokale Datenbank konnte nicht geöffnet werden.',
+  'db.keptVersion': 'Erhalten: Daten in Schema-Version v{version}.',
+  'db.detail': 'Technische Angabe',
+  backupsHeading: 'Sicherungen vor Aktualisierungen',
+  backupsIntro:
+    'Vor jeder Schema-Aktualisierung sichert Seedly den vollständigen lokalen Stand in diesem Browser.',
+  noBackups: 'Keine Sicherungen vorhanden.',
+  backupEntry: '{date}: v{from} → v{to}, {rows} Datensätze',
+  download: 'Herunterladen (JSON)',
   'reason.initial': 'Anfangsbestand',
   'reason.inbound': 'Zugang',
   'reason.outbound': 'Entnahme',
@@ -95,8 +121,32 @@ const en: Record<InventoryMessageKey, string> = {
   'unitName.packet': 'Packets',
   movementHeading: 'Book movement',
   quantity: 'Quantity',
-  quantityHint: 'Positive for additions, negative for withdrawals',
+  quantityHint: 'Without sign – the type decides addition or withdrawal',
   reason: 'Reason',
+  kind: 'Type',
+  'kind.inbound': 'Addition',
+  'kind.outbound': 'Withdrawal',
+  'kind.correction-in': 'Correction: more',
+  'kind.correction-out': 'Correction: less',
+  'db.opening': 'Opening local database …',
+  'db.outdated': 'Seedly was updated in another window. Please reload this window.',
+  'db.reload': 'Reload',
+  'db.migrated':
+    'Local data was updated from schema v{from} to v{to}. A backup was created first (see below).',
+  'db.failed.migration':
+    'Updating the local data failed. Nothing was lost: the previous data is stored unchanged.',
+  'db.failed.backup': 'No backup could be created before the update, so nothing was changed.',
+  'db.failed.newer-version':
+    'The stored data comes from a newer Seedly version. Please update the app.',
+  'db.failed.open': 'The local database could not be opened.',
+  'db.keptVersion': 'Preserved: data in schema version v{version}.',
+  'db.detail': 'Technical detail',
+  backupsHeading: 'Backups before updates',
+  backupsIntro:
+    'Before every schema update, Seedly saves the complete local state in this browser.',
+  noBackups: 'No backups available.',
+  backupEntry: '{date}: v{from} → v{to}, {rows} records',
+  download: 'Download (JSON)',
   'reason.initial': 'Initial stock',
   'reason.inbound': 'Addition',
   'reason.outbound': 'Withdrawal',
@@ -142,6 +192,13 @@ const messages: Record<Locale, Record<InventoryMessageKey, string>> = { de, en }
 
 export function inventoryText(locale: Locale, key: InventoryMessageKey): string {
   return messages[locale][key];
+}
+
+/** Ersetzt Platzhalter {name} im Text. */
+export function fill(text: string, values: Record<string, string | number>): string {
+  return text.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in values ? String(values[key]) : match,
+  );
 }
 
 /** Liest eine Mengeneingabe; akzeptiert Dezimalkomma. */

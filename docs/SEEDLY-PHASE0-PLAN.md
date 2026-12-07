@@ -100,6 +100,7 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 - Version 2 des Schemas mit echter Datenumwandlung (z. B. Mengenfeld neu strukturiert). Vor der Migration wird automatisch ein lokaler Export-Snapshot angelegt.
 - Test: Eine fehlschlagende Migration bricht ab, die Version-1-Daten bleiben vollständig erhalten.
 - **Akzeptanz:** Eine deployte v1 mit Daten nimmt das Update auf v2 ohne Verlust an. Ein Fehlerpfad ist getestet (fake-indexeddb und Playwright).
+- **Umsetzung (2026-12-07):** v2 = Bewegung mit Richtung (`in`/`out`) und positiver Menge statt vorzeichenbehafteter Menge (zugleich Lösung des Android-Minuszeichen-Problems aus P03). Sicherung in eigener Datenbank `seedly-prototype-backups` vor jeder Migration, Download als JSON. Fehlerpfade: ungültige Altdaten (Migration bricht ab), Sicherung fehlgeschlagen (keine Migration), Datenbank aus neuerer Version (nicht öffnen), anderer Tab aktualisiert (Hinweis „neu laden“).
 
 ### Schritt 5 – Sync-Engine mit Fake-Provider (P07–P10, P13, P15 automatisiert)
 - Operationsformat, HLC, Paketierung, Upload mit vorab vergebener ID, Download nach Gerätecursor, idempotentes Anwenden über `appliedOps`.

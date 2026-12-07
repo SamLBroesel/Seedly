@@ -1,4 +1,5 @@
 import { Dexie, type DexieOptions, type EntityTable } from 'dexie';
+import { migrateMovementV1 } from '../domain/migrations';
 import type { Lot, Movement, Note, Operation, Task, Workspace } from '../domain/model';
 import type { HlcState } from './hlc';
 
@@ -22,24 +23,37 @@ export type SeedlyDatabase = Dexie & {
 };
 
 export const defaultDatabaseName = 'seedly-prototype';
+export const currentDatabaseVersion = 2;
+
+/** Schema v1 (Schritt 3, Build 9264c9f) – eingefroren, nie ändern. */
+export const schemaV1 = {
+  workspaces: 'id',
+  lots: 'id, workspaceId',
+  movements: 'id, lotId, workspaceId, executionKey',
+  notes: 'id, lotId, workspaceId',
+  tasks: 'id, lotId, workspaceId',
+  outbox: 'operationId, deviceSeq, status',
+  meta: 'key',
+} as const;
 
 /**
- * Schema-Version 1. Spätere Versionen (P04) nur additiv über `db.version(n).upgrade(...)`,
- * nie bestehende Versionen ändern.
+ * Alle Schema-Versionen. Neue Versionen nur anhängen, bestehende nie ändern.
+ * Eine Upgrade-Funktion läuft in der Versionswechsel-Transaktion: Wirft sie, rollt IndexedDB
+ * zurück und die Daten bleiben in der alten Version vollständig erhalten.
  */
 export function openDatabase(
   name: string = defaultDatabaseName,
   options?: DexieOptions,
 ): SeedlyDatabase {
   const db = new Dexie(name, options) as SeedlyDatabase;
-  db.version(1).stores({
-    workspaces: 'id',
-    lots: 'id, workspaceId',
-    movements: 'id, lotId, workspaceId, executionKey',
-    notes: 'id, lotId, workspaceId',
-    tasks: 'id, lotId, workspaceId',
-    outbox: 'operationId, deviceSeq, status',
-    meta: 'key',
-  });
+  db.version(1).stores(schemaV1);
+  // v2: Bewegung mit Richtung + positiver Menge statt vorzeichenbehafteter Menge.
+  db.version(2)
+    .stores({})
+    .upgrade(async (tx) => {
+      const table = tx.table('movements');
+      const migrated = (await table.toArray()).map(migrateMovementV1);
+      await table.bulkPut(migrated);
+    });
   return db;
 }

@@ -28,8 +28,8 @@ test('Charge, Bewegung, Aufgabe und Notiz bleiben nach Neuladen erhalten', async
   await expect(lot.getByTestId('stock')).toHaveText('100 Stück');
 
   await open(lot, 'Bewegung buchen');
-  await lot.getByLabel(/^Menge/).fill('-20');
-  await lot.getByLabel('Grund').selectOption('outbound');
+  await lot.getByLabel('Art').selectOption('outbound');
+  await lot.getByLabel(/^Menge/).fill('20');
   await lot.getByRole('button', { name: 'Buchen' }).click();
   await expect(lot.getByTestId('stock')).toHaveText('80 Stück');
 

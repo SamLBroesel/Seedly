@@ -1,4 +1,4 @@
-import type { Lot, Movement, Unit } from './model';
+import type { Direction, Lot, Movement, Unit } from './model';
 
 export interface StockSummary {
   quantity: number;
@@ -15,7 +15,7 @@ const precision = 1e6;
 
 export function computeStock(
   lot: Pick<Lot, 'id' | 'unit'>,
-  movements: readonly Pick<Movement, 'lotId' | 'quantity' | 'unit'>[],
+  movements: readonly Pick<Movement, 'lotId' | 'direction' | 'amount' | 'unit'>[],
 ): StockSummary {
   let sum = 0;
   let movementCount = 0;
@@ -26,11 +26,20 @@ export function computeStock(
       incompatibleCount += 1;
       continue;
     }
-    sum += movement.quantity;
+    sum += signedAmount(movement.direction, movement.amount);
     movementCount += 1;
   }
   const quantity = Math.round(sum * precision) / precision || 0;
   return { quantity, unit: lot.unit, movementCount, incompatibleCount, negative: quantity < 0 };
+}
+
+export function signedAmount(direction: Direction, amount: number): number {
+  return direction === 'in' ? amount : -amount;
+}
+
+/** Menge einer Buchung: immer positiv; Stück und Tüten ganzzahlig, Gramm mit Nachkommastellen. */
+export function isValidAmount(amount: number, unit: Unit): boolean {
+  return amount > 0 && isValidQuantityForUnit(amount, unit);
 }
 
 /** Stück und Tüten sind ganzzahlig, Gramm darf Nachkommastellen haben. */

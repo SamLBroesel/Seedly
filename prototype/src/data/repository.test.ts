@@ -78,11 +78,11 @@ describe('Repository: Fachdaten und Outbox', () => {
     const { repo } = setup();
     const ws = await repo.ensureWorkspace('Garten');
     const lot = await repo.createLot({ workspaceId: ws.id, name: 'Bohne', unit: 'piece' });
-    await repo.addMovement({ lotId: lot.id, quantity: 100, reason: 'inbound' });
-    await repo.addMovement({ lotId: lot.id, quantity: -20, reason: 'outbound' });
-    await repo.addMovement({ lotId: lot.id, quantity: 50, reason: 'inbound' });
+    await repo.addMovement({ lotId: lot.id, direction: 'in', amount: 100, reason: 'inbound' });
+    await repo.addMovement({ lotId: lot.id, direction: 'out', amount: 20, reason: 'outbound' });
+    await repo.addMovement({ lotId: lot.id, direction: 'in', amount: 50, reason: 'inbound' });
     expect((await repo.listLots(ws.id))[0]?.stock.quantity).toBe(130);
-    await repo.addMovement({ lotId: lot.id, quantity: -200, reason: 'outbound' });
+    await repo.addMovement({ lotId: lot.id, direction: 'out', amount: 200, reason: 'outbound' });
     expect((await repo.listLots(ws.id))[0]?.stock).toMatchObject({ quantity: -70, negative: true });
   });
 
@@ -101,7 +101,7 @@ describe('Repository: Fachdaten und Outbox', () => {
     expect(await repo.listLots(ws.id)).toEqual([]);
     expect((await db.lots.get(lot.id))?.deletedAt).not.toBeNull();
     await expect(
-      repo.addMovement({ lotId: lot.id, quantity: 1, reason: 'inbound' }),
+      repo.addMovement({ lotId: lot.id, direction: 'in', amount: 1, reason: 'inbound' }),
     ).rejects.toThrow(DomainError);
   });
 
@@ -112,13 +112,22 @@ describe('Repository: Fachdaten und Outbox', () => {
     const before = await snapshot(db);
 
     await expect(
-      repo.addMovement({ lotId: lot.id, quantity: 5, reason: 'inbound', unit: 'gram' }),
+      repo.addMovement({
+        lotId: lot.id,
+        direction: 'in',
+        amount: 5,
+        reason: 'inbound',
+        unit: 'gram',
+      }),
     ).rejects.toMatchObject({ code: 'unit-mismatch' });
     await expect(
-      repo.addMovement({ lotId: lot.id, quantity: 1.5, reason: 'inbound' }),
+      repo.addMovement({ lotId: lot.id, direction: 'in', amount: 1.5, reason: 'inbound' }),
     ).rejects.toMatchObject({ code: 'invalid-quantity' });
     await expect(
-      repo.addMovement({ lotId: lot.id, quantity: 0, reason: 'inbound' }),
+      repo.addMovement({ lotId: lot.id, direction: 'in', amount: 0, reason: 'inbound' }),
+    ).rejects.toMatchObject({ code: 'invalid-quantity' });
+    await expect(
+      repo.addMovement({ lotId: lot.id, direction: 'out', amount: -3, reason: 'outbound' }),
     ).rejects.toMatchObject({ code: 'invalid-quantity' });
     await expect(repo.renameLot(lot.id, '   ')).rejects.toBeInstanceOf(ZodError);
 
@@ -157,7 +166,7 @@ describe('Repository: Aufgabenabschluss (Vorbereitung P10)', () => {
 
     const taskMovements = (await db.movements.toArray()).filter((m) => m.taskId === task.id);
     expect(taskMovements).toHaveLength(1);
-    expect(taskMovements[0]).toMatchObject({ quantity: -12, reason: 'task' });
+    expect(taskMovements[0]).toMatchObject({ direction: 'out', amount: 12, reason: 'task' });
     expect(await db.movements.where('executionKey').equals(`${task.id}:complete`).count()).toBe(1);
     expect((await repo.listLots(ws.id))[0]?.stock.quantity).toBe(38);
     expect((await db.tasks.get(task.id))?.status).toBe('done');

@@ -1,19 +1,106 @@
-import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { ZodError } from 'zod';
-import { getRepository } from '../data/instance';
+import { listSnapshots, readSnapshot, snapshotToJson, type SnapshotInfo } from '../data/backup';
+import { defaultDatabaseName } from '../data/db';
+import { databaseStore, getRepository, type DatabaseState } from '../data/instance';
 import { DomainError, type LotView } from '../data/repository';
 import { useLiveQuery } from '../data/useLiveQuery';
 import type { Locale } from '../i18n';
 import { units, type Movement, type Unit, type Workspace } from '../domain/model';
-import { formatQuantity, inventoryText, parseQuantity, type InventoryMessageKey } from './messages';
+import {
+  fill,
+  formatQuantity,
+  inventoryText,
+  parseQuantity,
+  type InventoryMessageKey,
+} from './messages';
 
 type T = (key: InventoryMessageKey) => string;
 type Run = (action: () => Promise<unknown>) => Promise<boolean>;
 
-const bookableReasons = ['inbound', 'outbound', 'correction'] as const;
+// Art der Buchung bestimmt die Richtung; die Menge wird ohne Vorzeichen eingegeben
+// (Android-Zifferntastaturen bieten oft kein Minus).
+const bookingKinds = {
+  inbound: { reason: 'inbound', direction: 'in' },
+  outbound: { reason: 'outbound', direction: 'out' },
+  'correction-in': { reason: 'correction', direction: 'in' },
+  'correction-out': { reason: 'correction', direction: 'out' },
+} as const;
+type BookingKind = keyof typeof bookingKinds;
+
+function isBookingKind(value: string): value is BookingKind {
+  return Object.hasOwn(bookingKinds, value);
+}
 
 export function InventoryPage({ locale }: { locale: Locale }) {
   const t: T = (key) => inventoryText(locale, key);
+  const database = useSyncExternalStore(databaseStore.subscribe, databaseStore.getState);
+  switch (database.status) {
+    case 'opening':
+      return (
+        <section className="card">
+          <h1 tabIndex={-1}>{t('heading')}</h1>
+          <p role="status">{t('db.opening')}</p>
+        </section>
+      );
+    case 'outdated':
+      return (
+        <section className="card">
+          <h1 tabIndex={-1}>{t('heading')}</h1>
+          <p role="alert">{t('db.outdated')}</p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => window.location.reload()}>
+              {t('db.reload')}
+            </button>
+          </div>
+        </section>
+      );
+    case 'failed':
+      return <DatabaseFailure t={t} locale={locale} state={database} />;
+    case 'ready':
+      return <InventoryContent t={t} locale={locale} state={database} />;
+  }
+}
+
+function DatabaseFailure(props: {
+  t: T;
+  locale: Locale;
+  state: Extract<DatabaseState, { status: 'failed' }>;
+}) {
+  const { t, locale, state } = props;
+  return (
+    <div className="stack">
+      <section className="card">
+        <h1 tabIndex={-1}>{t('heading')}</h1>
+        <p role="alert" className="form-error">
+          {t(`db.failed.${state.reason}`)}
+        </p>
+        {state.storedVersion !== null && state.reason !== 'newer-version' && (
+          <p>{fill(t('db.keptVersion'), { version: state.storedVersion })}</p>
+        )}
+        <p className="muted">
+          {t('db.detail')}: <code>{state.detail}</code>
+        </p>
+      </section>
+      <BackupPanel t={t} locale={locale} />
+    </div>
+  );
+}
+
+function InventoryContent(props: {
+  t: T;
+  locale: Locale;
+  state: Extract<DatabaseState, { status: 'ready' }>;
+}) {
+  const { t, locale, state } = props;
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
@@ -53,6 +140,11 @@ export function InventoryPage({ locale }: { locale: Locale }) {
       <section className="card">
         <h1 tabIndex={-1}>{t('heading')}</h1>
         <p>{t('intro')}</p>
+        {state.migratedFrom !== null && (
+          <p className="notice-inline" role="status" data-testid="migration-notice">
+            {fill(t('db.migrated'), { from: state.migratedFrom, to: state.version })}
+          </p>
+        )}
         <p className="muted">
           {t('workspace')}: {workspace ? workspace.name : t('loading')}
         </p>
@@ -72,7 +164,67 @@ export function InventoryPage({ locale }: { locale: Locale }) {
         </>
       )}
       <OutboxPanel t={t} locale={locale} />
+      <BackupPanel t={t} locale={locale} />
     </div>
+  );
+}
+
+function BackupPanel({ t, locale }: { t: T; locale: Locale }) {
+  const [snapshots, setSnapshots] = useState<SnapshotInfo[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    listSnapshots(defaultDatabaseName)
+      .then((list) => {
+        if (!cancelled) setSnapshots(list);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) setError(describe(reason, locale));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
+
+  const download = async (info: SnapshotInfo) => {
+    const snapshot = await readSnapshot(defaultDatabaseName, info.id);
+    if (!snapshot) return;
+    const url = URL.createObjectURL(
+      new Blob([snapshotToJson(snapshot)], { type: 'application/json' }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `seedly-sicherung-v${info.fromVersion}-${new Date(info.createdAt).toISOString().slice(0, 19).replace(/:/g, '-')}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  return (
+    <section className="card" aria-labelledby="backups-heading">
+      <h2 id="backups-heading">{t('backupsHeading')}</h2>
+      <p className="muted">{t('backupsIntro')}</p>
+      {error && <p role="alert">{error}</p>}
+      {snapshots?.length === 0 && <p>{t('noBackups')}</p>}
+      {snapshots && snapshots.length > 0 && (
+        <ul className="plain-list" data-testid="backups">
+          {snapshots.map((info) => (
+            <li key={info.id} className="row">
+              <span>
+                {fill(t('backupEntry'), {
+                  date: formatTime(info.createdAt, locale),
+                  from: info.fromVersion,
+                  to: info.toVersion,
+                  rows: info.rowCount,
+                })}
+              </span>
+              <button type="button" onClick={() => void download(info).catch(() => undefined)}>
+                {t('download')}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -207,28 +359,37 @@ function LotCard({ t, run, locale, view }: { t: T; run: Run; locale: Locale; vie
         <summary>{t('movementHeading')}</summary>
         <form
           className="form-grid"
-          onSubmit={submitForm(run, (data) =>
-            getRepository().addMovement({
+          onSubmit={submitForm(run, (data) => {
+            const kind = text(data, 'kind');
+            if (!isBookingKind(kind)) return Promise.reject(new Error(`Unbekannte Art ${kind}`));
+            return getRepository().addMovement({
               lotId: lot.id,
-              quantity: parseQuantity(text(data, 'quantity')),
-              reason: text(data, 'reason') as (typeof bookableReasons)[number],
-            }),
-          )}
+              amount: parseQuantity(text(data, 'quantity')),
+              ...bookingKinds[kind],
+            });
+          })}
         >
-          <Field label={`${t('quantity')} (${unitLabel})`} hint={t('quantityHint')}>
+          <Field label={t('kind')}>
             {(id) => (
-              <input id={id} name="quantity" required inputMode="decimal" autoComplete="off" />
-            )}
-          </Field>
-          <Field label={t('reason')}>
-            {(id) => (
-              <select id={id} name="reason" defaultValue="inbound">
-                {bookableReasons.map((reason) => (
-                  <option key={reason} value={reason}>
-                    {t(`reason.${reason}`)}
+              <select id={id} name="kind" defaultValue="outbound">
+                {(Object.keys(bookingKinds) as BookingKind[]).map((kind) => (
+                  <option key={kind} value={kind}>
+                    {t(`kind.${kind}`)}
                   </option>
                 ))}
               </select>
+            )}
+          </Field>
+          <Field label={`${t('quantity')} (${unitLabel})`} hint={t('quantityHint')}>
+            {(id) => (
+              <input
+                id={id}
+                name="quantity"
+                required
+                inputMode="decimal"
+                autoComplete="off"
+                pattern="[0-9]+([.,][0-9]+)?"
+              />
             )}
           </Field>
           <div className="form-submit">
@@ -313,15 +474,14 @@ function MovementHistory(props: { t: T; locale: Locale; lotId: string; unitLabel
 
 function MovementLine(props: { t: T; locale: Locale; unitLabel: string; movement: Movement }) {
   const { t, locale, movement } = props;
-  const sign = movement.quantity > 0 ? '+' : '';
+  const sign = movement.direction === 'in' ? '+' : '−';
   return (
     <>
       <time dateTime={new Date(movement.occurredAt).toISOString()}>
         {formatTime(movement.occurredAt, locale)}
       </time>{' '}
       {sign}
-      {formatQuantity(movement.quantity, locale)} {props.unitLabel} ·{' '}
-      {t(`reason.${movement.reason}`)}
+      {formatQuantity(movement.amount, locale)} {props.unitLabel} · {t(`reason.${movement.reason}`)}
     </>
   );
 }
