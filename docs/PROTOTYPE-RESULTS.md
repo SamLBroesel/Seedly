@@ -31,6 +31,6 @@ Gemäß SEEDLY-PROTOTYPE.md. Ergebnis: offen / bestanden / fehlgeschlagen. Reale
 | Bedingtes Überschreiben mit Revision (`update`) | 2026-12-07 | wie oben | bestanden | Aktuelle Revision akzeptiert, veraltete Revision `409 path/conflict` |
 | Auflisten, Lesen | 2026-12-07 | wie oben | bestanden | 3/3 Dateien gelesen |
 | Änderungscursor über zwei Geräte | 2026-12-07 | PC + Smartphone, fester Ordner `/Seedly-Test` | bestanden | Schreiben auf beiden Geräten; „Änderungen seit Cursor“ liefert genau die neuen Dateien |
-| Trennen/Widerruf | – | – | offen | – |
+| Trennen/Widerruf | 2026-12-07 | Pages; PC Windows/Chrome | bestanden | Token widerrufen und lokal gelöscht; App in Dropbox unter „Verbundene Apps“ entfernt |
 
 Folgerungen für das Sync-Design: Wiederholter Upload eines Operationspakets unter deterministischem Pfad ist sicher; ein 409 wird über `content_hash` als „bereits hochgeladen“ erkannt. Snapshots/Zustandsdateien können mit Revision bedingt aktualisiert werden. Neue Pakete werden über den Cursor statt durch vollständiges Auflisten gefunden.

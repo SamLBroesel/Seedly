@@ -1,5 +1,5 @@
 # Seedly – Entwicklungsauftrag
-Seedly ist eine local-first Garten-PWA. GitHub Pages ist die einzige vorausgesetzte Betriebsumgebung; Google Drive ist optionaler, benutzereigener Cloud-Speicher. Kein verpflichtendes Backend.
+Seedly ist eine local-first Garten-PWA. GitHub Pages ist die einzige vorausgesetzte Betriebsumgebung; benutzereigener Cloud-Speicher ist optional (zuerst Dropbox, Google Drive vorgesehen; Entscheidung 2026-12-07). Kein verpflichtendes Backend.
 
 ## Arbeitsweise
 - Zuerst docs/SEEDLY-PROTOTYPE.md lesen und Phase 0 umsetzen. Keine Produktentwicklung vor dokumentierter Freigabe durch den Auftraggeber.
