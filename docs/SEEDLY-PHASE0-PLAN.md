@@ -37,7 +37,7 @@ Status: **Entwurf, nicht freigegeben.** Erstellt 2026-12-07. Es wurde noch kein 
 | # | Risiko | Wirkung | Gegenmaßnahme / Prüfung |
 |---|---|---|---|
 | **R1** | Gemeinsamer `github.io`-Origin (L1) | Fremde Pages-Projekte desselben Kontos können lokale Daten lesen und Service Worker registrieren. | **Entschieden 2026-12-07:** Phase 0 läuft auf dem bestehenden Konto (`github.io`) mit reinen Testdaten. Danach zieht Seedly auf ein eigenes GitHub-Konto um. Folge: Der Origin ändert sich, lokale Browserdaten werden nicht übernommen (Weg über Export/Import, P14), und der neue Origin muss in OAuth eingetragen werden. |
-| **R2** | **`drive.file` + freigegebener Ordner (P06-Gate)**: Nach Community-Berichten gibt die Picker-Auswahl eines Ordners nur Zugriff auf den Ordner, nicht auf vorhandene oder später von anderen angelegte Dateien darin. Offizielle Dokumentation dazu wurde nicht gefunden. | Konto B sieht die Operationsdateien von A womöglich nicht, und geteilte Arbeitsbereiche wären mit `drive.file` dann nicht tragfähig. | Früh testen (Spike vor allem anderen). Varianten wie Datei-Mehrfachauswahl, Freigabe einzelner Dateien und Verhalten bei derselben Cloud-App protokollieren. Fallbacks nur nach Abstimmung: (a) `drive`-Scope (eingeschränkt: ohne Verifizierung höchstens 100 Testnutzer, öffentlich nur mit Sicherheitsprüfung), (b) zunächst nur Local/Personal Mode, (c) anderer Provider. |
+| **R2** | **`drive.file` + freigegebener Ordner (P06-Gate)**: Nach Community-Berichten gibt die Picker-Auswahl eines Ordners nur Zugriff auf den Ordner, nicht auf vorhandene oder später von anderen angelegte Dateien darin. Offizielle Dokumentation dazu wurde nicht gefunden. | Konto B sieht die Operationsdateien von A womöglich nicht, und geteilte Arbeitsbereiche wären mit `drive.file` dann nicht tragfähig. | **Eingetreten (2026-12-07):** Konto B erhält nach Picker-Auswahl weder Ordner-Metadaten (404) noch Dateien von A. **Entschieden:** zunächst nur Local/Personal Mode mit `drive.file`; Zusammenarbeit später, bevorzugt mit Dropbox (siehe SEEDLY-DECISIONS). |
 | R3 | Token-Lebensdauer mit Google Identity Services (Token-Modell): Es gibt kein Refresh-Token, das Access-Token gilt ca. 1 h, und eine erneute Autorisierung braucht teils eine Nutzergeste (Popup). FedCM und Einschränkungen bei Drittanbieter-Cookies betreffen die stille Erneuerung. | Sync kann mitten in einer Sitzung abbrechen. | Sync bei abgelaufenem Token pausieren, Hinweis „Erneut verbinden" anzeigen, Outbox bleibt erhalten (P05/P15). |
 | R4 | iOS/Safari: Script-Speicher wird nach 7 Tagen ohne Interaktion gelöscht (außer bei installierter Home-Screen-App). Es gibt keine Background Sync API. | Datenverlust ohne Cloud oder Backup. | `navigator.storage.persist()` anfragen, Installation empfehlen, auf Backup hinweisen. Ergebnisse in P16 dokumentieren. |
 | R5 | Keine eigenen HTTP-Header auf Pages | CSP nur per `<meta>` möglich (ohne `frame-ancestors`, ohne Reporting), keine COOP/HSTS-Steuerung. | Restriktive Meta-CSP mit Ausnahmen für `accounts.google.com`, `apis.google.com` und `www.googleapis.com`. Die Grenze wird dokumentiert. |
@@ -113,10 +113,12 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 - **Entschieden 2026-12-07:** Dieser Spike läuft als **Schritt 1b** direkt nach dem Deployment. Fällt er negativ aus, ändert sich das Sync-Design (A7), bevor Schritt 5 gebaut wird.
 - **Akzeptanz:** Ein Protokoll je Variante liegt vor. Ist `drive.file` nicht ausreichend, wird **gestoppt und mit dem Auftraggeber abgestimmt**.
 
-### Schritt 7 – DriveProvider und echter Gerätesync (P07–P11, P13, P15 real)
+### Schritt 7 – DriveProvider und echter Gerätesync (P07–P10, P13, P15 real)
+- **Angepasst nach P06-Gate (2026-12-07):** nur Personal Cloud Mode – **ein Google-Konto, mehrere Geräte** (PC, Tablet, Smartphone). Alle Dateien legt die App selbst an, daher genügt `drive.file`. P11 (Freigaben) entfällt.
 - `DriveProvider` gegen dieselbe Provider-Testsuite wie der Fake-Provider (Vertragstests).
-- Rechteprüfung über `capabilities` (canAddChildren/canEdit), Viewer-Modus mit nur lesender UI, Erkennung entzogener Freigaben (403/404) mit erklärender Meldung, lokale Daten bleiben erhalten.
-- **Akzeptanz:** Testprotokoll des Auftraggebers mit zwei Konten und zwei Geräten.
+- Erkennung von gelöschtem Seedly-Ordner, entzogenem App-Zugriff (403/404) und abgelaufenem Token mit erklärender Meldung; lokale Daten und Outbox bleiben erhalten.
+- Zu prüfen: Sieht ein zweites Gerät desselben Kontos die von der App auf Gerät 1 angelegten Dateien ohne Picker? (Erwartung: ja, da die Freigabe je Konto und App gilt.)
+- **Akzeptanz:** Testprotokoll des Auftraggebers mit einem Konto auf zwei bis drei Geräten.
 
 ### Schritt 8 – Anhänge (P12)
 - Foto über `<input type="file" accept="image/*" capture>` offline speichern (Blob in IndexedDB) und SHA-256 per WebCrypto bilden. Später Resumable Upload mit Wiederaufnahme und Hash-Prüfung beim Download.
@@ -132,7 +134,7 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 
 ### Abhängigkeiten
 ```
-0 ─► 1 ─► 1b (Drive-Spike, P06-Gate) ─► Entscheidung
+0 ─► 1 ─► 1b (Drive-Spike, P06-Gate) ─► Entscheidung: Personal Mode, Freigaben später
           │
           └► 2 ─► 3 ─► 4
                    └► 5 ─► 7 ─► 8 ─► 9 ─► 10
@@ -142,4 +144,4 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 ---
 
 ## 4. Ausdrücklich nicht in Phase 0
-Pflanzenbibliothek, Garten/Planer, Kalender und Regeln, Wetter, KI, Barcode, Dashboard, Tailwind/shadcn-Designsystem, Statistiken. Die UI bleibt funktional und minimal: Branding-Farben und Icons, Light/Dark, Tastaturbedienung. Es gibt kein Produktdesign.
+Geteilte Arbeitsbereiche und Freigaben (P11, zurückgestellt nach P06-Gate), Pflanzenbibliothek, Garten/Planer, Kalender und Regeln, Wetter, KI, Barcode, Dashboard, Tailwind/shadcn-Designsystem, Statistiken. Die UI bleibt funktional und minimal: Branding-Farben und Icons, Light/Dark, Tastaturbedienung. Es gibt kein Produktdesign.
