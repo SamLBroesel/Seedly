@@ -101,7 +101,7 @@ test('Drive-Test-Seite lädt ohne Google-Skripte und ohne Anmeldung', async ({ p
   if (configured > 0) {
     // Ohne Anmeldung sind alle Drive-Aktionen gesperrt.
     await expect(
-      page.getByRole('button', { name: /Ordner prüfen bzw. anlegen|Check or create folder/ }),
+      page.getByRole('button', { name: /Testordner anlegen|Create test folder/ }),
     ).toBeDisabled();
     await expect(
       page.getByRole('button', { name: /Inhalt auflisten|List contents/ }),
