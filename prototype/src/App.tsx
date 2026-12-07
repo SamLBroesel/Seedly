@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { buildInfo } from './buildInfo';
 import {
   useFocusHeadingOnRouteChange,
@@ -19,6 +26,13 @@ import { hrefFor, type PageName, type Route } from './router';
 import { DriveSpikePage } from './spike/DriveSpikePage';
 import { DropboxSpikePage } from './spike/DropboxSpikePage';
 import { isThemePreference, resolveTheme, themePreferences } from './theme';
+import { applyUpdate, dismissOfflineReady, dismissUpdate, pwaStore } from './pwa';
+import {
+  formatBytes,
+  readStorageInfo,
+  requestPersistentStorage,
+  type StorageInfo,
+} from './storage';
 
 type Translate = (key: MessageKey) => string;
 const TranslateContext = createContext<Translate>((key) => translate('de', key));
@@ -91,6 +105,7 @@ export function App() {
       <p className="prototype-notice" role="note">
         {t('app.prototypeNotice')}
       </p>
+      <PwaNotices />
       <main id="main" tabIndex={-1}>
         <Page route={route} locale={locale} />
       </main>
@@ -182,6 +197,15 @@ function HomePage() {
 function DiagnosticsPage() {
   const t = useT();
   const standalone = useMediaQuery('(display-mode: standalone)');
+  const serviceWorker = useServiceWorkerStatus();
+  const [storage, reloadStorage] = useStorageInfo();
+  const locale = document.documentElement.lang || 'de';
+  const persisted =
+    storage?.persisted === true
+      ? t('diagnostics.storagePersisted.yes')
+      : storage?.persisted === false
+        ? t('diagnostics.storagePersisted.no')
+        : t('diagnostics.unknown');
   const rows: [MessageKey, string][] = [
     ['diagnostics.version', buildInfo.version],
     ['diagnostics.commit', buildInfo.commit],
@@ -190,6 +214,12 @@ function DiagnosticsPage() {
     [
       'diagnostics.displayMode',
       t(standalone ? 'diagnostics.displayMode.standalone' : 'diagnostics.displayMode.browser'),
+    ],
+    ['diagnostics.serviceWorker', t(serviceWorker)],
+    ['diagnostics.storagePersisted', persisted],
+    [
+      'diagnostics.storageUsage',
+      `${formatBytes(storage?.usageBytes ?? null, locale)} / ${formatBytes(storage?.quotaBytes ?? null, locale)}`,
     ],
     ['diagnostics.userAgent', navigator.userAgent],
   ];
@@ -205,8 +235,75 @@ function DiagnosticsPage() {
           </div>
         ))}
       </dl>
+      {storage?.persisted === false && (
+        <div className="actions">
+          <button type="button" onClick={() => void requestPersistentStorage().then(reloadStorage)}>
+            {t('diagnostics.requestPersistence')}
+          </button>
+        </div>
+      )}
     </section>
   );
+}
+
+function PwaNotices() {
+  const t = useT();
+  const pwa = useSyncExternalStore(pwaStore.subscribe, pwaStore.getState);
+  if (pwa.needRefresh) {
+    return (
+      <div className="notice" role="status">
+        <span>{t('pwa.updateAvailable')}</span>
+        <button type="button" onClick={() => void applyUpdate()}>
+          {t('pwa.updateNow')}
+        </button>
+        <button type="button" onClick={dismissUpdate}>
+          {t('pwa.later')}
+        </button>
+      </div>
+    );
+  }
+  if (pwa.offlineReady) {
+    return (
+      <div className="notice" role="status">
+        <span>{t('pwa.offlineReady')}</span>
+        <button type="button" onClick={dismissOfflineReady}>
+          {t('pwa.close')}
+        </button>
+      </div>
+    );
+  }
+  return null;
+}
+
+function useServiceWorkerStatus(): MessageKey {
+  const pwa = useSyncExternalStore(pwaStore.subscribe, pwaStore.getState);
+  const [controlled, setControlled] = useState(() => Boolean(navigator.serviceWorker?.controller));
+  useEffect(() => {
+    const container = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    if (!container) return;
+    const onChange = () => setControlled(Boolean(container.controller));
+    container.addEventListener('controllerchange', onChange);
+    return () => container.removeEventListener('controllerchange', onChange);
+  }, []);
+  if (!pwa.supported) return 'diagnostics.serviceWorker.unsupported';
+  if (controlled) return 'diagnostics.serviceWorker.active';
+  if (pwa.registered) return 'diagnostics.serviceWorker.registered';
+  return 'diagnostics.serviceWorker.inactive';
+}
+
+function useStorageInfo(): [StorageInfo | null, () => void] {
+  const [info, setInfo] = useState<StorageInfo | null>(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    void readStorageInfo().then((next) => {
+      if (!cancelled) setInfo(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [version]);
+  return [info, () => setVersion((value) => value + 1)];
 }
 
 function NotFoundPage() {

@@ -305,3 +305,25 @@ input {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px auto 0;
+  width: calc(100% - 32px);
+  max-width: 928px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.notice span {
+  flex: 1 1 16rem;
+}
+
+.notice button {
+  cursor: pointer;
+}

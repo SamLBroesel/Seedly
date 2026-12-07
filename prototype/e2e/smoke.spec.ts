@@ -136,3 +136,28 @@ test('Dropbox-Rücksprung wird übernommen und aus der Adresse entfernt', async 
   }
   expect(dropboxRequests).toEqual([]);
 });
+
+test('App startet nach dem ersten Laden offline (P02)', async ({ page, context }) => {
+  await page.goto('./');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  // Erst nach einem Neuladen kontrolliert der Service Worker die Seite.
+  await page.reload();
+  await expect
+    .poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)))
+    .toBe(true);
+
+  await context.setOffline(true);
+  try {
+    await page.reload();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Seedly' }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Offline' })).toBeVisible();
+
+    await page.goto('./#/diagnose');
+    await expect(page.getByTestId('diagnostics')).toContainText(/aktiv|active/);
+  } finally {
+    await context.setOffline(false);
+  }
+});

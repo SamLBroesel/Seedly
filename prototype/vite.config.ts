@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig, type Plugin } from 'vitest/config';
 
 // Unterpfad auf GitHub Pages; bei Kontowechsel über SEEDLY_BASE anpassbar.
@@ -52,7 +53,22 @@ function contentSecurityPolicyPlugin(): Plugin {
 
 export default defineConfig({
   base,
-  plugins: [react(), contentSecurityPolicyPlugin()],
+  plugins: [
+    react(),
+    contentSecurityPolicyPlugin(),
+    // P02: App-Shell vorab cachen, damit Seedly nach dem ersten Laden offline startet.
+    // Updates werden nicht automatisch aktiviert, sondern in der App angeboten (registerType 'prompt').
+    VitePWA({
+      registerType: 'prompt',
+      injectRegister: false,
+      manifest: false, // eigenes public/manifest.webmanifest mit relativen Pfaden
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        navigateFallback: 'index.html',
+        cleanupOutdatedCaches: true,
+      },
+    }),
+  ],
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0'),
     __BUILD_COMMIT__: JSON.stringify(resolveCommit()),
