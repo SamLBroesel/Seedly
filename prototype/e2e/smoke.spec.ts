@@ -110,3 +110,29 @@ test('Drive-Test-Seite lädt ohne Google-Skripte und ohne Anmeldung', async ({ p
     await expect(page.getByRole('alert')).toContainText('VITE_GOOGLE_CLIENT_ID');
   }
 });
+
+test('Dropbox-Rücksprung wird übernommen und aus der Adresse entfernt', async ({ page }) => {
+  const dropboxRequests: string[] = [];
+  page.on('request', (request) => {
+    if (/dropbox/.test(request.url())) dropboxRequests.push(request.url());
+  });
+  // Simulierter Abbruch auf der Dropbox-Anmeldeseite.
+  await page.goto(
+    './?error=access_denied&error_description=The+user+chose+not+to+give+access&state=x',
+  );
+  await expect(page).toHaveURL(/\/Seedly\/#\/dropbox-test$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Dropbox/);
+
+  const configured = await page
+    .getByRole('button', { name: /Mit Dropbox verbinden|Connect to Dropbox/ })
+    .count();
+  if (configured > 0) {
+    await expect(page.getByTestId('spike-log')).toContainText('access_denied');
+    await expect(
+      page.getByRole('button', { name: /Testordner anlegen|Create test folder/ }),
+    ).toBeDisabled();
+  } else {
+    await expect(page.getByRole('alert')).toContainText('VITE_DROPBOX_APP_KEY');
+  }
+  expect(dropboxRequests).toEqual([]);
+});

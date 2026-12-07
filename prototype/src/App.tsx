@@ -17,6 +17,7 @@ import {
 } from './i18n';
 import { hrefFor, type PageName, type Route } from './router';
 import { DriveSpikePage } from './spike/DriveSpikePage';
+import { DropboxSpikePage } from './spike/DropboxSpikePage';
 import { isThemePreference, resolveTheme, themePreferences } from './theme';
 
 type Translate = (key: MessageKey) => string;
@@ -64,6 +65,7 @@ export function App() {
             <NavItem route={route} target="home" label={t('nav.home')} />
             <NavItem route={route} target="diagnostics" label={t('nav.diagnostics')} />
             <NavItem route={route} target="drive-test" label={t('nav.driveTest')} />
+            <NavItem route={route} target="dropbox-test" label={t('nav.dropboxTest')} />
           </ul>
         </nav>
         <div className="settings">
@@ -155,6 +157,8 @@ function Page({ route, locale }: { route: Route; locale: Locale }) {
       return <DiagnosticsPage />;
     case 'drive-test':
       return <DriveSpikePage locale={locale} />;
+    case 'dropbox-test':
+      return <DropboxSpikePage locale={locale} />;
     case 'not-found':
       return <NotFoundPage />;
   }

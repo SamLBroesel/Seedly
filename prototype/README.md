@@ -21,11 +21,12 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 ## Konfiguration
 
 - `SEEDLY_BASE`: Unterpfad, Standard `/Seedly/`. In CI aus dem Repository-Namen abgeleitet; bei Umzug auf ein anderes Konto/Repo anpassen.
-- `.env.local` nach Vorlage `.env.example` (ab Schritt 1b). Die Werte sind öffentlich, aber beschränkt; trotzdem nicht committen. In GitHub als **Repository-Variablen** (nicht Secrets) hinterlegen: `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_PICKER_API_KEY`, `VITE_GOOGLE_APP_ID`.
+- `.env.local` nach Vorlage `.env.example` (ab Schritt 1b). Die Werte sind öffentlich, aber beschränkt; trotzdem nicht committen. In GitHub als **Repository-Variablen** (nicht Secrets) hinterlegen: `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_PICKER_API_KEY`, `VITE_GOOGLE_APP_ID`, `VITE_DROPBOX_APP_KEY`.
 
 ## Stand
 
-| Schritt | Inhalt                                                                             | Status                     |
-| ------- | ---------------------------------------------------------------------------------- | -------------------------- |
-| 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, CI, Pages-Deployment (P01) | P01 bestanden (2026-12-07) |
-| 1b      | OAuth + Drive-Spike (P05/P06), Testseite `#/drive-test`                            | gebaut; Test offen         |
+| Schritt | Inhalt                                                                                       | Status                                                       |
+| ------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, CI, Pages-Deployment (P01)           | P01 bestanden (2026-12-07)                                   |
+| 1b      | OAuth + Drive-Spike (P05/P06), Testseite `#/drive-test`                                      | P05 bestanden; P06: Freigaben mit drive.file nicht tragfähig |
+| 1c      | Dropbox-Spike (PKCE, Refresh-Token, Konflikte, Revision, Cursor), Testseite `#/dropbox-test` | gebaut; Test offen                                           |

@@ -17,7 +17,8 @@ function resolveCommit(): string {
 }
 
 // Restriktive CSP nur im Build: Pages erlaubt keine eigenen Header, daher <meta>.
-// Google-Ausnahmen für Identity Services (Anmeldung), Picker und Drive API (Schritt 1b).
+// Google-Ausnahmen für Identity Services (Anmeldung), Picker und Drive API (Schritt 1b);
+// Dropbox-API für den Provider-Vergleich (Anmeldung per Weiterleitung, keine CSP-Ausnahme nötig).
 // Verstöße protokolliert die Drive-Testseite, damit fehlende Ausnahmen sichtbar werden.
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -26,7 +27,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
   "img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://*.google.com",
   "font-src 'self' https://fonts.gstatic.com",
-  "connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/ https://content.googleapis.com",
+  "connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/ https://content.googleapis.com https://api.dropboxapi.com https://content.dropboxapi.com",
   'frame-src https://accounts.google.com https://docs.google.com https://drive.google.com https://content.googleapis.com',
   "manifest-src 'self'",
   "worker-src 'self'",
