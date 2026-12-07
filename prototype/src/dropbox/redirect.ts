@@ -9,7 +9,20 @@ export interface DropboxRedirect {
 }
 
 const redirectStorageKey = 'seedly.dropbox.redirect';
+const returnHashKey = 'seedly.dropbox.return';
 export const dropboxReturnHash = '#/dropbox-test';
+
+/** Vor der Anmeldung merken, auf welche Seite der Rücksprung führen soll. */
+export function rememberDropboxReturn(hash: string, storage: Storage = sessionStorage): void {
+  storage.setItem(returnHashKey, hash);
+}
+
+/** Gemerkte Rücksprungseite (nur interne Hash-Routen), sonst die Testseite. */
+export function takeDropboxReturn(storage: Storage = sessionStorage): string {
+  const hash = storage.getItem(returnHashKey);
+  storage.removeItem(returnHashKey);
+  return hash && /^#\/[a-z-]+$/.test(hash) ? hash : dropboxReturnHash;
+}
 
 export function parseDropboxRedirect(search: string): DropboxRedirect | null {
   const params = new URLSearchParams(search);
@@ -27,7 +40,7 @@ export function captureDropboxRedirect(): void {
   const redirect = parseDropboxRedirect(window.location.search);
   if (!redirect) return;
   sessionStorage.setItem(redirectStorageKey, JSON.stringify(redirect));
-  window.history.replaceState(null, '', `${window.location.pathname}${dropboxReturnHash}`);
+  window.history.replaceState(null, '', `${window.location.pathname}${takeDropboxReturn()}`);
 }
 
 /** Liefert eine gesicherte Rückgabe genau einmal. */

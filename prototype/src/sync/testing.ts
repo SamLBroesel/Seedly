@@ -2,7 +2,7 @@ import { IDBKeyRange, indexedDB } from 'fake-indexeddb';
 import { openDatabase, type SeedlyDatabase } from '../data/db';
 import { Repository } from '../data/repository';
 import { SyncEngine, type SyncEngineOptions } from './engine';
-import type { FakeProvider } from './fakeProvider';
+import type { SyncProvider } from './provider';
 import { memoryLock, type SyncLock } from './lock';
 
 // Testhilfen: virtuelle Geräte mit eigener Datenbank, eigener (versetzter) Uhr und
@@ -25,7 +25,7 @@ export interface VirtualDevice {
 
 export function createDevice(input: {
   name: string;
-  provider: FakeProvider;
+  provider: SyncProvider;
   workspaceId: string;
   /** Uhrversatz in ms; Geräteuhren laufen bewusst nicht synchron. */
   clockOffset?: number;

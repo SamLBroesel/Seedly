@@ -1,5 +1,5 @@
 import { createCodeChallenge, createCodeVerifier, createState } from './pkce';
-import type { DropboxRedirect } from './redirect';
+import { dropboxReturnHash, rememberDropboxReturn, type DropboxRedirect } from './redirect';
 
 const authorizeUrl = 'https://www.dropbox.com/oauth2/authorize';
 const tokenUrl = 'https://api.dropboxapi.com/oauth2/token';
@@ -102,8 +102,10 @@ export class DropboxSession {
     return `${authorizeUrl}?${params.toString()}`;
   }
 
-  async startLogin(): Promise<void> {
+  /** Startet die Anmeldung; nach dem Rücksprung öffnet die App `returnHash`. */
+  async startLogin(returnHash: string = dropboxReturnHash): Promise<void> {
     this.setState({ status: 'connecting' });
+    rememberDropboxReturn(returnHash, this.session);
     window.location.assign(await this.createAuthorizeUrl());
   }
 

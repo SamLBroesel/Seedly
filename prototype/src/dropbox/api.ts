@@ -96,8 +96,11 @@ export class DropboxClient {
   }
 
   /** Listet einen Ordner vollständig und liefert den Cursor für spätere Änderungsabfragen. */
-  async listFolder(path: string): Promise<{ entries: DropboxMetadata[]; cursor: string }> {
-    let page = await this.rpc<ListPage>('files/list_folder', { path, recursive: false });
+  async listFolder(
+    path: string,
+    recursive = false,
+  ): Promise<{ entries: DropboxMetadata[]; cursor: string }> {
+    let page = await this.rpc<ListPage>('files/list_folder', { path, recursive });
     const entries = [...page.entries];
     while (page.has_more) {
       page = await this.rpc<ListPage>('files/list_folder/continue', { cursor: page.cursor });
@@ -133,6 +136,23 @@ export class DropboxClient {
       },
       body: new TextEncoder().encode(content),
     }).then((response) => response.json() as Promise<DropboxMetadata>);
+  }
+
+  /** Inhalt und Metadaten (Revision); Metadaten aus dem Antwort-Header, falls lesbar. */
+  async download(path: string): Promise<{ content: string; metadata: DropboxMetadata | null }> {
+    const response = await this.call(`${contentBase}/files/download`, {
+      headers: { 'Dropbox-API-Arg': headerSafeJson({ path }) },
+    });
+    const header = response.headers.get('Dropbox-API-Result');
+    let metadata: DropboxMetadata | null = null;
+    if (header) {
+      try {
+        metadata = JSON.parse(header) as DropboxMetadata;
+      } catch {
+        metadata = null;
+      }
+    }
+    return { content: await response.text(), metadata };
   }
 
   downloadText(path: string): Promise<string> {

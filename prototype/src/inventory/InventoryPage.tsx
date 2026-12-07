@@ -13,8 +13,10 @@ import { defaultDatabaseName } from '../data/db';
 import { databaseStore, getRepository, type DatabaseState } from '../data/instance';
 import { DomainError, type LotView } from '../data/repository';
 import { useLiveQuery } from '../data/useLiveQuery';
+import { getSyncServices } from '../sync/instance';
+import { SyncPanel } from './SyncPanel';
 import type { Locale } from '../i18n';
-import { units, type Movement, type Unit, type Workspace } from '../domain/model';
+import { units, type Movement, type Unit } from '../domain/model';
 import {
   fill,
   formatQuantity,
@@ -101,25 +103,27 @@ function InventoryContent(props: {
   state: Extract<DatabaseState, { status: 'ready' }>;
 }) {
   const { t, locale, state } = props;
-  const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [backupVersion, setBackupVersion] = useState(0);
+  // Einmal je Tab: Sitzung, Controller und aktiver Arbeitsbereich (siehe sync/instance).
+  const [services] = useState(() =>
+    getSyncServices(state.repository, inventoryText(locale, 'defaultWorkspace')),
+  );
+  const sync = useSyncExternalStore(services.controller.subscribe, services.controller.getState);
+  const workspace = sync.activeWorkspace;
 
   useEffect(() => {
     let cancelled = false;
-    getRepository()
-      .ensureWorkspace(inventoryText(locale, 'defaultWorkspace'))
-      .then((ws) => {
-        if (!cancelled) setWorkspace(ws);
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) setMessage({ kind: 'error', text: describe(error, locale) });
-      });
+    services.ready.catch((error: unknown) => {
+      if (!cancelled) setMessage({ kind: 'error', text: describe(error, locale) });
+    });
     return () => {
       cancelled = true;
     };
-    // Der Arbeitsbereich wird nur einmal angelegt; ein Sprachwechsel benennt ihn nicht um.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [services, locale]);
+
+  // Auslöser: online, sichtbar, Intervall, neue lokale Änderungen.
+  useEffect(() => services.controller.attach(), [services]);
 
   const run: Run = useCallback(
     async (action) => {
@@ -164,8 +168,14 @@ function InventoryContent(props: {
           <LotList t={t} run={run} locale={locale} workspaceId={workspace.id} />
         </>
       )}
+      <SyncPanel
+        locale={locale}
+        services={services}
+        onBackupCreated={() => setBackupVersion((v) => v + 1)}
+        onMessage={setMessage}
+      />
       <OutboxPanel t={t} locale={locale} />
-      <BackupPanel t={t} locale={locale} />
+      <BackupPanel key={backupVersion} t={t} locale={locale} />
     </div>
   );
 }
@@ -211,7 +221,7 @@ function BackupPanel({ t, locale }: { t: T; locale: Locale }) {
           {snapshots.map((info) => (
             <li key={info.id} className="row">
               <span>
-                {fill(t('backupEntry'), {
+                {fill(t(info.reason === 'before-delete' ? 'backupEntryDelete' : 'backupEntry'), {
                   date: formatTime(info.createdAt, locale),
                   from: info.fromVersion,
                   to: info.toVersion,

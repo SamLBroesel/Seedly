@@ -3,7 +3,7 @@ import type { Locale } from '../i18n';
 const de = {
   heading: 'Bestand',
   intro:
-    'Lokale Datenbank (IndexedDB) mit Outbox. Alle Änderungen funktionieren offline und bleiben nach einem Neustart erhalten. Noch keine Synchronisierung.',
+    'Lokale Datenbank (IndexedDB) mit Outbox. Alle Änderungen funktionieren offline und bleiben nach einem Neustart erhalten. Optional Abgleich über Dropbox.',
   defaultWorkspace: 'Mein Garten',
   workspace: 'Arbeitsbereich',
   loading: 'Wird geladen …',
@@ -47,11 +47,12 @@ const de = {
   'db.failed.open': 'Die lokale Datenbank konnte nicht geöffnet werden.',
   'db.keptVersion': 'Erhalten: Daten in Schema-Version v{version}.',
   'db.detail': 'Technische Angabe',
-  backupsHeading: 'Sicherungen vor Aktualisierungen',
+  backupsHeading: 'Lokale Sicherungen',
   backupsIntro:
-    'Vor jeder Schema-Aktualisierung sichert Seedly den vollständigen lokalen Stand in diesem Browser.',
+    'Vor jeder Schema-Aktualisierung und vor dem Löschen eines Arbeitsbereichs sichert Seedly den vollständigen lokalen Stand in diesem Browser.',
   noBackups: 'Keine Sicherungen vorhanden.',
   backupEntry: '{date}: v{from} → v{to}, {rows} Datensätze',
+  backupEntryDelete: '{date}: vor dem Löschen eines Arbeitsbereichs, {rows} Datensätze',
   download: 'Herunterladen (JSON)',
   'reason.initial': 'Anfangsbestand',
   'reason.inbound': 'Zugang',
@@ -118,6 +119,7 @@ const de = {
   'error.unit-mismatch': 'Die Einheit passt nicht zur Charge.',
   'error.invalid-quantity':
     'Ungültige Menge: nicht 0, bei Stück und Tüten ganzzahlig, bei Aufgaben positiv.',
+  'error.workspace-linked': 'Der Arbeitsbereich ist mit der Cloud verbunden.',
   'error.invalid': 'Eingabe ungültig (z. B. leerer Name).',
   'error.storage': 'Speichern fehlgeschlagen:',
 } as const;
@@ -127,7 +129,7 @@ export type InventoryMessageKey = keyof typeof de;
 const en: Record<InventoryMessageKey, string> = {
   heading: 'Inventory',
   intro:
-    'Local database (IndexedDB) with outbox. All changes work offline and survive a restart. No synchronisation yet.',
+    'Local database (IndexedDB) with outbox. All changes work offline and survive a restart. Optional sync via Dropbox.',
   defaultWorkspace: 'My garden',
   workspace: 'Workspace',
   loading: 'Loading …',
@@ -169,11 +171,12 @@ const en: Record<InventoryMessageKey, string> = {
   'db.failed.open': 'The local database could not be opened.',
   'db.keptVersion': 'Preserved: data in schema version v{version}.',
   'db.detail': 'Technical detail',
-  backupsHeading: 'Backups before updates',
+  backupsHeading: 'Local backups',
   backupsIntro:
-    'Before every schema update, Seedly saves the complete local state in this browser.',
+    'Before every schema update and before deleting a workspace, Seedly saves the complete local state in this browser.',
   noBackups: 'No backups available.',
   backupEntry: '{date}: v{from} → v{to}, {rows} records',
+  backupEntryDelete: '{date}: before deleting a workspace, {rows} records',
   download: 'Download (JSON)',
   'reason.initial': 'Initial stock',
   'reason.inbound': 'Addition',
@@ -240,6 +243,7 @@ const en: Record<InventoryMessageKey, string> = {
   'error.unit-mismatch': 'The unit does not match the lot.',
   'error.invalid-quantity':
     'Invalid quantity: not 0, whole numbers for pieces and packets, positive for tasks.',
+  'error.workspace-linked': 'The workspace is linked to the cloud.',
   'error.invalid': 'Invalid input (e.g. empty name).',
   'error.storage': 'Saving failed:',
 };

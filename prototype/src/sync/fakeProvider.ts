@@ -1,18 +1,6 @@
-import {
-  ProviderError,
-  type ProviderErrorKind,
-  type StoredFile,
-  type SyncProvider,
-} from './provider';
+import { FaultQueue, lostResponse, type Fault, type ProviderMethod } from './faults';
+import { ProviderError, type StoredFile, type SyncProvider } from './provider';
 import { shuffled } from './random';
-
-export type FakeMethod = 'createIfAbsent' | 'read' | 'list' | 'write';
-
-export type Fault =
-  | { kind: Exclude<ProviderErrorKind, 'rate-limit'>; method?: FakeMethod; path?: string }
-  | { kind: 'rate-limit'; retryAfterSeconds?: number; method?: FakeMethod; path?: string }
-  /** Schreibt erfolgreich, meldet dem Aufrufer aber einen Netzabbruch (Abbruch vor Quittung). */
-  | { kind: 'lost-response'; method?: FakeMethod; path?: string };
 
 /**
  * Simulierter Cloud-Speicher (A10) mit einstellbaren Fehlern. Mehrere virtuelle Geräte teilen
@@ -20,21 +8,21 @@ export type Fault =
  */
 export class FakeProvider implements SyncProvider {
   private readonly files = new Map<string, StoredFile>();
-  private readonly faults: Fault[] = [];
+  private readonly faults = new FaultQueue();
   private revCounter = 0;
   /** Protokoll aller Aufrufe (Methode und Pfad) für Prüfungen in Tests. */
-  readonly calls: { method: FakeMethod; path: string }[] = [];
+  readonly calls: { method: ProviderMethod; path: string }[] = [];
   /** Optional: Listenreihenfolge zufällig (Seed), um Reihenfolge-Unabhängigkeit zu prüfen. */
   listOrder: (() => number) | null = null;
   quotaBytes = Number.POSITIVE_INFINITY;
 
   /** Fehler einreihen; jeder passt genau auf den nächsten passenden Aufruf. */
   inject(...faults: Fault[]): void {
-    this.faults.push(...faults);
+    this.faults.inject(...faults);
   }
 
   pendingFaults(): number {
-    return this.faults.length;
+    return this.faults.size;
   }
 
   async createIfAbsent(path: string, content: string): Promise<'created' | 'exists'> {
@@ -58,6 +46,18 @@ export class FakeProvider implements SyncProvider {
     this.before('list', prefix);
     const paths = [...this.files.keys()].filter((path) => path.startsWith(prefix)).sort();
     return this.listOrder ? shuffled(paths, this.listOrder) : paths;
+  }
+
+  async listChildren(prefix: string): Promise<string[]> {
+    this.before('listChildren', prefix);
+    const names = new Set<string>();
+    for (const path of this.files.keys()) {
+      if (path.startsWith(prefix)) {
+        const name = path.slice(prefix.length).split('/')[0];
+        if (name) names.add(name);
+      }
+    }
+    return [...names].sort();
   }
 
   async write(path: string, content: string, expectedRev: string | null): Promise<{ rev: string }> {
@@ -99,27 +99,11 @@ export class FakeProvider implements SyncProvider {
     return rev;
   }
 
-  /** Liefert true, wenn die Antwort nach erfolgreicher Ausführung verloren gehen soll. */
-  private before(method: FakeMethod, path: string): boolean {
+  /** Protokolliert und prüft eingereihte Fehler; true = Antwort geht nach Ausführung verloren. */
+  private before(method: ProviderMethod, path: string): boolean {
     this.calls.push({ method, path });
-    const index = this.faults.findIndex(
-      (fault) =>
-        (fault.method === undefined || fault.method === method) &&
-        (fault.path === undefined || path.includes(fault.path)),
-    );
-    if (index < 0) return false;
-    const [fault] = this.faults.splice(index, 1);
-    if (!fault) return false;
-    if (fault.kind === 'lost-response') return true;
-    const retryAfter = fault.kind === 'rate-limit' ? (fault.retryAfterSeconds ?? null) : null;
-    throw new ProviderError(
-      fault.kind,
-      `Simulierter Fehler ${fault.kind} bei ${method}`,
-      retryAfter,
-    );
+    return this.faults.check(method, path);
   }
 }
 
-function lostResponse(): ProviderError {
-  return new ProviderError('network', 'Verbindung nach dem Schreiben abgebrochen (simuliert)');
-}
+export type { Fault } from './faults';

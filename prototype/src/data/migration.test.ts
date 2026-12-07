@@ -5,6 +5,8 @@ import { listSnapshots, readSnapshot } from './backup';
 import { currentDatabaseVersion } from './db';
 import { initDatabase, type DatabaseState } from './instance';
 import { buildV1Fixture, seedV1Database } from './testing/seedV1';
+import { FakeProvider } from '../sync/fakeProvider';
+import { createDevice } from '../sync/testing';
 
 // P04: Update einer deployten v1-Datenbank auf v2, inklusive Fehlerpfaden.
 // Beispieldaten: 1 Arbeitsbereich, 1 Charge, 2 Bewegungen, 4 Operationen, 1 Gerätezeile = 9 Datensätze.
@@ -161,5 +163,56 @@ describe('P04: Migration v1 → aktuelle Version', () => {
     await newer.open();
     newer.close();
     expect(outdated).toBe(true);
+  });
+});
+
+describe('v4: Feldversionen für Altdaten', () => {
+  const workspaceId = '019af7a0-0000-7000-8000-000000000001';
+  const lotId = '019af7a0-0000-7000-8000-000000000002';
+
+  it('trägt Versionen aus der Outbox nach, ohne Bewegungen', async () => {
+    const name = freshName();
+    const fixture = buildV1Fixture();
+    await seedV1Database({ name, rows: fixture });
+    const state = await init(name);
+    if (state.status !== 'ready') throw new Error(JSON.stringify(state));
+    const db = state.repository.db;
+    const hlcOf = (seq: number) => (fixture.outbox?.[seq - 1] as { hlc?: string } | undefined)?.hlc;
+    expect((await db.versions.get(`workspace:${workspaceId}`))?.fields).toMatchObject({
+      name: hlcOf(1),
+    });
+    expect((await db.versions.get(`lot:${lotId}`))?.fields).toMatchObject({
+      name: hlcOf(2),
+      unit: hlcOf(2),
+    });
+    expect(await db.versions.count()).toBe(2);
+  });
+
+  it('synchronisiert migrierte Daten ohne Scheinkonflikte', async () => {
+    const name = freshName();
+    await seedV1Database({ name, rows: buildV1Fixture() });
+    const state = await init(name);
+    if (state.status !== 'ready') throw new Error(JSON.stringify(state));
+    const provider = new FakeProvider();
+    const a = createDevice({ name: 'alt', provider, workspaceId, db: state.repository.db });
+    const b = createDevice({ name: 'neu', provider, workspaceId });
+    try {
+      expect((await a.engine.sync()).status).toBe('ok');
+      expect((await b.engine.sync()).appliedOperations).toBe(4);
+      await b.repo.renameLot(lotId, 'Von B');
+      await a.repo.addMovement({ lotId, direction: 'out', amount: 5, reason: 'outbound' });
+      await b.engine.sync();
+      const result = await a.engine.sync();
+      expect(result).toMatchObject({ status: 'ok', conflicts: [] });
+      await b.engine.sync();
+      for (const device of [a, b]) {
+        const [view] = await device.repo.listLots(workspaceId);
+        expect(view).toMatchObject({ lot: { name: 'Von B' }, stock: { quantity: 65 } });
+        expect(await device.repo.listOpenConflicts(workspaceId)).toEqual([]);
+      }
+    } finally {
+      b.db.close();
+      await b.db.delete();
+    }
   });
 });

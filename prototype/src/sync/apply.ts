@@ -47,7 +47,9 @@ export function normalizeOperation(operation: Operation): Operation {
     if (workspaceId !== op.workspaceId) throw new Error('Arbeitsbereich passt nicht');
     payload = entity;
   } else if (op.action === 'delete') {
-    payload = deletePayloadSchema.parse(op.payload);
+    const parsed = deletePayloadSchema.parse(op.payload);
+    // Ältere Löschungen enthielten updatedAt nicht; lokal wurde es auf deletedAt gesetzt.
+    payload = { deletedAt: parsed.deletedAt, updatedAt: parsed.updatedAt ?? parsed.deletedAt };
   } else {
     payload = schema.partial().parse(op.payload);
     if ('id' in payload || 'workspaceId' in payload) {

@@ -237,3 +237,41 @@ describe('P03: Atomarität und Neustart', () => {
     expect((await second.repo.ensureWorkspace('anders')).id).toBe(ws.id);
   });
 });
+
+describe('Sequenz je Arbeitsbereich (Sync-Cursor)', () => {
+  it('zählt jeden Arbeitsbereich lückenlos ab 1', async () => {
+    const { db, repo } = setup();
+    const first = await repo.ensureWorkspace('Garten');
+    await repo.createLot({ workspaceId: first.id, name: 'A', unit: 'piece', initialQuantity: 1 });
+    const second = await repo.createWorkspace('Balkon');
+    await repo.createLot({ workspaceId: second.id, name: 'B', unit: 'piece', initialQuantity: 0 });
+    await repo.renameLot((await repo.listLots(first.id))[0]?.lot.id ?? '', 'A2');
+    const seqs = (ws: string) =>
+      db.outbox
+        .filter((entry) => entry.workspaceId === ws)
+        .toArray()
+        .then((entries) => entries.map((entry) => entry.deviceSeq).sort((a, b) => a - b));
+    expect(await seqs(first.id)).toEqual([1, 2, 3, 4]);
+    expect(await seqs(second.id)).toEqual([1, 2]);
+  });
+
+  it('löscht nur lokale Arbeitsbereiche, verbundene nicht', async () => {
+    const { db, repo } = setup();
+    const linked = await repo.ensureWorkspace('Garten');
+    const local = await repo.createWorkspace('Alt');
+    await repo.createLot({ workspaceId: local.id, name: 'X', unit: 'piece', initialQuantity: 3 });
+    await db.syncState.put({
+      workspaceId: linked.id,
+      cursors: {},
+      lastSyncAt: null,
+      lastError: null,
+    });
+    await expect(repo.deleteLocalWorkspace(linked.id)).rejects.toMatchObject({
+      code: 'workspace-linked',
+    });
+    await repo.deleteLocalWorkspace(local.id);
+    expect((await repo.listWorkspaces()).map((ws) => ws.id)).toEqual([linked.id]);
+    expect(await db.outbox.filter((entry) => entry.workspaceId === local.id).count()).toBe(0);
+    expect(await db.lots.count()).toBe(0);
+  });
+});

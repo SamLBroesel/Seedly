@@ -122,6 +122,7 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 - `DropboxProvider` (später `DriveProvider`) gegen dieselbe Provider-Testsuite wie der Fake-Provider (Vertragstests).
 - Erkennung von gelöschtem Seedly-Ordner, entzogenem App-Zugriff (403/404) und abgelaufenem Token mit erklärender Meldung; lokale Daten und Outbox bleiben erhalten.
 - **Akzeptanz:** Testprotokoll des Auftraggebers mit einem Konto auf zwei bis drei Geräten.
+- **Umsetzung (2026-12-07):** `src/sync/dropboxProvider.ts`, `controller.ts`, `instance.ts`; Sync-Karte und Arbeitsbereichsliste auf `#/bestand`; Schema v4 (Feldversionen nachgetragen), Sequenz je Arbeitsbereich. Beitrittsregel „Erstes Gerät legt an“. Dropbox-Rücksprung führt zur Seite, auf der die Anmeldung gestartet wurde.
 
 ### Schritt 8 – Anhänge (P12)
 - Foto über `<input type="file" accept="image/*" capture>` offline speichern (Blob in IndexedDB) und SHA-256 per WebCrypto bilden. Später Resumable Upload mit Wiederaufnahme und Hash-Prüfung beim Download.

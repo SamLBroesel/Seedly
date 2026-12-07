@@ -24,7 +24,8 @@ import { allTables, versionKey, type DeviceMeta, type SeedlyDatabase } from './d
 import { formatHlc, nextHlc } from './hlc';
 import { uuidv7 } from './ids';
 
-export type DomainErrorCode = 'not-found' | 'deleted' | 'unit-mismatch' | 'invalid-quantity';
+export type DomainErrorCode =
+  'not-found' | 'deleted' | 'unit-mismatch' | 'invalid-quantity' | 'workspace-linked';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
@@ -85,14 +86,36 @@ export class Repository {
 
   // ---------- Schreiben ----------
 
-  /** Liefert den ersten Arbeitsbereich und legt ihn beim ersten Start an. */
-  async ensureWorkspace(defaultName: string): Promise<Workspace> {
+  /**
+   * Liefert den bevorzugten (zuletzt gewählten) Arbeitsbereich, sonst den ersten;
+   * legt beim ersten Start einen an.
+   */
+  async ensureWorkspace(defaultName: string, preferredId?: string | null): Promise<Workspace> {
     return this.mutate(async (ctx) => {
+      if (preferredId) {
+        const preferred = await this.db.workspaces.get(preferredId);
+        if (preferred) return preferred;
+      }
       const existing = await this.db.workspaces.orderBy('id').first();
       if (existing) return existing;
       const workspace = workspaceSchema.parse({
         id: ctx.newId(),
         name: defaultName,
+        createdAt: ctx.now,
+        updatedAt: ctx.now,
+      });
+      await this.db.workspaces.add(workspace);
+      ctx.record(create(workspace.id, 'workspace', workspace.id, workspace));
+      return workspace;
+    });
+  }
+
+  /** Legt einen weiteren lokalen Arbeitsbereich an (z. B. vor dem Beitritt getrennt halten). */
+  async createWorkspace(name: string): Promise<Workspace> {
+    return this.mutate(async (ctx) => {
+      const workspace = workspaceSchema.parse({
+        id: ctx.newId(),
+        name,
         createdAt: ctx.now,
         updatedAt: ctx.now,
       });
@@ -275,6 +298,36 @@ export class Repository {
 
   // ---------- Lesen ----------
 
+  async listWorkspaces(): Promise<Workspace[]> {
+    const workspaces = await this.db.workspaces.toArray();
+    return workspaces.sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  }
+
+  /**
+   * Entfernt einen nur lokal vorhandenen Arbeitsbereich mit allen Daten (keine Operation, weil er
+   * nie übertragen wurde). Vorher muss der Aufrufer eine Sicherung anlegen.
+   */
+  async deleteLocalWorkspace(workspaceId: string): Promise<void> {
+    const db = this.db;
+    await db.transaction('rw', allTables(db), async () => {
+      if (await db.syncState.get(workspaceId)) {
+        throw new DomainError('workspace-linked', 'Arbeitsbereich ist mit der Cloud verbunden');
+      }
+      for (const table of [db.lots, db.movements, db.notes, db.tasks, db.versions, db.conflicts]) {
+        await table.where('workspaceId').equals(workspaceId).delete();
+      }
+      await db.outbox.filter((entry) => entry.workspaceId === workspaceId).delete();
+      await db.workspaces.delete(workspaceId);
+      const device = await db.meta.get('device');
+      if (device?.workspaceSeqs?.[workspaceId] !== undefined) {
+        const workspaceSeqs = Object.fromEntries(
+          Object.entries(device.workspaceSeqs).filter(([id]) => id !== workspaceId),
+        );
+        await db.meta.put({ ...device, workspaceSeqs });
+      }
+    });
+  }
+
   async getWorkspace(): Promise<Workspace | undefined> {
     return this.db.workspaces.orderBy('id').first();
   }
@@ -353,9 +406,15 @@ export class Repository {
       const device = (await db.meta.get('device')) ?? newDevice(now);
       const batchId = uuidv7(now);
       let { deviceSeq, hlc } = device;
+      const workspaceSeqs = { ...device.workspaceSeqs };
       const operations: OutboxEntry[] = [];
       for (const draft of drafts) {
-        deviceSeq += 1;
+        const previous =
+          workspaceSeqs[draft.workspaceId] ??
+          (await this.legacySeq(draft.workspaceId, device.deviceId));
+        const workspaceSeq = previous + 1;
+        workspaceSeqs[draft.workspaceId] = workspaceSeq;
+        deviceSeq = Math.max(deviceSeq + 1, workspaceSeq);
         hlc = nextHlc(hlc, now);
         const hlcText = formatHlc(hlc, device.deviceId);
         const base = await this.trackVersions(draft, hlcText);
@@ -367,7 +426,8 @@ export class Repository {
             batchId,
             deviceId: device.deviceId,
             actorId: null,
-            deviceSeq,
+            // Lückenlos je Gerät und Arbeitsbereich (Grundlage der Sync-Cursor).
+            deviceSeq: workspaceSeq,
             hlc: hlcText,
             schemaVersion,
             createdAt: now,
@@ -377,10 +437,18 @@ export class Repository {
         );
       }
       await db.outbox.bulkAdd(operations);
-      await db.meta.put({ ...device, deviceSeq, hlc });
+      await db.meta.put({ ...device, deviceSeq, hlc, workspaceSeqs });
       this.beforeCommit?.(operations);
       return result;
     });
+  }
+
+  /** Höchste Nummer eines Arbeitsbereichs aus der Zeit vor `workspaceSeqs`. */
+  private async legacySeq(workspaceId: string, deviceId: string): Promise<number> {
+    const entries = await this.db.outbox.toArray();
+    return entries
+      .filter((entry) => entry.workspaceId === workspaceId && entry.deviceId === deviceId)
+      .reduce((max, entry) => Math.max(max, entry.deviceSeq), 0);
   }
 
   /**

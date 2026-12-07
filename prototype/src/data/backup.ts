@@ -9,9 +9,12 @@ export interface Snapshot {
   fromVersion: number;
   toVersion: number;
   appVersion: string;
-  reason: 'before-migration';
+  /** Vor einer Schema-Migration oder vor dem Löschen eines lokalen Arbeitsbereichs. */
+  reason: BackupReason;
   tables: Record<string, unknown[]>;
 }
+
+export type BackupReason = 'before-migration' | 'before-delete';
 
 export type SnapshotInfo = Omit<Snapshot, 'tables'> & { rowCount: number };
 
@@ -55,6 +58,7 @@ export async function createSnapshot(input: {
   appVersion: string;
   options?: DexieOptions;
   now?: number;
+  reason?: BackupReason;
 }): Promise<SnapshotInfo> {
   const now = input.now ?? Date.now();
   const probe = new Dexie(input.databaseName, input.options);
@@ -72,7 +76,7 @@ export async function createSnapshot(input: {
       fromVersion: probe.verno,
       toVersion: input.toVersion,
       appVersion: input.appVersion,
-      reason: 'before-migration',
+      reason: input.reason ?? 'before-migration',
       tables,
     };
   } finally {

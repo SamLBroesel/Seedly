@@ -19,6 +19,11 @@ export interface DeviceMeta {
   /** Höchste vergebene Sequenznummer dieses Geräts. */
   deviceSeq: number;
   hlc: HlcState | null;
+  /**
+   * Laufende Nummer je Arbeitsbereich (ab Schritt 7). Fehlt ein Eintrag, wird er aus der Outbox
+   * ermittelt (bis dahin hatte jedes Gerät genau einen Arbeitsbereich).
+   */
+  workspaceSeqs?: Record<string, number>;
 }
 
 /** HLC der letzten wirksamen Änderung je Feld einer Entität (Grundlage der Konflikterkennung). */
@@ -74,7 +79,7 @@ export type SeedlyDatabase = Dexie & {
 };
 
 export const defaultDatabaseName = 'seedly-prototype';
-export const currentDatabaseVersion = 3;
+export const currentDatabaseVersion = 4;
 
 /** Schema v1 (Schritt 3, Build 9264c9f) – eingefroren, nie ändern. */
 export const schemaV1 = {
@@ -114,7 +119,46 @@ export function openDatabase(
     conflicts: 'id, workspaceId',
     quarantine: 'id, workspaceId',
   });
+  // v4: Feldversionen für Daten aus der Zeit vor v3 aus der eigenen Outbox nachtragen.
+  // Ohne sie meldete der erste Sync falsche Konflikte (Basisversion fehlte).
+  db.version(4)
+    .stores({})
+    .upgrade(async (tx) => {
+      const operations = (await tx.table('outbox').toArray()) as OutboxEntry[];
+      const existing = (await tx.table('versions').toArray()) as FieldVersions[];
+      const rows = backfillVersions(operations, existing);
+      await tx.table('versions').bulkPut(rows);
+    });
   return db;
+}
+
+/**
+ * Berechnet Feldversionen aus Operationen (create: alle Felder, update: geänderte Felder,
+ * delete: deletedAt und updatedAt) und führt sie mit vorhandenen zusammen (je Feld die spätere).
+ */
+export function backfillVersions(
+  operations: readonly OutboxEntry[],
+  existing: readonly FieldVersions[],
+): FieldVersions[] {
+  const rows = new Map(existing.map((row) => [row.key, { ...row, fields: { ...row.fields } }]));
+  for (const op of operations) {
+    if (op.entityType === 'movement') continue;
+    const key = versionKey(op.entityType, op.entityId);
+    const row = rows.get(key) ?? {
+      key,
+      workspaceId: op.workspaceId,
+      entityType: op.entityType,
+      entityId: op.entityId,
+      fields: {},
+    };
+    const fields = op.action === 'delete' ? ['deletedAt', 'updatedAt'] : Object.keys(op.payload);
+    for (const field of fields) {
+      const current = row.fields[field];
+      if (current === undefined || op.hlc > current) row.fields[field] = op.hlc;
+    }
+    rows.set(key, row);
+  }
+  return [...rows.values()];
 }
 
 /** Alle Tabellen mit Fachdaten oder Sync-Zustand (für Transaktionen über alles). */

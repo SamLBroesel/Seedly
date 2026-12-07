@@ -1,8 +1,16 @@
-// Provider-neutrale Schnittstelle (A10). Implementierungen: FakeProvider (Tests), später Dropbox, Drive.
+// Provider-neutrale Schnittstelle (A10). Implementierungen: FakeProvider (Tests), Dropbox, später Drive.
 // Pfade sind relativ zum Seedly-Wurzelordner des Providers.
 
 export type ProviderErrorKind =
-  'rate-limit' | 'server' | 'network' | 'quota' | 'auth' | 'conflict' | 'not-found';
+  | 'rate-limit'
+  | 'server'
+  | 'network'
+  | 'quota'
+  | 'auth'
+  | 'conflict'
+  | 'not-found'
+  /** Nicht wiederholbar, z. B. ungültige Anfrage. */
+  | 'other';
 
 export class ProviderError extends Error {
   readonly kind: ProviderErrorKind;
@@ -26,6 +34,8 @@ export interface SyncProvider {
   read(path: string): Promise<StoredFile | null>;
   /** Alle Dateipfade unterhalb des Präfixes (rekursiv); Pagination erledigt der Provider. */
   list(prefix: string): Promise<string[]>;
+  /** Namen der direkten Einträge (Ordner oder Dateien) unterhalb des Präfixes; [] wenn nicht vorhanden. */
+  listChildren(prefix: string): Promise<string[]>;
   /** Bedingtes Schreiben: expectedRev null = darf noch nicht existieren; sonst Revision muss passen. */
   write(path: string, content: string, expectedRev: string | null): Promise<{ rev: string }>;
 }
