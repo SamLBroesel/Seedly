@@ -1,0 +1,88 @@
+import { expect, test as base } from '@playwright/test';
+
+// P01: Unterpfad, Reload, Navigation und Assets funktionieren auf dem statischen Build.
+// Jeder Test schlägt zusätzlich fehl, wenn Konsolenfehler oder HTTP-Fehler auftreten.
+const test = base.extend<{ pageErrors: string[] }>({
+  pageErrors: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(message.text());
+      });
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('response', (response) => {
+        if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
+      });
+      await use(errors);
+      expect(errors).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+test('Startseite lädt unter dem Pages-Unterpfad mit Logo', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Seedly' }).first()).toBeVisible();
+});
+
+test('Navigation und Reload auf einer Unterseite (Hash-Routing)', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('navigation').getByRole('link').nth(1).click();
+  await expect(page).toHaveURL(/#\/diagnose$/);
+  await expect(page.getByTestId('diagnostics')).toBeVisible();
+  await expect(page.locator('main h1')).toBeFocused();
+
+  await page.reload();
+  await expect(page.getByTestId('diagnostics')).toBeVisible();
+  await expect(page.getByTestId('diagnostics')).toContainText('/Seedly/');
+});
+
+test('Direkter Aufruf eines Deep-Links und unbekannte Adresse', async ({ page }) => {
+  await page.goto('./#/diagnose');
+  await expect(page.getByTestId('diagnostics')).toBeVisible();
+  await page.goto('./#/gibt-es-nicht');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/nicht gefunden|not found/i);
+});
+
+test('Manifest und Icons sind unter dem Unterpfad erreichbar', async ({ page, request }) => {
+  await page.goto('./');
+  const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
+  expect(manifestHref).toBeTruthy();
+  const manifestUrl = new URL(manifestHref ?? '', page.url());
+  const manifestResponse = await request.get(manifestUrl.href);
+  expect(manifestResponse.ok()).toBe(true);
+
+  const manifest = (await manifestResponse.json()) as { icons: { src: string }[] };
+  for (const icon of manifest.icons) {
+    const iconResponse = await request.get(new URL(icon.src, manifestUrl).href);
+    expect(iconResponse.ok(), icon.src).toBe(true);
+  }
+  for (const href of await page
+    .locator('link[rel~="icon"]')
+    .evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href))) {
+    expect((await request.get(href)).ok(), href).toBe(true);
+  }
+});
+
+test('Sprache und Darstellung umschalten bleibt nach Reload erhalten', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'EN' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.getByRole('combobox').selectOption('dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByRole('img', { name: 'Seedly' }).last()).toBeVisible();
+});
+
+test('Content-Security-Policy ist im Build gesetzt', async ({ page }) => {
+  await page.goto('./');
+  const csp = await page
+    .locator('meta[http-equiv="Content-Security-Policy"]')
+    .getAttribute('content');
+  expect(csp).toContain("default-src 'self'");
+  expect(csp).toContain("object-src 'none'");
+});

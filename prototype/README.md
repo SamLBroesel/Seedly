@@ -1,0 +1,31 @@
+# Seedly – Phase-0-Prototyp
+
+Technischer Machbarkeitsnachweis gemäß `docs/SEEDLY-PROTOTYPE.md` und `docs/SEEDLY-PHASE0-PLAN.md`.
+**Wegwerf-Prototyp** (Entscheidung 2026-12-07): In 0.1 werden Formate, Konfliktregeln, Testszenarien und Erkenntnisse übernommen, nicht zwingend dieser Code. Nur Testdaten verwenden.
+
+## Befehle
+
+```sh
+npm ci                # Abhängigkeiten
+npm run dev           # Entwicklung: http://localhost:5173/Seedly/
+npm run lint          # ESLint
+npm run format:check  # Prettier
+npm run typecheck     # TypeScript strict
+npm test              # Unit-Tests (Vitest)
+npm run build         # Build nach dist/ inkl. Geheimnis-Prüfung des Bundles
+npm run test:e2e      # Playwright gegen den Build (vorher npm run build); lokal mit installiertem Chrome
+```
+
+Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scripts/copy-branding.mjs`); die Kopien sind nicht versioniert.
+
+## Konfiguration
+
+- `SEEDLY_BASE`: Unterpfad, Standard `/Seedly/`. In CI aus dem Repository-Namen abgeleitet; bei Umzug auf ein anderes Konto/Repo anpassen.
+- `.env.local` nach Vorlage `.env.example` (ab Schritt 1b). Die Werte sind öffentlich, aber beschränkt; trotzdem nicht committen. In GitHub als **Repository-Variablen** (nicht Secrets) hinterlegen: `VITE_GOOGLE_CLIENT_ID`, `VITE_GOOGLE_PICKER_API_KEY`, `VITE_GOOGLE_APP_ID`.
+
+## Stand
+
+| Schritt | Inhalt                                                                             | Status                                |
+| ------- | ---------------------------------------------------------------------------------- | ------------------------------------- |
+| 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, CI, Pages-Deployment (P01) | lokal grün; Deployment-Nachweis offen |
+| 1b      | OAuth + Drive-Spike (P05/P06)                                                      | offen                                 |
