@@ -101,7 +101,7 @@ test('Drive-Test-Seite lädt ohne Google-Skripte und ohne Anmeldung', async ({ p
   if (configured > 0) {
     // Ohne Anmeldung sind alle Drive-Aktionen gesperrt.
     await expect(
-      page.getByRole('button', { name: /Testordner anlegen|Create test folder/ }),
+      page.getByRole('button', { name: /Ordner prüfen bzw. anlegen|Check or create folder/ }),
     ).toBeDisabled();
     await expect(
       page.getByRole('button', { name: /Inhalt auflisten|List contents/ }),
@@ -129,7 +129,7 @@ test('Dropbox-Rücksprung wird übernommen und aus der Adresse entfernt', async 
   if (configured > 0) {
     await expect(page.getByTestId('spike-log')).toContainText('access_denied');
     await expect(
-      page.getByRole('button', { name: /Testordner anlegen|Create test folder/ }),
+      page.getByRole('button', { name: /Ordner prüfen bzw. anlegen|Check or create folder/ }),
     ).toBeDisabled();
   } else {
     await expect(page.getByRole('alert')).toContainText('VITE_DROPBOX_APP_KEY');
