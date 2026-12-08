@@ -19,3 +19,10 @@ Geprüft 2026-12-07 (P06): `drive.file` erlaubt keinen Zugriff eines zweiten Kon
 - Wiederholung bei 429/5xx/Netz mit Backoff und Jitter; Sperre über Web Locks; Abgleich nur im sichtbaren Fenster.
 - Sicherung: Datei `.seedly` (eigenes Containerformat), Wiederherstellung als neues Gerät (neue `deviceId`, Cursor für das alte Gerät, nicht übertragene Operationen neu gesendet).
 - Offen: Kompaktierung alter Pakete, Sperre für gleichzeitige Erstanlage, Shared Mode, zweiter Provider (Google Drive) über dieselbe Schnittstelle.
+## Stand nach 0.1 (2026-12-08, Produkt)
+
+- Ablage im Dropbox-App-Ordner unter Wurzel `/Seedly-App` (D3, getrennt vom Prototyp): `Workspaces/<ws>/Operations/<deviceId>/<von10>-<bis10>.json` und `Workspaces/<ws>/snapshot.json`; Format und Regeln aus Phase 0 unverändert, Anhänge erst ab 0.2.
+- **Verknüpfung je Arbeitsbereich** (Entscheidung Auftraggeber): Zeile in `syncState` mit Konto, Cursorn und letztem Abgleich; alle verknüpften Arbeitsbereiche des verbundenen Kontos werden abgeglichen, Verknüpfungen eines anderen Kontos nicht. Beim ersten Verbinden gilt „erstes Gerät legt an“; später angelegte Arbeitsbereiche bleiben lokal, bis sie in Dropbox abgelegt werden. „Verknüpfung lösen“ lässt lokal und in Dropbox alles stehen.
+- Anwenden, Snapshot und Beitritt allgemein über die Entitäts-Registrierung; unbekannte Arten und neuere Nutzlast-Schemas kommen in Quarantäne. Eigene Pakete, die lokal fehlen, werden wieder geladen (Prototyp-Fehler behoben). Snapshot höchstens alle 10 min.
+- Sicherung `.seedly` Format 2 (1 = Prototyp, abgelehnt): Wiederherstellen als neues Gerät; Operationen des gesicherten Geräts bis zum Sicherungsstand gelten als angewandt, nicht übertragene werden als Operationen des neuen Geräts neu nummeriert und erneut gesendet (gleiche Entitäts-IDs und HLC, keine Doppelbuchung).
+- Offen wie nach Phase 0: Kompaktierung, Sperre für gleichzeitige Erstanlage, Shared Mode, zweiter Provider.

@@ -79,6 +79,8 @@ Jeder Schritt: Akzeptanzkriterien vorab, Unit-/Integrationstests, E2E wo Browser
 
 - Gerätetests gesammelt, Ergebnisse in `RESULTS-0.1.md`, offene P16-Zeitspannen bei Gelegenheit nachholen, DECISIONS/ARCHITECTURE/SYNC nachführen, Versionsnummer 0.1.0, Freigabe durch den Auftraggeber.
 
+- **Umsetzung (2026-12-08):** Ergebnisse in [RESULTS-0.1.md](RESULTS-0.1.md); ARCHITECTURE, SYNC und SECURITY um „Stand nach 0.1“ ergänzt; Version `0.1.0`. Offen: Gerätetest Schritt 6, Bestätigung der Vorschläge, Freigabe durch den Auftraggeber.
+
 ## 4. Risiken
 
 | #   | Risiko                                                                                     | Gegenmaßnahme                                                                                      |
