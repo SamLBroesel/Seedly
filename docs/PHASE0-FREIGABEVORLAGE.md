@@ -1,6 +1,6 @@
 # Phase 0 – Freigabevorlage
 
-Stand: 2026-12-08. **Entwurf; Freigabe durch den Auftraggeber steht aus.** P16 wird nach dem Gerätetest ergänzt. Nachweise im Einzelnen: [PROTOTYPE-RESULTS.md](PROTOTYPE-RESULTS.md), Entscheidungen: [SEEDLY-DECISIONS.md](SEEDLY-DECISIONS.md).
+Stand: 2026-12-08. **Entwurf; Freigabe durch den Auftraggeber steht aus.** P16-Zeitspannen werden später auf den Geräten gemessen. Nachweise im Einzelnen: [PROTOTYPE-RESULTS.md](PROTOTYPE-RESULTS.md), Entscheidungen: [SEEDLY-DECISIONS.md](SEEDLY-DECISIONS.md).
 
 ## 1. Freigabekriterium (SEEDLY-PROTOTYPE)
 „P01–P15 bestanden oder ausdrücklich akzeptierte Abweichung; P16 dokumentiert. Auftraggeber gibt Produktentwicklung ausdrücklich frei.“
@@ -19,12 +19,13 @@ Stand: 2026-12-08. **Entwurf; Freigabe durch den Auftraggeber steht aus.** P16 w
 | P13 | Snapshot, neues Gerät | bestanden |
 | P14 | Sicherung und Wiederherstellung | bestanden |
 | P15 | Fehler (Quota, 429/5xx, offline, ungültige Daten, mehrere Tabs) | bestanden |
-| P16 | Grenzen auf Zielgeräten | **Dokumentation offen** (Matrix G1–G9 vorbereitet, Beobachtung durch Gerätetest) |
+| P16 | Grenzen auf Zielgeräten | dokumentiert als Erwartung (Matrix G1–G9); **Messung der Zeitspannen zurückgestellt** (Auftraggeber 2026-12-08), Korrektur nach späterem Test möglich |
 
 ## 2. Akzeptierte Abweichungen
 - **Zusammenarbeit zurückgestellt:** Local Mode und Personal Cloud Mode (ein Konto, mehrere Geräte); keine geteilten Arbeitsbereiche, kein voller `drive`-Scope.
 - **Dropbox statt Google Drive als erster Sync-Provider.** Drive bleibt über dieselbe Schnittstelle vorgesehen.
 - **Kein iOS-Test** (kein Gerät); iOS-Grenzen nur aus Dokumentation.
+- **P16-Zeitspannen nicht gemessen** (geschlossene App, Hintergrund, Tokenablauf nach Stunden, Speicherstatus): später, Prüfungen bleiben in der Matrix.
 - **Wegwerf-Prototyp:** Übernommen werden Formate, Konfliktregeln, Testszenarien und Erkenntnisse, nicht der Code.
 
 ## 3. Was nach Phase 0 feststeht (Vorschlag zur Übernahme in 0.1)
@@ -49,6 +50,6 @@ Die Freigabe der Produktentwicklung setzt diese Entscheidungen nicht voraus; sie
 | E9 | Doku-Angleichung | „Google Drive als optionaler Cloud-Speicher“ provider-neutral formulieren (CLAUDE.md, ARCHITECTURE, SYNC). |
 
 ## 5. Freigabe
-- [ ] P16 dokumentiert (Beobachtungen je Gerät eingetragen)
+- [x] P16 dokumentiert (Erwartung; Messung der Zeitspannen später)
 - [ ] Abweichungen in Abschnitt 2 akzeptiert
 - [ ] **Produktentwicklung freigegeben** – Datum, Auftraggeber: ______________________
