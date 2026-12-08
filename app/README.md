@@ -33,4 +33,4 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | 4       | Arbeitsbereiche anlegen, umbenennen, wechseln, lokal löschen (mit Sicherung); Prototyp-Reste entfernen         | Gerätetest bestanden (Kopfzeile korrigiert) |
 | 5       | Abgleich mit Dropbox: Verknüpfung je Arbeitsbereich, Beitritt, Konflikte, Fehlersimulation unter Diagnose      | Gerätetest bestanden                        |
 | 6       | Sicherung `.seedly` (Format 2): Prüfung, Vorschau, Wiederherstellen als neues Gerät; Hinweis auf Sicherung     | automatisiert grün                          |
-| 7       | Abschluss: Ergebnisse in `docs/RESULTS-0.1.md`, Doku nachgeführt, Version 0.1.0                                | Freigabe durch Auftraggeber offen           |
+| 7       | Abschluss: Ergebnisse in `docs/RESULTS-0.1.md`, Doku nachgeführt, Version 0.1.0                                | freigegeben (2026-12-08)                    |

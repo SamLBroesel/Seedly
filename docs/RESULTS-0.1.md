@@ -2,7 +2,7 @@
 
 Stand: 2026-12-08. Grundlage: [SEEDLY-0.1-PLAN.md](SEEDLY-0.1-PLAN.md). Ergebnis je Schritt: offen / bestanden / fehlgeschlagen. Gerätetests führt der Auftraggeber durch (Android-Smartphone und -Tablet mit Chrome, PC mit Windows/Chrome, GitHub Pages unter `samlbroesel.github.io/Seedly/`). Keine Zugangsdaten in Nachweisen. Einzelheiten zu jeder Umsetzung: [SEEDLY-DECISIONS.md](SEEDLY-DECISIONS.md).
 
-**Freigabe 0.1 durch den Auftraggeber: offen.**
+**Freigabe 0.1 durch den Auftraggeber: erteilt am 2026-12-08** (siehe unten).
 
 ## Schritte
 
@@ -27,7 +27,7 @@ Stand: 2026-12-08. Grundlage: [SEEDLY-0.1-PLAN.md](SEEDLY-0.1-PLAN.md). Ergebnis
 
 Entschieden durch den Auftraggeber: Fehlersimulation bleibt im Produkt unter Diagnose (statt nur in Testbuilds); jeder Arbeitsbereich wird einzeln mit Dropbox verknüpft; Statusfarben für den Verbindungsstatus.
 
-So umgesetzt, Bestätigung oder Widerspruch offen (Details in DECISIONS):
+So umgesetzt, mit der Freigabe ohne Widerspruch übernommen (Details in DECISIONS):
 
 - Erster Start legt ohne Dialog „Mein Garten“ an; der letzte Arbeitsbereich kann nicht gelöscht werden; der aktive Arbeitsbereich gilt je Gerät (Schritt 4).
 - Prototyp-Reste werden unter Einstellungen → Speicher angeboten, nicht auf der Übersicht (Schritt 4).
@@ -50,10 +50,12 @@ Fortschreibung der Matrix aus [PROTOTYPE-RESULTS.md](PROTOTYPE-RESULTS.md). „E
 | G8  | Kamera              | In 0.1 nicht genutzt (Anhänge ab 0.2, D7).                                                                                                                                              | –                                                                                                                                   | –                                          |
 | G9  | iOS/Safari          | 7-Tage-Löschung bei nicht installierter Web-App, kein Background Sync.                                                                                                                  | Kein Testgerät.                                                                                                                     | nicht getestet                             |
 
-## Offen bis zur Freigabe
+## Freigabe
 
-1. Gerätetest Schritt 6: Sicherung herunterladen, ändern, wiederherstellen; Stand der Sicherung ist zurück, „vor dem Wiederherstellen“ steht unter „Lokale Sicherungen“; bei einem Arbeitsbereich in Dropbox läuft der Abgleich danach ohne Fehler und ein zweites Gerät zeigt denselben Stand.
-2. Bestätigung oder Widerspruch zu den Vorschlägen oben.
-3. Freigabe 0.1 durch den Auftraggeber. Die Versionsnummer `0.1.0` ist gesetzt und wird mit dem nächsten Push veröffentlicht; danach Beginn 0.2 nach ROADMAP.
+**0.1 freigegeben durch den Auftraggeber am 2026-12-08** („ja, ich gebe die Version frei“). Dabei:
 
-Nicht Voraussetzung für die Freigabe: P16-Zeitspannen (G1–G3, G5), bei Gelegenheit.
+1. Gerätetest Schritt 6 (Rundlauf) wurde nicht gesondert gemeldet; Rückmeldung zur Umsetzung „sieht gut aus“. Der Rundlauf ist automatisiert nachgewiesen und kann bei Gelegenheit auf dem Gerät nachgeholt werden (Sicherung herunterladen, ändern, wiederherstellen; bei einem Arbeitsbereich in Dropbox danach Abgleich ohne Fehler).
+2. Die Vorschläge oben wurden mit der Freigabe ohne Widerspruch übernommen; Widerspruch bleibt jederzeit möglich.
+3. Version `0.1.0` wird mit dem nächsten Push veröffentlicht. Weiter mit 0.2 ([SEEDLY-0.2-PLAN.md](SEEDLY-0.2-PLAN.md)); Wunsch des Auftraggebers: größere Abschnitte, seltener Gerätetests.
+
+Weiter offen, keine Voraussetzung: P16-Zeitspannen (G1–G3, G5), bei Gelegenheit.
