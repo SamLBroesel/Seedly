@@ -1,7 +1,8 @@
 import { DropboxClient } from '../dropbox/api';
-import { DropboxSession } from '../dropbox/auth';
+import { DropboxSession, type DropboxAuthEvent } from '../dropbox/auth';
 import { takeDropboxRedirect } from '../dropbox/redirect';
 import type { Repository } from '../data/repository';
+import { getDeviceLog } from '../deviceLog';
 import { SyncController } from './controller';
 import { DropboxProvider } from './dropboxProvider';
 
@@ -15,6 +16,51 @@ export interface SyncServices {
 }
 
 let services: SyncServices | null = null;
+
+/** P16: Abgleiche im Geräteprotokoll (nur Zahlen und Fehlerart, keine Inhalte). */
+function logSyncResults(controller: SyncController): void {
+  const log = getDeviceLog();
+  log.add('sync', 'Abgleich-Dienst gestartet');
+  let lastResult = controller.getState().lastResult;
+  let lastError = controller.getState().lastError;
+  controller.subscribe(() => {
+    const state = controller.getState();
+    if (state.lastResult && state.lastResult !== lastResult) {
+      const result = state.lastResult;
+      log.add(
+        result.status === 'ok' ? 'sync' : 'sync-error',
+        `${result.status}, hoch=${result.uploadedOperations}, runter=${result.downloadedOperations}, angewandt=${result.appliedOperations}, ${state.lastDurationMs ?? '?'} ms`,
+      );
+    }
+    if (state.lastError && state.lastError !== lastError) log.add('sync-error', state.lastError);
+    lastResult = state.lastResult;
+    lastError = state.lastError;
+  });
+}
+
+function logAuthEvent(event: DropboxAuthEvent): void {
+  const log = getDeviceLog();
+  switch (event.type) {
+    case 'connected':
+      log.add('auth', `verbunden, Token gültig ${Math.round(event.expiresInSeconds / 60)} min`);
+      break;
+    case 'refreshed':
+      log.add(
+        'auth',
+        `Token erneuert (${event.reason}), gültig ${Math.round(event.expiresInSeconds / 60)} min`,
+      );
+      break;
+    case 'error':
+      log.add('auth', `Fehler ${event.code}`);
+      break;
+    case 'expiry-simulated':
+      log.add('auth', 'Ablauf simuliert');
+      break;
+    case 'disconnected':
+      log.add('auth', event.revoked ? 'getrennt (widerrufen)' : 'getrennt');
+      break;
+  }
+}
 
 export function getSyncServices(
   repository: Repository,
@@ -37,7 +83,9 @@ export function getSyncServices(
   };
   session?.onAuthEvent((event) => {
     if (event.type === 'error') controller.reportError(`auth: ${event.code}`);
+    logAuthEvent(event);
   });
+  logSyncResults(controller);
   const ready = (async () => {
     await controller.start();
     // Rücksprung von der Dropbox-Anmeldung (nur wenn sie von dieser Seite gestartet wurde).

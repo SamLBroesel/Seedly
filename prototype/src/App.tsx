@@ -24,6 +24,7 @@ import {
 } from './i18n';
 import { hrefFor, type PageName, type Route } from './router';
 import { databaseStore, type DatabaseState } from './data/instance';
+import { formatDeviceReport, getDeviceLog } from './deviceLog';
 import { InventoryPage } from './inventory/InventoryPage';
 import { fill } from './inventory/messages';
 import { DriveSpikePage } from './spike/DriveSpikePage';
@@ -250,7 +251,75 @@ function DiagnosticsPage() {
           </button>
         </div>
       )}
+      <DeviceLogSection facts={rows.map(([label, value]) => [t(label), value])} />
     </section>
+  );
+}
+
+const shownLogEntries = 30;
+
+/** P16: Geräteprotokoll anzeigen und als Text für das Testprotokoll kopieren. */
+function DeviceLogSection({ facts }: { facts: [string, string][] }) {
+  const t = useT();
+  const log = getDeviceLog();
+  const entries = useSyncExternalStore(log.subscribe, log.list);
+  const [copy, setCopy] = useState<'none' | 'done' | 'failed'>('none');
+  const report = formatDeviceReport(facts, entries);
+  const copyReport = () => {
+    const clipboard = navigator.clipboard as Clipboard | undefined;
+    if (!clipboard) {
+      setCopy('failed');
+      return;
+    }
+    clipboard.writeText(report).then(
+      () => setCopy('done'),
+      () => setCopy('failed'),
+    );
+  };
+  const recent = entries.slice(-shownLogEntries).reverse();
+  return (
+    <>
+      <h2>{t('deviceLog.heading')}</h2>
+      <p className="muted">{t('deviceLog.intro')}</p>
+      {entries.length === 0 ? (
+        <p>{t('deviceLog.empty')}</p>
+      ) : (
+        <>
+          <p>{fill(t('deviceLog.recent'), { count: recent.length })}</p>
+          <ul className="plain-list" data-testid="device-log">
+            {recent.map((entry, index) => (
+              <li key={`${entry.at}-${index}`}>
+                <time dateTime={new Date(entry.at).toISOString()}>
+                  {new Date(entry.at).toLocaleString(document.documentElement.lang || 'de')}
+                </time>{' '}
+                <strong>{entry.kind}</strong> {entry.detail}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="actions">
+        <button type="button" onClick={copyReport} data-testid="device-log-copy">
+          {t('deviceLog.copy')}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            log.clear();
+            setCopy('none');
+          }}
+        >
+          {t('deviceLog.clear')}
+        </button>
+      </div>
+      <p role="status">
+        {copy === 'done' && t('deviceLog.copied')}
+        {copy === 'failed' && t('deviceLog.copyFailed')}
+      </p>
+      {copy === 'failed' && (
+        <textarea readOnly rows={10} value={report} aria-label={t('deviceLog.heading')} />
+      )}
+    </>
   );
 }
 

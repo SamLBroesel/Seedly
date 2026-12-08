@@ -142,3 +142,12 @@ test('App startet nach dem ersten Laden offline (P02)', async ({ page, context }
     await context.setOffline(false);
   }
 });
+
+test('Geräteprotokoll hält Start und Hintergrund fest (P16)', async ({ page }) => {
+  await page.goto('./#/diagnose');
+  const log = page.getByTestId('device-log');
+  await expect(log).toContainText('start');
+  await expect(log).toContainText('storage');
+  await page.reload();
+  await expect(log.getByText('start')).toHaveCount(2);
+});

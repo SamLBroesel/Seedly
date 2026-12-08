@@ -137,6 +137,7 @@ Jedes Inkrement wird mit Tests, kurzer Doku und Eintrag in `PROTOTYPE-RESULTS.md
 ### Schritt 10 – Grenzen dokumentieren (P16) und Abschluss
 - Matrix der Zielgeräte: geschlossene App, Tokenablauf, Speicher-Eviction, Hintergrundsync, Install-Verhalten.
 - Ergebnisse in `PROTOTYPE-RESULTS.md`. ARCHITECTURE, SYNC, SECURITY und DECISIONS aktualisieren und eine Freigabevorlage an den Auftraggeber übergeben.
+- **Umsetzung (2026-12-08):** Geräteprotokoll auf `#/diagnose` (Nachweis für P16), Matrix G1–G9 in PROTOTYPE-RESULTS, Freigabevorlage `docs/PHASE0-FREIGABEVORLAGE.md`, Stand nach Phase 0 in ARCHITECTURE, SYNC und SECURITY.
 
 ### Abhängigkeiten
 ```
