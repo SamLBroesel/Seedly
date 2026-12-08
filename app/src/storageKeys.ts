@@ -6,4 +6,5 @@ export const storageKeyPrefix = 'seedly.app.';
 export const storageKeys = {
   locale: `${storageKeyPrefix}locale`,
   theme: `${storageKeyPrefix}theme`,
+  deviceLog: `${storageKeyPrefix}devicelog`,
 } as const;

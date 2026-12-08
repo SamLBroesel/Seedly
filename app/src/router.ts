@@ -1,11 +1,15 @@
 // Hash-Routing: GitHub Pages kennt keine Server-Rewrites; #-Adressen überstehen jeden Reload.
 export type Route =
-  { name: 'home' } | { name: 'diagnostics' } | { name: 'not-found'; path: string };
+  | { name: 'home' }
+  | { name: 'settings' }
+  | { name: 'diagnostics' }
+  | { name: 'not-found'; path: string };
 
 export type PageName = Exclude<Route['name'], 'not-found'>;
 
 const paths: Record<PageName, string> = {
   home: '/',
+  settings: '/einstellungen',
   diagnostics: '/diagnose',
 };
 

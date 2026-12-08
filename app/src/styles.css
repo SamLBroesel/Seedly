@@ -97,45 +97,6 @@ a {
   display: block;
 }
 
-.nav-list {
-  display: flex;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.nav-list a {
-  display: inline-block;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  text-decoration: none;
-}
-
-.nav-list a:hover {
-  background: var(--hover);
-}
-
-.nav-list a[aria-current='page'] {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.settings {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-left: auto;
-}
-
-.field {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
 select,
 button {
   min-height: 44px;
@@ -147,32 +108,10 @@ button {
   padding: 8px 12px;
 }
 
-.segmented {
-  display: inline-flex;
-}
-
-.segmented button {
-  cursor: pointer;
-  border-radius: 0;
-}
-
-.segmented button:first-child {
-  border-radius: 8px 0 0 8px;
-}
-
-.segmented button:last-child {
-  border-radius: 0 8px 8px 0;
-}
-
-.segmented button[aria-pressed='true'] {
-  background: var(--primary);
-  color: var(--on-primary);
-  border-color: var(--primary);
-}
-
+/* --muted erreicht auf --navigation nur 4,39:1 (unter AA); daher Textfarbe. */
 .connection {
-  margin: 0;
-  color: var(--muted);
+  margin: 0 0 0 auto;
+  color: var(--text);
 }
 
 main {
@@ -185,6 +124,10 @@ main {
 
 main:focus {
   outline: none;
+}
+
+.card + .card {
+  margin-top: 16px;
 }
 
 .card {
@@ -318,4 +261,125 @@ input {
 
 .notice button {
   cursor: pointer;
+}
+
+/* Navigation (0.1 Schritt 2): breit als Leiste unter dem Kopf, schmal unten fixiert. */
+.app-nav {
+  background: var(--navigation);
+  border-bottom: 1px solid var(--border);
+}
+
+.app-nav ul {
+  display: flex;
+  gap: 4px;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 4px 16px;
+  list-style: none;
+}
+
+.app-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.app-nav a:hover {
+  background: var(--hover);
+}
+
+.app-nav a[aria-current='page'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+@media (max-width: 600px) {
+  .app-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    border-top: 1px solid var(--border);
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .app-nav ul {
+    justify-content: space-around;
+    padding: 4px;
+  }
+
+  .app-nav li {
+    flex: 1;
+  }
+
+  .app-nav a {
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    font-size: 0.8125rem;
+  }
+
+  /* Platz für die untere Leiste, damit nichts verdeckt wird. */
+  #root {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
+button {
+  cursor: pointer;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.choice input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log-list li {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
 }

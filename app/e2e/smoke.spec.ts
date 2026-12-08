@@ -10,7 +10,10 @@ test('Startseite lädt unter dem Pages-Unterpfad mit Logo', async ({ page }) => 
 
 test('Navigation und Reload auf einer Unterseite (Hash-Routing)', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('navigation').locator('a[href="#/diagnose"]').click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Einstellungen' }).click();
+  await expect(page).toHaveURL(/#\/einstellungen$/);
+  await expect(page.locator('main h1')).toBeFocused();
+  await page.getByRole('link', { name: 'Diagnose und Geräteprotokoll' }).click();
   await expect(page).toHaveURL(/#\/diagnose$/);
   await expect(page.getByTestId('diagnostics')).toBeVisible();
   await expect(page.locator('main h1')).toBeFocused();
@@ -48,10 +51,10 @@ test('Manifest und Icons sind unter dem Unterpfad erreichbar', async ({ page, re
 });
 
 test('Sprache und Darstellung umschalten bleibt nach Reload erhalten', async ({ page }) => {
-  await page.goto('./');
-  await page.getByRole('button', { name: 'EN' }).click();
+  await page.goto('./#/einstellungen');
+  await page.getByRole('radio', { name: 'English' }).check();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await page.getByRole('combobox').selectOption('dark');
+  await page.getByRole('radio', { name: 'Dark' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   await page.reload();
@@ -107,4 +110,18 @@ test('Prototyp-Reste auf demselben Origin beeinflussen das Produkt nicht', async
   // Alte Prototyp-Adresse führt zu einer verständlichen Seite statt ins Leere.
   await page.goto('./#/bestand');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Seite nicht gefunden');
+});
+
+test('Mobil: Navigation unten verdeckt keinen Inhalt', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'nur schmale Bildschirme');
+  await page.goto('./#/diagnose');
+  const nav = page.locator('.app-nav');
+  const navBox = await nav.boundingBox();
+  const viewport = page.viewportSize();
+  expect(navBox && viewport && Math.round(navBox.y + navBox.height)).toBe(viewport?.height);
+  // Ganz nach unten gescrollt liegt der Fuß vollständig über der Leiste.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const footer = await page.locator('.app-footer').boundingBox();
+  const navAfter = await nav.boundingBox();
+  expect(footer && navAfter && footer.y + footer.height <= navAfter.y).toBe(true);
 });

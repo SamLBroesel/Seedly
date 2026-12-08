@@ -23,5 +23,6 @@ describe('hrefFor', () => {
   it('erzeugt Hash-Links, die parseHash zurückübersetzt', () => {
     expect(parseHash(hrefFor('diagnostics'))).toEqual({ name: 'diagnostics' });
     expect(parseHash(hrefFor('home'))).toEqual({ name: 'home' });
+    expect(parseHash(hrefFor('settings'))).toEqual({ name: 'settings' });
   });
 });

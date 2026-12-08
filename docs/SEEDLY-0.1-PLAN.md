@@ -36,6 +36,8 @@ Jeder Schritt: Akzeptanzkriterien vorab, Unit-/Integrationstests, E2E wo Browser
 - Einstellungen: Sprache, Darstellung, dauerhafter Speicher, Dropbox verbinden/trennen. Diagnose inkl. Geräteprotokoll (aus Schritt 10 Phase 0).
 - **Akzeptanz:** Tastaturbedienung aller Elemente, sichtbarer Fokus, Skip-Link, Kontrast AA in beiden Themes, Touch-Ziele ≥ 44 px, reduzierte Bewegung respektiert; automatisierte Barrierefreiheitsprüfung der Seiten (Vorschlag: axe-core als Dev-Abhängigkeit, Lizenz MPL-2.0, nur in Tests **[E]**).
 
+- **Umsetzung (2026-12-08):** Navigation, Einstellungen, Diagnose mit Geräteprotokoll, axe-Prüfung (Entscheidung: nur Testabhängigkeit). Details in DECISIONS.
+
 ### Schritt 3 – Lokale Datenbank und Schreibpfad
 - Dexie-Datenbank `seedly` v1: `workspaces`, `settings` (arbeitsbereichsbezogen), `outbox`, `versions` (Feldversionen), `appliedOps`, `syncState`, `conflicts`, `quarantine`, `meta`; Gerät mit `deviceId`, HLC, Sequenzen je Arbeitsbereich.
 - Allgemeiner Schreibpfad: jede Änderung = Fachdaten + Operation(en) + Feldversionen in **einer** Transaktion, Zod-Prüfung vor dem Schreiben, Löschmarkierungen.
