@@ -11,25 +11,29 @@ import { entityDefinitions, workspaceOf, type EntityRegistry } from './entities'
 import { sha256Hex } from './hash';
 import { uuidv7 } from './ids';
 import { idSchema, outboxEntrySchema, payloadSchemaVersion, type OutboxEntry } from './model';
+import { maxAttachmentBytes } from '../photos/model';
 import { newDevice } from './repository';
 
 // Sicherung und Wiederherstellung (0.1 Schritt 6). Containerformat, Umfang und „Wiederherstellen
-// als neues Gerät“ aus Phase 0 (P14 bestanden). Abweichungen: eigene Formatversion 2 (Dateien des
+// als neues Gerät“ aus Phase 0 (P14 bestanden). Abweichungen: eigene Formatversionen (Dateien des
 // Prototyps werden erkannt und nicht übernommen, D3), Entitäten über die Registrierung statt
-// fester Tabellen, Fehler mit Code (Texte DE/EN in der Oberfläche), noch keine Fotos (ab 0.2).
+// fester Tabellen, Fehler mit Code (Texte DE/EN in der Oberfläche).
+// Formatversion 2 (0.1): ohne Fotos. Formatversion 3 (0.2): Fotoinhalte als rohe Abschnitte nach
+// den Daten; Dateien der Version 2 werden weiter gelesen.
 //
 // Aufbau einer .seedly-Datei (alle Zahlen little-endian):
 //   8 Byte  Kennung "SEEDLYBK"
 //   4 Byte  Formatversion
 //   4 Byte  Länge des Manifests in Byte
 //   n Byte  Manifest (JSON, UTF-8): Versionen, Lage und SHA-256 jedes Abschnitts
-//   Rumpf   Daten (JSON, UTF-8)
+//   Rumpf   Daten (JSON, UTF-8), danach Fotoinhalte roh (ab Version 3)
 // Eine eingelesene Datei gilt als nicht vertrauenswürdig (SEEDLY-SECURITY) und wird vollständig
 // geprüft, bevor etwas ersetzt wird.
 
 const magic = 'SEEDLYBK';
-/** Formatversion des Produkts; 1 = Prototyp (Phase 0). */
-export const backupFormatVersion = 2;
+/** Formatversion des Produkts; 1 = Prototyp (Phase 0), 2 = 0.1 (ohne Fotos). */
+export const backupFormatVersion = 3;
+const readableFormatVersions = [2, 3];
 const prototypeFormatVersion = 1;
 const prefixBytes = 16;
 const maxManifestBytes = 1024 * 1024;
@@ -45,13 +49,18 @@ const timestamp = z.number().int().nonnegative();
 
 export const manifestSchema = z.object({
   format: z.literal('seedly-backup'),
-  formatVersion: z.literal(backupFormatVersion),
+  formatVersion: z.union([z.literal(2), z.literal(3)]),
   createdAt: timestamp,
   appVersion: z.string().max(100),
   dbVersion: z.number().int().positive(),
   schemaVersion: z.number().int().positive(),
   deviceId: idSchema,
   data: section,
+  /** Fotoinhalte (ab Version 3); Versatz wie beim Datenteil relativ zum Rumpf. */
+  attachments: z
+    .array(section.extend({ mimeType: z.string().regex(/^image\/[a-z0-9.+-]+$/i) }))
+    .max(100000)
+    .default([]),
 });
 export type BackupManifest = z.infer<typeof manifestSchema>;
 
@@ -104,6 +113,8 @@ const dataSchema = z.object({
     }),
   ),
   outbox: z.array(outboxEntrySchema),
+  /** Upload-Stand der Fotoinhalte (ab Version 3): bereits in der Cloud = nicht erneut hochladen. */
+  transfers: z.array(z.object({ sha256, workspaceId: idSchema, done: z.boolean() })).default([]),
   device: z
     .object({
       deviceId: idSchema,
@@ -143,7 +154,7 @@ export async function exportBackup(
 ): Promise<{ blob: Blob; manifest: BackupManifest }> {
   const now = options.now ?? Date.now();
   const registry: EntityRegistry = options.registry ?? entityDefinitions;
-  const data = await db.transaction('r', allTables(db), async () => {
+  const { data, blobs } = await db.transaction('r', allTables(db), async () => {
     const device = await db.meta.get('device');
     const entities: BackupData['entities'] = {};
     for (const definition of Object.values(registry)) {
@@ -156,14 +167,33 @@ export async function exportBackup(
       syncState: await db.syncState.toArray(),
       conflicts: await db.conflicts.toArray(),
       outbox: await db.outbox.toArray(),
+      transfers: (await db.transfers.toArray()).map((transfer) => ({
+        sha256: transfer.sha256,
+        workspaceId: transfer.workspaceId,
+        done: transfer.status === 'done',
+      })),
       device: device
         ? { deviceId: device.deviceId, hlc: device.hlc, workspaceSeqs: device.workspaceSeqs }
         : null,
     };
-    return value;
+    // Nur Inhalte, auf die ein Foto verweist (gelöschte eingeschlossen: Metadaten bleiben erhalten).
+    const wanted = new Set((await db.attachments.toArray()).map((photo) => photo.sha256));
+    const stored = (await db.blobs.toArray()).filter((blob) => wanted.has(blob.sha256));
+    return { data: value, blobs: stored };
   });
 
   const dataBytes = new TextEncoder().encode(JSON.stringify(data));
+  let offset = dataBytes.byteLength;
+  const attachments = blobs.map((blob) => {
+    const entry = {
+      offset,
+      length: blob.data.byteLength,
+      sha256: blob.sha256,
+      mimeType: blob.mimeType,
+    };
+    offset += blob.data.byteLength;
+    return entry;
+  });
   const manifest: BackupManifest = {
     format: 'seedly-backup',
     formatVersion: backupFormatVersion,
@@ -177,6 +207,7 @@ export async function exportBackup(
       length: dataBytes.byteLength,
       sha256: await sha256Hex(dataBytes.buffer),
     },
+    attachments,
   };
   const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest));
   const prefix = new Uint8Array(prefixBytes);
@@ -184,7 +215,9 @@ export async function exportBackup(
   const view = new DataView(prefix.buffer);
   view.setUint32(8, backupFormatVersion, true);
   view.setUint32(12, manifestBytes.byteLength, true);
-  const blob = new Blob([prefix, manifestBytes, dataBytes], { type: 'application/octet-stream' });
+  const blob = new Blob([prefix, manifestBytes, dataBytes, ...blobs.map((stored) => stored.data)], {
+    type: 'application/octet-stream',
+  });
   return { blob, manifest };
 }
 
@@ -200,12 +233,19 @@ export interface BackupPreview {
     linked: boolean;
     /** Noch nicht übertragene Änderungen; werden nach dem Wiederherstellen gesendet. */
     pending: number;
+    /** Fotos (ohne gelöschte). */
+    photos: number;
   }[];
+  /** Größe der enthaltenen Fotoinhalte in Byte. */
+  photoBytes: number;
+  /** Fotos ohne Inhalt in der Sicherung (Gerät hatte sie noch nicht geladen); lädt der Abgleich nach. */
+  missingPhotos: number;
 }
 
 export interface ParsedBackup {
   preview: BackupPreview;
   data: BackupData;
+  blobs: { sha256: string; mimeType: string; data: ArrayBuffer }[];
 }
 
 /** Prüft die Datei vollständig (Kennung, Versionen, Prüfsumme, alle Schemas), ohne etwas zu ändern. */
@@ -223,7 +263,7 @@ export async function readBackup(
   if (version === prototypeFormatVersion) {
     throw new BackupFormatError('prototype', 'Sicherung des Prototyps wird nicht übernommen');
   }
-  if (version !== backupFormatVersion) {
+  if (!readableFormatVersions.includes(version)) {
     throw new BackupFormatError(
       version > backupFormatVersion ? 'newer-version' : 'unsupported-version',
       `Formatversion ${version} wird nicht unterstützt`,
@@ -239,6 +279,7 @@ export async function readBackup(
   try {
     const text = new TextDecoder().decode(await file.slice(prefixBytes, body).arrayBuffer());
     manifest = manifestSchema.parse(JSON.parse(text));
+    if (manifest.formatVersion !== version) throw new Error('Version passt nicht');
   } catch {
     throw new BackupFormatError('manifest', 'Manifest ungültig');
   }
@@ -280,6 +321,28 @@ export async function readBackup(
     throw new BackupFormatError('schema', 'Daten entsprechen nicht dem erwarteten Schema');
   }
 
+  const blobs: ParsedBackup['blobs'] = [];
+  for (const part of manifest.attachments) {
+    if (part.length > maxAttachmentBytes) throw new BackupFormatError('too-large', 'Foto zu groß');
+    const from = body + part.offset;
+    if (from + part.length > file.size) {
+      throw new BackupFormatError('truncated', 'Datei abgeschnitten');
+    }
+    const content = await file.slice(from, from + part.length).arrayBuffer();
+    if (content.byteLength !== part.length || (await sha256Hex(content)) !== part.sha256) {
+      throw new BackupFormatError('checksum', 'Prüfsumme eines Fotos stimmt nicht');
+    }
+    blobs.push({ sha256: part.sha256, mimeType: part.mimeType, data: content });
+  }
+  const present = new Set(blobs.map((stored) => stored.sha256));
+  const photos = (
+    (data.entities.attachment ?? []) as {
+      sha256: string;
+      workspaceId: string;
+      deletedAt: number | null;
+    }[]
+  ).filter((photo) => photo.deletedAt === null);
+
   const workspaces = (data.entities.workspace ?? []) as { id: string; name: string }[];
   const linked = new Set(data.syncState.map((state) => state.workspaceId));
   const items = (workspaceId: string) =>
@@ -295,6 +358,7 @@ export async function readBackup(
       );
   return {
     data,
+    blobs,
     preview: {
       manifest,
       workspaces: workspaces.map((ws) => ({
@@ -305,7 +369,13 @@ export async function readBackup(
         pending: data.outbox.filter(
           (entry) => entry.workspaceId === ws.id && entry.status === 'pending',
         ).length,
+        photos: photos.filter((photo) => photo.workspaceId === ws.id).length,
       })),
+      photoBytes: blobs.reduce((sum, stored) => sum + stored.data.byteLength, 0),
+      // Fehlende Inhalte sind zulässig: Das Gerät hatte sie noch nicht aus der Cloud geladen.
+      missingPhotos: new Set(
+        photos.filter((photo) => !present.has(photo.sha256)).map((photo) => photo.sha256),
+      ).size,
     },
   };
 }
@@ -378,6 +448,31 @@ export async function restoreBackup(
     await db.conflicts.bulkPut(data.conflicts as Conflict[]);
     await db.outbox.bulkPut(outbox);
     await db.meta.put({ ...device, hlc: data.device?.hlc ?? null, workspaceSeqs });
+    for (const stored of parsed.blobs) {
+      await db.blobs.put({ ...stored, size: stored.data.byteLength, storedAt: now });
+    }
+    // Upload-Stand: Übertragenes bleibt übertragen, alles andere wartet auf den Upload (eine
+    // unterbrochene Sitzung beginnt neu). Fehlt der Inhalt, lädt der Abgleich ihn herunter.
+    const done = new Set(data.transfers.filter((entry) => entry.done).map((entry) => entry.sha256));
+    const photos = (data.entities.attachment ?? []) as {
+      sha256: string;
+      workspaceId: string;
+      size: number;
+    }[];
+    for (const photo of photos) {
+      if (await db.transfers.get([photo.workspaceId, photo.sha256])) continue;
+      const uploaded = done.has(photo.sha256);
+      await db.transfers.put({
+        sha256: photo.sha256,
+        workspaceId: photo.workspaceId,
+        status: uploaded ? 'done' : 'pending',
+        sessionId: null,
+        offset: uploaded ? photo.size : 0,
+        size: photo.size,
+        lastError: null,
+        updatedAt: now,
+      });
+    }
   });
   return { deviceId: device.deviceId };
 }

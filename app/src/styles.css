@@ -761,3 +761,46 @@ button:disabled {
 .header-search[aria-current='page'] {
   outline: 2px solid var(--primary);
 }
+
+/* Fotos an Chargen (0.2 Schritt 3c, aus Phase 0 P12). */
+.photo {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.photo p {
+  margin: 0 0 4px;
+}
+
+.photo-thumb {
+  display: block;
+  flex: none;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.photo-placeholder {
+  background: var(--background);
+}
+
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.file-button:has(+ input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}

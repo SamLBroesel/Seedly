@@ -48,7 +48,7 @@ test('Sicherung exportieren, Datenbank löschen, einlesen: alles wiederhergestel
   await expect(page.getByTestId('export-done')).toContainText('Sicherung erstellt');
   const file = await readFile(await download.path());
   expect(file.subarray(0, 8).toString('latin1')).toBe('SEEDLYBK');
-  expect(file.readUInt32LE(8)).toBe(2);
+  expect(file.readUInt32LE(8)).toBe(3);
 
   await page.goto('./');
   await expect(page.getByTestId('home-workspace')).toBeVisible();

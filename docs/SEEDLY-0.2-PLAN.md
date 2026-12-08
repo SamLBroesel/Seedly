@@ -55,6 +55,7 @@ Status: **Freigegeben (B1–B4 entschieden 2026-12-08, jeweils wie vorgeschlagen
 
 - **Umsetzung 3a (2026-12-08):** Haltbarkeit, Mindestbestand je Charge oder Pflanze, Einkaufsliste, Übersicht „Bestand im Blick“ (Schema v4). Details in DECISIONS.
 - **Umsetzung 3b (2026-12-08):** Globale Suche `#/suche` über Pflanzen, Chargen und Lagerorte, Lupe in der Kopfzeile.
+- **Umsetzung 3c (2026-12-08):** Fotos an Chargen mit Verkleinerung, wiederaufnehmbarem Upload, geprüftem Download; Sicherung Formatversion 3 (Schema v5). Schritt 3 damit vollständig.
 
 ### Schritt 4 – Abschluss 0.2
 

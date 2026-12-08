@@ -40,7 +40,7 @@ export function SyncDiagnostics() {
     [
       'diagnostics.sync.lastRun',
       run
-        ? `${new Date(run.at).toISOString()} · ${run.status} · ${run.durationMs} ms · ↑${run.uploaded} ↓${run.downloaded} ✓${run.applied} · K${run.conflicts} · Q${run.quarantined}`
+        ? `${new Date(run.at).toISOString()} · ${run.status} · ${run.durationMs} ms · ↑${run.uploaded} ↓${run.downloaded} ✓${run.applied} · K${run.conflicts} · Q${run.quarantined} · F↑${run.attachmentsUploaded} F↓${run.attachmentsDownloaded} W${run.attachmentsWaiting} R${run.attachmentsRejected}`
         : '–',
     ],
     ['diagnostics.sync.issue', state.issue ? `${state.issue.kind}: ${state.issue.detail}` : '–'],

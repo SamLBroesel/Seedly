@@ -8,6 +8,7 @@ import type {
   StorageLocation,
 } from '../inventory/model';
 import type { Plant, PlantCategory, PlantOverride } from '../library/model';
+import type { Attachment, StoredBlob, Transfer } from '../photos/model';
 import type { OutboxEntry, Workspace } from './model';
 import type { HlcState } from './hlc';
 
@@ -101,6 +102,14 @@ export type SeedlyDatabase = Dexie & {
   germinationTests: EntityTable<GerminationTest, 'id'>;
   stockRules: EntityTable<StockRule, 'id'>;
   shoppingItems: EntityTable<ShoppingItem, 'id'>;
+  attachments: EntityTable<Attachment, 'id'>;
+  /** Fotoinhalte, nur lokal (nie als Operation). */
+  blobs: EntityTable<StoredBlob, 'sha256'>;
+  /**
+   * Upload-/Download-Zustand der Fotoinhalte, nur lokal; Schlüssel [Arbeitsbereich, SHA-256]:
+   * Derselbe Inhalt in zwei Arbeitsbereichen wird in beide Cloud-Ordner übertragen.
+   */
+  transfers: Table<Transfer, [string, string]>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -157,6 +166,15 @@ export const schemaVersions: readonly SchemaVersion[] = [
     stores: {
       stockRules: 'id, workspaceId',
       shoppingItems: 'id, workspaceId',
+    },
+  },
+  /** Schema v5 (0.2): Fotos an Chargen – Metadaten, lokale Inhalte, Übertragungszustand. */
+  {
+    version: 5,
+    stores: {
+      attachments: 'id, workspaceId, lotId, sha256',
+      blobs: 'sha256',
+      transfers: '[workspaceId+sha256], workspaceId, status',
     },
   },
 ];

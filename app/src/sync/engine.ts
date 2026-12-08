@@ -6,6 +6,7 @@ import {
   type SyncState,
 } from '../data/db';
 import { entityDefinitions, type EntityRegistry } from '../data/entities';
+import { sha256Hex } from '../data/hash';
 import { parseHlc, receiveHlc } from '../data/hlc';
 import {
   operationSchema,
@@ -14,8 +15,10 @@ import {
   type OutboxEntry,
 } from '../data/model';
 import { newDevice } from '../data/repository';
+import type { Transfer } from '../photos/model';
 import { applyOperation, normalizeOperation } from './apply';
 import {
+  attachmentPath,
   operationsPrefix,
   packPath,
   packSchema,
@@ -27,12 +30,12 @@ import {
   type Snapshot,
 } from './format';
 import { browserLock, busy, type SyncLock } from './lock';
-import { ProviderError, isRetryable, type SyncProvider } from './provider';
+import { ProviderError, UploadOffsetError, isRetryable, type SyncProvider } from './provider';
 
 // Sync-Engine je Arbeitsbereich (aus Phase 0, P07–P10, P13, P15 bestanden). Abweichungen vom
 // Prototyp: nur verknüpfte Arbeitsbereiche (Zeile in `syncState`), Entitäten über die
-// Registrierung, eigene Pakete werden nach einem lokalen Löschen wieder geladen, keine Anhänge
-// (ab 0.2).
+// Registrierung, eigene Pakete werden nach einem lokalen Löschen wieder geladen. Fotoinhalte
+// (0.2, P12) überträgt `transferAttachments()` getrennt nach dem Abgleich der Metadaten.
 
 export interface SyncEngineOptions {
   db: SeedlyDatabase;
@@ -50,6 +53,8 @@ export interface SyncEngineOptions {
   packSize?: number;
   /** Fremde Operationen je Transaktion: kurze Transaktionen blockieren Nutzereingaben nicht lange. */
   applyChunkSize?: number;
+  /** Teilgröße beim Hochladen von Fotos (Standard 256 KiB): kleiner Verlust bei Abbruch. */
+  uploadChunkSize?: number;
   /** Fortschritt für Anzeige und Diagnose (welcher Schritt dauert). */
   onProgress?: (progress: SyncProgress) => void;
 }
@@ -57,7 +62,28 @@ export interface SyncEngineOptions {
 export type SyncProgress =
   | { step: 'upload' | 'download' | 'apply'; done: number; total: number }
   | { step: 'list' }
+  | AttachmentProgress
   | { step: 'wait'; delayMs: number; reason: string };
+
+/** Fotos: Bytes des aktuellen Inhalts, Nummer (ab 0) und Anzahl der Inhalte. */
+export interface AttachmentProgress {
+  step: 'attachment-upload' | 'attachment-download';
+  done: number;
+  total: number;
+  index: number;
+  count: number;
+}
+
+export interface TransferResult {
+  status: 'ok' | 'busy' | 'error';
+  error: { kind: SyncErrorKind; message: string } | null;
+  uploaded: number;
+  downloaded: number;
+  /** In der Cloud noch nicht vorhanden (Upload des anderen Geräts steht aus). */
+  waiting: number;
+  /** Heruntergeladen, aber Hash oder Größe falsch: nicht übernommen, in Quarantäne. */
+  rejected: string[];
+}
 
 export type SyncErrorKind = ProviderError['kind'] | 'pack-mismatch' | 'not-linked' | 'unknown';
 
@@ -89,6 +115,7 @@ export class SyncEngine {
   private readonly maxDelayMs: number;
   private readonly packSize: number;
   private readonly applyChunkSize: number;
+  private readonly uploadChunkSize: number;
   private readonly onProgress: (progress: SyncProgress) => void;
 
   constructor(options: SyncEngineOptions) {
@@ -105,6 +132,7 @@ export class SyncEngine {
     this.maxDelayMs = options.maxDelayMs ?? 30_000;
     this.packSize = options.packSize ?? 100;
     this.applyChunkSize = options.applyChunkSize ?? 25;
+    this.uploadChunkSize = options.uploadChunkSize ?? 256 * 1024;
     this.onProgress = options.onProgress ?? (() => undefined);
   }
 
@@ -339,6 +367,193 @@ export class SyncEngine {
     return { applied, deferred: remaining.length, conflicts };
   }
 
+  // ---------- Fotoinhalte (P12) ----------
+
+  /**
+   * Überträgt Fotoinhalte: eigene hochladen (wiederaufnehmbar), fehlende herunterladen und per
+   * SHA-256 und Größe prüfen. Läuft nach `sync()`, damit die Metadaten bereits angekommen sind.
+   */
+  async transferAttachments(): Promise<TransferResult> {
+    const result: TransferResult = {
+      status: 'ok',
+      error: null,
+      uploaded: 0,
+      downloaded: 0,
+      waiting: 0,
+      rejected: [],
+    };
+    const outcome = await this.lock.run(this.lockName, async () => {
+      try {
+        await this.loadState();
+        await this.uploadAttachments(result);
+        await this.downloadAttachments(result);
+      } catch (error) {
+        result.status = 'error';
+        result.error = describeSyncError(error);
+      }
+      return result;
+    });
+    return outcome === busy ? { ...result, status: 'busy' } : outcome;
+  }
+
+  private async liveAttachments() {
+    return (
+      await this.db.attachments.where('workspaceId').equals(this.workspaceId).toArray()
+    ).filter((attachment) => attachment.deletedAt === null);
+  }
+
+  private async uploadAttachments(result: TransferResult): Promise<void> {
+    const db = this.db;
+    const wanted = new Set((await this.liveAttachments()).map((attachment) => attachment.sha256));
+    const open = (
+      await db.transfers.where('workspaceId').equals(this.workspaceId).toArray()
+    ).filter(
+      (transfer) =>
+        (transfer.status === 'pending' || transfer.status === 'uploading') &&
+        wanted.has(transfer.sha256),
+    );
+    for (const [index, transfer] of open.entries()) {
+      const blob = await db.blobs.get(transfer.sha256);
+      if (!blob) continue;
+      const path = attachmentPath(this.workspaceId, transfer.sha256);
+      const size = blob.data.byteLength;
+      const progress = (done: number) =>
+        this.onProgress({
+          step: 'attachment-upload',
+          done,
+          total: size,
+          index,
+          count: open.length,
+        });
+      let sessionId = transfer.sessionId;
+      let offset = transfer.offset;
+      const save = (changes: Partial<Transfer>) =>
+        db.transfers.update([transfer.workspaceId, transfer.sha256], {
+          ...changes,
+          updatedAt: this.now(),
+        });
+      let restarts = 0;
+      let corrections = 0;
+      for (;;) {
+        try {
+          if (!sessionId) {
+            sessionId = await this.retry(() => this.provider.startUpload());
+            offset = 0;
+            await save({ status: 'uploading', sessionId, offset, lastError: null });
+          }
+          const session = sessionId;
+          while (offset < size) {
+            progress(offset);
+            const chunk = blob.data.slice(offset, offset + this.uploadChunkSize);
+            const at = offset;
+            await this.retry(() => this.provider.appendUpload(session, at, chunk));
+            offset += chunk.byteLength;
+            // Bestätigten Versatz sofort sichern: nach Abbruch geht es hier weiter.
+            await save({ offset });
+          }
+          const at = offset;
+          await this.retry(() => this.provider.finishUpload(session, at, path));
+          await save({ status: 'done', sessionId: null, offset: size, lastError: null });
+          progress(size);
+          result.uploaded += 1;
+          break;
+        } catch (error) {
+          if (
+            error instanceof UploadOffsetError &&
+            error.correctOffset <= size &&
+            corrections < maxOffsetCorrections
+          ) {
+            // Teil kam an, Antwort ging verloren: an der bestätigten Stelle weitermachen.
+            corrections += 1;
+            offset = error.correctOffset;
+            await save({ offset });
+            continue;
+          }
+          if (error instanceof ProviderError && error.kind === 'not-found' && restarts < 2) {
+            // Sitzung abgelaufen oder unbekannt: neu beginnen.
+            restarts += 1;
+            sessionId = null;
+            offset = 0;
+            await save({ status: 'pending', sessionId: null, offset: 0 });
+            continue;
+          }
+          await save({ lastError: describeSyncError(error).kind });
+          throw error;
+        }
+      }
+    }
+  }
+
+  private async downloadAttachments(result: TransferResult): Promise<void> {
+    const db = this.db;
+    const bySha = new Map<string, { size: number; mimeType: string }>();
+    for (const attachment of await this.liveAttachments()) {
+      if (!(await db.blobs.get(attachment.sha256))) bySha.set(attachment.sha256, attachment);
+    }
+    const missing = [...bySha.entries()];
+    for (const [index, [sha256, attachment]] of missing.entries()) {
+      this.onProgress({
+        step: 'attachment-download',
+        done: 0,
+        total: attachment.size,
+        index,
+        count: missing.length,
+      });
+      const path = attachmentPath(this.workspaceId, sha256);
+      const data = await this.retry(() => this.provider.readBinary(path));
+      const now = this.now();
+      if (!data) {
+        // Noch nicht hochgeladen (anderes Gerät offline): beim nächsten Abgleich erneut.
+        await db.transfers.put({
+          sha256,
+          workspaceId: this.workspaceId,
+          status: 'missing',
+          sessionId: null,
+          offset: 0,
+          size: attachment.size,
+          lastError: null,
+          updatedAt: now,
+        });
+        result.waiting += 1;
+        continue;
+      }
+      const actual = await sha256Hex(data);
+      if (actual !== sha256 || data.byteLength !== attachment.size) {
+        // Nie einen falschen Inhalt speichern; die Datei wird gemeldet, nicht übernommen.
+        await this.quarantine(path, `Hash oder Größe stimmt nicht (${actual.slice(0, 12)}…)`, []);
+        result.rejected.push(path);
+        continue;
+      }
+      await db.transaction('rw', db.blobs, db.transfers, async () => {
+        await db.blobs.put({
+          sha256,
+          mimeType: attachment.mimeType,
+          size: data.byteLength,
+          data,
+          storedAt: now,
+        });
+        await db.transfers.put({
+          sha256,
+          workspaceId: this.workspaceId,
+          status: 'done',
+          sessionId: null,
+          offset: data.byteLength,
+          size: data.byteLength,
+          lastError: null,
+          updatedAt: now,
+        });
+      });
+      this.onProgress({
+        step: 'attachment-download',
+        done: attachment.size,
+        total: attachment.size,
+        index,
+        count: missing.length,
+      });
+      result.downloaded += 1;
+    }
+  }
+
   // ---------- Snapshot (P13) ----------
 
   /**
@@ -490,6 +705,9 @@ export class SyncEngine {
     });
   }
 }
+
+/** Schutz vor endlosem Hin und Her bei widersprüchlichen Versatzangaben des Providers. */
+const maxOffsetCorrections = 20;
 
 export class SyncError extends Error {
   readonly kind: SyncErrorKind;

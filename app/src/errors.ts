@@ -10,6 +10,8 @@ const domainMessages: Record<DomainError['code'], MessageKey> = {
   invalid: 'error.invalid',
   'workspace-linked': 'error.workspace-linked',
   'last-workspace': 'error.last-workspace',
+  'attachment-size': 'error.attachment-size',
+  'attachment-format': 'error.attachment-format',
 };
 
 /** Verständliche Meldung; technische Angabe nur bei unerwarteten Fehlern. */

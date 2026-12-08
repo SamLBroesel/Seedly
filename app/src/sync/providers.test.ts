@@ -5,7 +5,7 @@ import { DropboxProvider, dropboxRoot, toProviderError } from './dropboxProvider
 import { FakeDropboxServer } from './fakeDropbox';
 import { FakeProvider } from './fakeProvider';
 import { FaultyProvider } from './faults';
-import { ProviderError, type SyncProvider } from './provider';
+import { ProviderError, UploadOffsetError, type SyncProvider } from './provider';
 import {
   closeAll,
   createDevice,
@@ -77,7 +77,79 @@ describe.each(implementations)('Provider-Vertrag: %s', (_name, create) => {
     expect(await provider.listChildren('W/')).toEqual(['1', '2']);
     expect(await provider.listChildren('Nichts/')).toEqual([]);
   });
+
+  // ---------- Binärinhalte (Fotos, P12) ----------
+
+  it('Upload-Sitzung: Teile anhängen, abschließen, Inhalt bytegenau lesen', async () => {
+    const provider = create();
+    const data = bytes(1000);
+    const session = await provider.startUpload();
+    await provider.appendUpload(session, 0, data.slice(0, 600).buffer);
+    await provider.appendUpload(session, 600, data.slice(600).buffer);
+    expect(await provider.finishUpload(session, 1000, 'W/1/Attachments/abc')).toBe('created');
+    const read = await provider.readBinary('W/1/Attachments/abc');
+    expect(read && new Uint8Array(read)).toEqual(data);
+    expect(await provider.listChildren('W/1/')).toEqual(['Attachments']);
+  });
+
+  it('readBinary liefert null für fehlende Inhalte', async () => {
+    const provider = create();
+    expect(await provider.readBinary('W/1/Attachments/fehlt')).toBeNull();
+  });
+
+  it('falscher Versatz: UploadOffsetError mit bestätigtem Versatz (anhängen und abschließen)', async () => {
+    const provider = create();
+    const session = await provider.startUpload();
+    await provider.appendUpload(session, 0, bytes(100).buffer);
+    // Wiederholung eines schon angekommenen Teils (Antwort ging verloren).
+    const append = await provider
+      .appendUpload(session, 0, bytes(100).buffer)
+      .catch((error: unknown) => error);
+    expect(append).toBeInstanceOf(UploadOffsetError);
+    expect(append).toMatchObject({ correctOffset: 100 });
+    const finish = await provider
+      .finishUpload(session, 50, 'W/1/Attachments/x')
+      .catch((error: unknown) => error);
+    expect(finish).toBeInstanceOf(UploadOffsetError);
+    expect(finish).toMatchObject({ correctOffset: 100 });
+    expect(await provider.finishUpload(session, 100, 'W/1/Attachments/x')).toBe('created');
+  });
+
+  it('unbekannte oder abgelaufene Sitzung: not-found', async () => {
+    const provider = create();
+    await expect(provider.appendUpload('gibt-es-nicht', 0, bytes(10).buffer)).rejects.toMatchObject(
+      { kind: 'not-found' },
+    );
+    await expect(provider.finishUpload('gibt-es-nicht', 0, 'W/x')).rejects.toMatchObject({
+      kind: 'not-found',
+    });
+    // Abgeschlossene Sitzung ist verbraucht.
+    const session = await provider.startUpload();
+    await provider.appendUpload(session, 0, bytes(10).buffer);
+    await provider.finishUpload(session, 10, 'W/y');
+    await expect(provider.appendUpload(session, 10, bytes(10).buffer)).rejects.toMatchObject({
+      kind: 'not-found',
+    });
+  });
+
+  it('gleicher Pfad zweimal: "exists", vorhandener Inhalt bleibt', async () => {
+    const provider = create();
+    const upload = async (data: Uint8Array) => {
+      const session = await provider.startUpload();
+      await provider.appendUpload(session, 0, data.slice().buffer);
+      return provider.finishUpload(session, data.length, 'W/1/Attachments/same');
+    };
+    expect(await upload(bytes(20, 1))).toBe('created');
+    expect(await upload(bytes(20, 2))).toBe('exists');
+    const read = await provider.readBinary('W/1/Attachments/same');
+    expect(read && new Uint8Array(read)).toEqual(bytes(20, 1));
+  });
 });
+
+/** Deterministische Testbytes. */
+function bytes(length: number, seed = 0): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(length).map((_, i) => (i * 31 + seed * 7) % 256);
+}
 
 describe('DropboxProvider', () => {
   it('legt alles unter der Produkt-Wurzel /Seedly-App ab, getrennt vom Prototyp', async () => {
@@ -104,6 +176,19 @@ describe('DropboxProvider', () => {
     await expect(provider.list('W/')).rejects.toMatchObject({ kind: 'server' });
     server.failures.push({ status: 409, summary: 'path/insufficient_space/..' });
     await expect(provider.createIfAbsent('a.json', 'x')).rejects.toMatchObject({ kind: 'quota' });
+  });
+
+  it('Upload-Sitzungen liegen unter der Produkt-Wurzel; Serverfehler bleiben wiederholbar', async () => {
+    const { server, provider } = dropboxProvider();
+    const session = await provider.startUpload();
+    await provider.appendUpload(session, 0, bytes(5).buffer);
+    expect(await provider.finishUpload(session, 5, 'Workspaces/w/Attachments/h')).toBe('created');
+    expect(server.fileData('/Seedly-App/Workspaces/w/Attachments/h')).toEqual(bytes(5));
+    expect(server.openSessions).toBe(0);
+    server.failures.push({ status: 503, summary: 'unavailable' });
+    await expect(provider.readBinary('Workspaces/w/Attachments/h')).rejects.toMatchObject({
+      kind: 'server',
+    });
   });
 
   it('ungültige Anfrage ist nicht wiederholbar', async () => {
@@ -139,6 +224,25 @@ describe('FaultyProvider vor echtem Provider (Fehlersimulation unter Diagnose)',
     await expect(faulty.write('a.json', 'x', null)).rejects.toMatchObject({ kind: 'quota' });
     expect(faulty.faults.size).toBe(0);
     await expect(faulty.write('a.json', 'x', null)).resolves.toBeTruthy();
+  });
+
+  it('Binärmethoden: verlorene Antwort beim Anhängen, Fehler beim Lesen', async () => {
+    const inner = new FakeProvider();
+    const faulty = new FaultyProvider(inner);
+    const session = await faulty.startUpload();
+    faulty.faults.inject({ kind: 'lost-response', method: 'appendUpload' });
+    await expect(faulty.appendUpload(session, 0, bytes(10).buffer)).rejects.toMatchObject({
+      kind: 'network',
+    });
+    // Der Teil ist angekommen: Wiederholung meldet den bestätigten Versatz.
+    await expect(faulty.appendUpload(session, 0, bytes(10).buffer)).rejects.toMatchObject({
+      correctOffset: 10,
+    });
+    expect(await faulty.finishUpload(session, 10, 'W/b')).toBe('created');
+    faulty.faults.inject({ kind: 'server', method: 'readBinary' });
+    await expect(faulty.readBinary('W/b')).rejects.toMatchObject({ kind: 'server' });
+    expect((await faulty.readBinary('W/b'))?.byteLength).toBe(10);
+    expect(faulty.faults.size).toBe(0);
   });
 });
 

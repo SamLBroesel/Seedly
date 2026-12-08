@@ -5,11 +5,13 @@ import type { Repository } from '../data/repository';
 import {
   SyncEngine,
   describeSyncError,
+  type AttachmentProgress,
   type SnapshotOutcome,
   type SyncEngineOptions,
   type SyncErrorKind,
   type SyncProgress,
   type SyncResult,
+  type TransferResult,
 } from './engine';
 import { FaultyProvider, type Fault } from './faults';
 import { parseSnapshot, snapshotPath, workspacesFolder } from './format';
@@ -22,6 +24,8 @@ import type { SyncProvider } from './provider';
 // - der aktive liegt schon in der Cloud → fortsetzen,
 // - genau einer → diesem beitreten (Snapshot, dann Operationen); der lokale bleibt getrennt,
 // - mehrere → der Nutzer wählt. Kein automatisches Zusammenführen.
+// Nach einem erfolgreichen Abgleich der Metadaten werden je Arbeitsbereich die Fotoinhalte
+// übertragen (0.2, P12); deren Fehler erscheinen wie Abgleichfehler unter `issue`.
 
 export interface RemoteWorkspace {
   id: string;
@@ -56,7 +60,18 @@ export interface SyncRun {
   applied: number;
   conflicts: number;
   quarantined: number;
+  /** Fotoinhalte hochgeladen. */
+  attachmentsUploaded: number;
+  /** Fotoinhalte heruntergeladen und per SHA-256 geprüft. */
+  attachmentsDownloaded: number;
+  /** Fotos, deren Inhalt in der Cloud noch fehlt (anderes Gerät hat noch nicht hochgeladen). */
+  attachmentsWaiting: number;
+  /** Fotoinhalte mit falschem Hash oder falscher Größe: abgewiesen, in Quarantäne. */
+  attachmentsRejected: number;
 }
+
+/** Fortschritt des Abgleichs ohne Fotoübertragung (die steht in `transferProgress`). */
+export type MetadataProgress = Exclude<SyncProgress, AttachmentProgress>;
 
 export interface SyncControllerState {
   phase: SyncPhase;
@@ -68,7 +83,9 @@ export interface SyncControllerState {
   /** Ergebnis der Beitrittsregel beim ersten Verbinden (für die Anzeige). */
   linkOutcome: { kind: 'created' | 'joined' | 'resumed'; workspaceId: string } | null;
   running: boolean;
-  progress: (SyncProgress & { workspaceId: string }) | { step: 'snapshot' | 'link' } | null;
+  progress: (MetadataProgress & { workspaceId: string }) | { step: 'snapshot' | 'link' } | null;
+  /** Fotoübertragung läuft (Bytes des aktuellen Inhalts, Nummer und Anzahl); sonst null. */
+  transferProgress: (AttachmentProgress & { workspaceId: string }) | null;
   lastRun: SyncRun | null;
   issue: SyncIssue | null;
   /** Verknüpft, aber der Ordner in der Cloud fehlt: Abgleich angehalten, lokale Daten bleiben. */
@@ -127,6 +144,7 @@ export class SyncController {
       linkOutcome: null,
       running: false,
       progress: null,
+      transferProgress: null,
       lastRun: null,
       issue: null,
       remoteMissing: [],
@@ -319,7 +337,7 @@ export class SyncController {
     }
     const provider = this.provider;
     if (!provider || !this.isOnline() || !this.isVisible()) return null;
-    this.update({ running: true, progress: null });
+    this.update({ running: true, progress: null, transferProgress: null });
     this.running = (async () => {
       let run: SyncRun;
       do {
@@ -340,7 +358,7 @@ export class SyncController {
       return run;
     } finally {
       this.running = null;
-      this.update({ running: false, progress: null });
+      this.update({ running: false, progress: null, transferProgress: null });
     }
   }
 
@@ -356,6 +374,10 @@ export class SyncController {
       applied: 0,
       conflicts: 0,
       quarantined: 0,
+      attachmentsUploaded: 0,
+      attachmentsDownloaded: 0,
+      attachmentsWaiting: 0,
+      attachmentsRejected: 0,
     };
     const finish = (status: SyncRun['status']) => ({
       ...run,
@@ -395,6 +417,19 @@ export class SyncController {
         issue ??= {
           kind: result.error.kind,
           detail: result.error.message,
+          workspaceId: link.workspaceId,
+        };
+        continue;
+      }
+      // Inhalte nach den Metadaten: Fotos hoch- und herunterladen (wiederaufnehmbar).
+      this.update({ progress: null });
+      const transfer = await engine.transferAttachments();
+      this.update({ transferProgress: null });
+      this.countTransfer(run, transfer);
+      if (transfer.error) {
+        issue ??= {
+          kind: transfer.error.kind,
+          detail: transfer.error.message,
           workspaceId: link.workspaceId,
         };
         continue;
@@ -471,7 +506,10 @@ export class SyncController {
       workspaceId,
       ...(this.options.registry ? { registry: this.options.registry } : {}),
       now: this.now,
-      onProgress: (progress) => this.update({ progress: { ...progress, workspaceId } }),
+      onProgress: (progress) =>
+        isAttachmentProgress(progress)
+          ? this.update({ progress: null, transferProgress: { ...progress, workspaceId } })
+          : this.update({ progress: { ...progress, workspaceId } }),
       ...this.options.engine,
     });
   }
@@ -541,6 +579,13 @@ export class SyncController {
     run.quarantined += result.quarantined.length;
   }
 
+  private countTransfer(run: SyncRun, transfer: TransferResult): void {
+    run.attachmentsUploaded += transfer.uploaded;
+    run.attachmentsDownloaded += transfer.downloaded;
+    run.attachmentsWaiting += transfer.waiting;
+    run.attachmentsRejected += transfer.rejected.length;
+  }
+
   private async autoSnapshot(engine: SyncEngine, link: SyncState, result: SyncResult) {
     if (result.uploadedOperations + result.appliedOperations === 0) return;
     const last = link.lastSnapshotAt ?? 0;
@@ -562,6 +607,10 @@ export class SyncController {
     this.state = { ...this.state, ...changes };
     for (const listener of this.listeners) listener();
   }
+}
+
+function isAttachmentProgress(progress: SyncProgress): progress is AttachmentProgress {
+  return progress.step === 'attachment-upload' || progress.step === 'attachment-download';
 }
 
 function isWorkspaceId(name: string): boolean {

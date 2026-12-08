@@ -17,6 +17,8 @@ import {
   readBackup,
   restoreBackup,
 } from './backupFile';
+import { createLot } from '../inventory/actions';
+import { addPhoto } from '../photos/actions';
 import { currentDatabaseVersion, type SeedlyDatabase } from './db';
 
 // 0.1 Schritt 6: .seedly-Sicherung – Rundlauf, Manipulation, Rückrollen, neues Gerät.
@@ -87,12 +89,12 @@ describe('Sicherung und Wiederherstellung', () => {
     const before = await businessState(db, [garden.id, balkon.id]);
     const { blob, manifest } = await exportBackup(db, options);
     expect(new TextDecoder().decode(await blob.slice(0, 8).arrayBuffer())).toBe('SEEDLYBK');
-    expect(manifest).toMatchObject({ format: 'seedly-backup', formatVersion: 2 });
+    expect(manifest).toMatchObject({ format: 'seedly-backup', formatVersion: 3 });
 
     const parsed = await readBackup(blob, testRegistry);
     expect(parsed.preview.workspaces).toEqual([
-      { id: garden.id, name: 'Garten', items: 3, linked: false, pending: 6 },
-      { id: balkon.id, name: 'Balkon', items: 1, linked: false, pending: 2 },
+      { id: garden.id, name: 'Garten', items: 3, linked: false, pending: 6, photos: 0 },
+      { id: balkon.id, name: 'Balkon', items: 1, linked: false, pending: 2, photos: 0 },
     ]);
 
     const target = database('ziel');
@@ -138,7 +140,7 @@ describe('Sicherung und Wiederherstellung', () => {
     expect(await code(blob.slice(0, blob.size - 100))).toBe('truncated');
     expect(await code(new Blob(['{"kein":"backup"}']))).toBe('not-seedly');
     expect(await code(await withVersion(blob, 1))).toBe('prototype');
-    expect(await code(await withVersion(blob, 3))).toBe('newer-version');
+    expect(await code(await withVersion(blob, 4))).toBe('newer-version');
     expect(
       await code(
         await withManifest(blob, (m) => {
@@ -222,5 +224,91 @@ describe('Wiederherstellen mit Cloud-Abgleich: neues Gerät', () => {
     await d.engine.sync();
     expect(await d.repo.total(ws.id)).toBe(95);
     expect(await digest(d.db, ws.id)).toBe(await digest(a.db, ws.id));
+  });
+});
+
+describe('Sicherung mit Fotos (Formatversion 3)', () => {
+  async function withPhoto() {
+    const db = database('foto-quelle');
+    const repo = new TestRepository(db);
+    const garden = await repo.createWorkspace('Garten');
+    const lot = await createLot(repo, garden.id, {
+      label: 'Bohnen',
+      materialType: 'seed',
+      unit: 'piece',
+    });
+    const bytes = new Uint8Array(3000).map((_, index) => (index * 7) % 256);
+    const photo = await addPhoto(repo, garden.id, lot.id, {
+      name: 'tuete.jpg',
+      mimeType: 'image/jpeg',
+      data: bytes.buffer,
+    });
+    return { db, garden, photo, bytes };
+  }
+
+  it('Rundlauf: Fotoinhalt, Vorschau und Upload-Stand kommen wieder', async () => {
+    const { db, garden, photo, bytes } = await withPhoto();
+    const { blob, manifest } = await exportBackup(db, { appVersion: 'test' });
+    expect(manifest.attachments).toEqual([
+      expect.objectContaining({ sha256: photo.sha256, length: 3000, mimeType: 'image/jpeg' }),
+    ]);
+    const parsed = await readBackup(blob);
+    expect(parsed.preview).toMatchObject({ photoBytes: 3000, missingPhotos: 0 });
+    expect(parsed.preview.workspaces[0]).toMatchObject({ photos: 1, items: 2 });
+    const target = database('foto-ziel');
+    await restoreBackup(target, parsed);
+    const stored = await target.blobs.get(photo.sha256);
+    expect(new Uint8Array(stored?.data ?? new ArrayBuffer(0))).toEqual(bytes);
+    expect(await target.attachments.get(photo.id)).toEqual(photo);
+    // Noch nicht hochgeladen: wartet nach dem Wiederherstellen auf den Upload.
+    expect(await target.transfers.get([garden.id, photo.sha256])).toMatchObject({
+      status: 'pending',
+      offset: 0,
+    });
+  });
+
+  it('fehlender Inhalt ist zulässig; verfälschtes Foto wird abgelehnt', async () => {
+    const { db, photo } = await withPhoto();
+    const { blob, manifest } = await exportBackup(db, { appVersion: 'test' });
+    const code = (file: Blob) =>
+      readBackup(file).then(
+        () => 'ok',
+        (error: unknown) => (error instanceof BackupFormatError ? error.code : String(error)),
+      );
+    const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+    const manifestLength = new DataView(head.buffer).getUint32(12, true);
+    const photoStart = 16 + manifestLength + (manifest.attachments[0]?.offset ?? 0);
+    expect(await code(await flipByte(blob, photoStart + 10))).toBe('checksum');
+    expect(await code(blob.slice(0, blob.size - 1))).toBe('truncated');
+
+    const withoutPhoto = await withManifest(blob.slice(0, photoStart), (m) => {
+      m.attachments = [];
+    });
+    const parsed = await readBackup(withoutPhoto);
+    expect(parsed.preview).toMatchObject({ photoBytes: 0, missingPhotos: 1 });
+    expect(parsed.blobs).toEqual([]);
+    expect(photo.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('Dateien der Formatversion 2 (0.1, ohne Fotos) werden weiter gelesen', async () => {
+    const { db } = await populated();
+    const { blob } = await exportBackup(db, options);
+    const v2 = await withVersion(
+      await withManifest(blob, (m) => {
+        m.formatVersion = 2;
+        delete m.attachments;
+      }),
+      2,
+    );
+    const parsed = await readBackup(v2, testRegistry);
+    expect(parsed.preview.manifest.formatVersion).toBe(2);
+    expect(parsed.blobs).toEqual([]);
+    // Kennung 2, Manifest 3: widersprüchlich → abgelehnt.
+    expect(
+      await readBackup(await withVersion(blob, 2), testRegistry).then(
+        () => 'ok',
+        (error: unknown) => (error instanceof BackupFormatError ? error.code : '?'),
+      ),
+    ).toBe('manifest');
   });
 });

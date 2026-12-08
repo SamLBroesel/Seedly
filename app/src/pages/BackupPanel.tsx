@@ -201,11 +201,27 @@ function Preview(props: { parsed: ParsedBackup; onRestore: () => void; onCancel:
               items: workspace.items,
             })}
             {workspace.linked && ` ${t('backupFile.preview.linked')}`}
+            {workspace.photos > 0 &&
+              ` ${fill(t('backupFile.preview.photos'), { count: workspace.photos })}`}
             {workspace.pending > 0 &&
               ` ${fill(t('backupFile.preview.pending'), { count: workspace.pending })}`}
           </li>
         ))}
       </ul>
+      {props.parsed.preview.photoBytes > 0 && (
+        <p>
+          {fill(t('backupFile.preview.photoBytes'), {
+            size: (props.parsed.preview.photoBytes / 1024 / 1024).toFixed(1),
+          })}
+        </p>
+      )}
+      {props.parsed.preview.missingPhotos > 0 && (
+        <p>
+          {fill(t('backupFile.preview.missingPhotos'), {
+            count: props.parsed.preview.missingPhotos,
+          })}
+        </p>
+      )}
       <p>
         <strong>{t('backupFile.preview.warning')}</strong>
       </p>

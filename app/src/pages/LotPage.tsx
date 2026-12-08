@@ -36,6 +36,7 @@ import { hrefFor, hrefForPlant } from '../router';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
 import { LocationSelect, PlantSelect, ShelfInfo } from './InventoryFields';
+import { PhotoSection } from './PhotoSection';
 import { useAction } from './useAction';
 
 type Ready = Extract<ReturnType<typeof useInventory>, { status: 'ready' }>;
@@ -62,6 +63,7 @@ export function LotPage({ lotId }: { lotId: string }) {
     <>
       <LotSummary entry={entry} state={state} />
       {!deleted && <BookForm key={`book-${entry.lot.id}`} entry={entry} state={state} />}
+      <PhotoSection workspaceId={state.workspaceId} lotId={entry.lot.id} readOnly={deleted} />
       <History entry={entry} state={state} readOnly={deleted} />
       {!deleted && <Relocate key={`move-${entry.lot.id}`} entry={entry} state={state} />}
       {!deleted && entry.lot.unit !== 'unknown' && (

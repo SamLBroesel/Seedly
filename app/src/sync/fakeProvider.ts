@@ -1,5 +1,5 @@
 import { FaultQueue, lostResponse, type Fault, type ProviderMethod } from './faults';
-import { ProviderError, type StoredFile, type SyncProvider } from './provider';
+import { ProviderError, UploadOffsetError, type StoredFile, type SyncProvider } from './provider';
 import { shuffled } from './random';
 
 /**
@@ -8,6 +8,9 @@ import { shuffled } from './random';
  */
 export class FakeProvider implements SyncProvider {
   private readonly files = new Map<string, StoredFile>();
+  private readonly binaries = new Map<string, Uint8Array>();
+  private readonly sessions = new Map<string, number[]>();
+  private sessionCounter = 0;
   private readonly faults = new FaultQueue();
   private revCounter = 0;
   /** Protokoll aller Aufrufe (Methode und Pfad) für Prüfungen in Tests. */
@@ -51,7 +54,7 @@ export class FakeProvider implements SyncProvider {
   async listChildren(prefix: string): Promise<string[]> {
     this.before('listChildren', prefix);
     const names = new Set<string>();
-    for (const path of this.files.keys()) {
+    for (const path of [...this.files.keys(), ...this.binaries.keys()]) {
       if (path.startsWith(prefix)) {
         const name = path.slice(prefix.length).split('/')[0];
         if (name) names.add(name);
@@ -71,6 +74,51 @@ export class FakeProvider implements SyncProvider {
     return { rev };
   }
 
+  async startUpload(): Promise<string> {
+    const lost = this.before('startUpload', '');
+    this.sessionCounter += 1;
+    const id = `session-${this.sessionCounter}`;
+    this.sessions.set(id, []);
+    if (lost) throw lostResponse();
+    return id;
+  }
+
+  async appendUpload(sessionId: string, offset: number, chunk: ArrayBuffer): Promise<void> {
+    const lost = this.before('appendUpload', sessionId);
+    const bytes = this.sessions.get(sessionId);
+    if (!bytes) throw new ProviderError('not-found', `Sitzung ${sessionId} unbekannt`);
+    if (offset !== bytes.length) throw new UploadOffsetError(bytes.length);
+    for (const byte of new Uint8Array(chunk)) bytes.push(byte);
+    if (lost) throw lostResponse();
+  }
+
+  async finishUpload(
+    sessionId: string,
+    offset: number,
+    path: string,
+  ): Promise<'created' | 'exists'> {
+    const lost = this.before('finishUpload', path);
+    const bytes = this.sessions.get(sessionId);
+    if (!bytes) throw new ProviderError('not-found', `Sitzung ${sessionId} unbekannt`);
+    if (offset !== bytes.length) throw new UploadOffsetError(bytes.length);
+    this.sessions.delete(sessionId);
+    const result = this.binaries.has(path) ? 'exists' : 'created';
+    if (result === 'created') {
+      if (this.usedBytes(path) + bytes.length > this.quotaBytes) {
+        throw new ProviderError('quota', 'Speicherplatz erschöpft (simuliert)');
+      }
+      this.binaries.set(path, Uint8Array.from(bytes));
+    }
+    if (lost) throw lostResponse();
+    return result;
+  }
+
+  async readBinary(path: string): Promise<ArrayBuffer | null> {
+    this.before('readBinary', path);
+    const bytes = this.binaries.get(path);
+    return bytes ? bytes.slice().buffer : null;
+  }
+
   // ---------- Testhilfen ----------
 
   /** Direkter Zugriff ohne Fehler und ohne Protokoll (z. B. kaputte Datei ablegen). */
@@ -82,13 +130,34 @@ export class FakeProvider implements SyncProvider {
     return this.files.get(path)?.content;
   }
 
+  getBinary(path: string): Uint8Array | undefined {
+    return this.binaries.get(path);
+  }
+
+  /** Inhalt verfälschen (Hash-Prüfung beim Herunterladen testen). */
+  putBinary(path: string, bytes: Uint8Array): void {
+    this.binaries.set(path, bytes);
+  }
+
+  /** Alle Upload-Sitzungen verfallen lassen (z. B. nach Tagen ohne Netz). */
+  expireSessions(): void {
+    this.sessions.clear();
+  }
+
+  get openSessions(): number {
+    return this.sessions.size;
+  }
+
   /** Ordner in der Cloud löschen (Nutzer räumt Dropbox auf). */
   removePrefix(prefix: string): void {
     for (const path of [...this.files.keys()]) if (path.startsWith(prefix)) this.files.delete(path);
+    for (const path of [...this.binaries.keys()]) {
+      if (path.startsWith(prefix)) this.binaries.delete(path);
+    }
   }
 
   paths(): string[] {
-    return [...this.files.keys()].sort();
+    return [...this.files.keys(), ...this.binaries.keys()].sort();
   }
 
   private store(path: string, content: string): string {
@@ -104,6 +173,7 @@ export class FakeProvider implements SyncProvider {
   private usedBytes(except: string): number {
     let used = 0;
     for (const [key, file] of this.files) if (key !== except) used += file.content.length;
+    for (const [key, bytes] of this.binaries) if (key !== except) used += bytes.length;
     return used;
   }
 

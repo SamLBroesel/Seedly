@@ -14,6 +14,7 @@ import {
   stockRuleSchema,
   storageLocationSchema,
 } from '../inventory/model';
+import { attachmentSchema } from '../photos/model';
 import { workspaceSchema } from './model';
 
 // Registrierung der synchronisierten Entitätsarten. Neue Fachmodule tragen sich hier ein (plus
@@ -131,6 +132,16 @@ export const entityDefinitions = {
     table: 'shoppingItems',
     schema: shoppingItemSchema,
     conflictFields: ['title', 'quantity', 'note'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // 0.2 Fotos (Schema v5): nur Metadaten; Inhalte überträgt der Abgleich gesondert.
+  attachment: {
+    type: 'attachment',
+    table: 'attachments',
+    schema: attachmentSchema,
+    conflictFields: ['caption'],
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

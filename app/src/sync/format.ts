@@ -4,7 +4,8 @@ import { workspaceOf, type EntityRegistry } from '../data/entities';
 
 // Ablage in der Cloud (A7, provider-neutral, aus Phase 0):
 // Workspaces/<wsId>/Operations/<deviceId>/<von>-<bis>.json (unveränderlich) und
-// Workspaces/<wsId>/snapshot.json (bedingt überschrieben). Wurzel je Provider (Dropbox: /Seedly-App).
+// Workspaces/<wsId>/snapshot.json (bedingt überschrieben), Fotoinhalte unter
+// Workspaces/<wsId>/Attachments/<sha256> (inhaltsadressiert, 0.2). Wurzel je Provider (Dropbox: /Seedly-App).
 
 const seqWidth = 10;
 
@@ -25,6 +26,11 @@ export function packPath(workspaceId: string, deviceId: string, from: number, to
 
 export function snapshotPath(workspaceId: string): string {
   return `${workspaceRoot(workspaceId)}/snapshot.json`;
+}
+
+/** Fotoinhalt, inhaltsadressiert: gleicher Hash = gleicher Pfad = gleicher Inhalt. */
+export function attachmentPath(workspaceId: string, sha256: string): string {
+  return `${workspaceRoot(workspaceId)}/Attachments/${sha256}`;
 }
 
 /** Zerlegt einen Paketpfad; null bei fremden oder ungültigen Namen. */

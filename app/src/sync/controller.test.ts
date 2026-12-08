@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SeedlyDatabase } from '../data/db';
+import { createLot } from '../inventory/actions';
+import { addPhoto } from '../photos/actions';
 import { SyncController } from './controller';
 import { FakeProvider } from './fakeProvider';
 import { busy, memoryLock, type SyncLock } from './lock';
@@ -343,5 +345,54 @@ describe('SyncController: mehrere Fenster auf einem Gerät', () => {
     expect(steps).toEqual(expect.arrayContaining(['link', 'list', 'download', 'apply']));
     expect(b.controller.getState()).toMatchObject({ progress: null, running: false });
     expect(b.controller.getState().lastRun?.durationMs).toBeGreaterThan(0);
+  });
+});
+
+describe('SyncController: Fotoinhalte (P12)', () => {
+  it('Abbruch nach 2 Teilen wird als Fehler gemeldet und beim nächsten Abgleich fortgesetzt', async () => {
+    const provider = new FakeProvider();
+    const a = await device('A');
+    await a.controller.setConnection('konto-1', provider);
+    const lot = await createLot(a.repository, a.first.id, {
+      materialType: 'seed',
+      unit: 'piece',
+      label: 'Bohne',
+    });
+    const data = new Uint8Array(600 * 1024).map((_, i) => i % 251).buffer;
+    const photo = await addPhoto(a.repository, a.first.id, lot.id, {
+      name: 'beet.jpg',
+      mimeType: 'image/jpeg',
+      data,
+    });
+    const steps: string[] = [];
+    a.controller.subscribe(() => {
+      const step = a.controller.getState().transferProgress?.step;
+      if (step && steps.at(-1) !== step) steps.push(step);
+    });
+    // Zwei Teile kommen an, dann scheitern alle fünf Versuche für den dritten.
+    a.controller.injectFault({ kind: 'network', method: 'appendUpload', skip: 2 });
+    for (let i = 0; i < 4; i += 1) {
+      a.controller.injectFault({ kind: 'network', method: 'appendUpload' });
+    }
+    expect(await a.controller.syncNow()).toMatchObject({ status: 'error', uploaded: 2 });
+    expect(a.controller.getState().issue).toMatchObject({
+      kind: 'network',
+      workspaceId: a.first.id,
+    });
+    expect(await a.db.transfers.get([photo.workspaceId, photo.sha256])).toMatchObject({
+      status: 'uploading',
+      offset: 2 * 256 * 1024,
+    });
+    expect(await a.controller.syncNow()).toMatchObject({ status: 'ok', attachmentsUploaded: 1 });
+    expect(a.controller.getState()).toMatchObject({
+      issue: null,
+      transferProgress: null,
+      lastRun: { attachmentsUploaded: 1, attachmentsWaiting: 0 },
+    });
+    expect(steps).toEqual(['attachment-upload']);
+    expect(provider.calls.filter((call) => call.method === 'startUpload')).toHaveLength(1);
+    expect(provider.getBinary(`Workspaces/${a.first.id}/Attachments/${photo.sha256}`)?.length).toBe(
+      600 * 1024,
+    );
   });
 });

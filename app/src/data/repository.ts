@@ -18,7 +18,14 @@ import {
 } from './model';
 
 export type DomainErrorCode =
-  'not-found' | 'deleted' | 'immutable' | 'invalid' | 'workspace-linked' | 'last-workspace';
+  | 'not-found'
+  | 'deleted'
+  | 'immutable'
+  | 'invalid'
+  | 'workspace-linked'
+  | 'last-workspace'
+  | 'attachment-size'
+  | 'attachment-format';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

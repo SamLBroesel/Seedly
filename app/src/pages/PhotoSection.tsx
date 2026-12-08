@@ -1,0 +1,215 @@
+import { useEffect, useId, useState, type ChangeEvent } from 'react';
+import { getRepository } from '../data/instance';
+import { useRepositoryQuery } from '../data/useRepositoryQuery';
+import { fill, type Locale } from '../i18n';
+import { addPhoto, deletePhoto } from '../photos/actions';
+import type { Attachment, Transfer } from '../photos/model';
+import { jpegName, resizePhoto } from '../photos/resize';
+import { useDeviceSettings } from '../settings';
+import { useT, type Translate } from '../ui';
+import { useAction } from './useAction';
+
+/** Zeit, in der sich die Kamera geöffnet haben sollte (Gerätebefund Phase 0, Schritt 8). */
+const cameraTimeoutMs = 2000;
+
+interface PhotoView {
+  attachment: Attachment;
+  /** Inhalt liegt auf diesem Gerät. */
+  local: boolean;
+  transfer: Transfer | null;
+}
+
+/**
+ * Fotos einer Charge (B2): aufnehmen oder auswählen, vor dem Speichern verkleinern (JPEG,
+ * höchstens 2048 px, Metadaten wie der Aufnahmeort entfallen), offline ablegen; Übertragung
+ * beim nächsten Abgleich.
+ */
+export function PhotoSection(props: { workspaceId: string; lotId: string; readOnly: boolean }) {
+  const t = useT();
+  const [{ locale }] = useDeviceSettings();
+  const cameraId = useId();
+  const fileId = useId();
+  const { busy, run, view } = useAction();
+  const [cameraHint, setCameraHint] = useState(false);
+  const photos = useRepositoryQuery(async (repository) => {
+    const db = repository.db;
+    const attachments = (await db.attachments.where('lotId').equals(props.lotId).toArray())
+      .filter((attachment) => attachment.deletedAt === null)
+      .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+    return Promise.all(
+      attachments.map(async (attachment): Promise<PhotoView> => ({
+        attachment,
+        local: (await db.blobs.where('sha256').equals(attachment.sha256).count()) > 0,
+        transfer: (await db.transfers.get([attachment.workspaceId, attachment.sha256])) ?? null,
+      })),
+    );
+  }, `photos:${props.lotId}`);
+
+  /**
+   * Öffnet sich die Kamera, verliert die Seite den Fokus. Geschieht das nicht, hat Android das
+   * Öffnen verweigert (häufig: Chrome fehlt die Kamera-Berechtigung) – dann erklären.
+   */
+  const watchCamera = () => {
+    setCameraHint(false);
+    let opened = false;
+    const mark = () => {
+      opened = true;
+    };
+    window.addEventListener('blur', mark);
+    document.addEventListener('visibilitychange', mark);
+    window.setTimeout(() => {
+      window.removeEventListener('blur', mark);
+      document.removeEventListener('visibilitychange', mark);
+      if (!opened) setCameraHint(true);
+    }, cameraTimeoutMs);
+  };
+
+  const add = (event: ChangeEvent<HTMLInputElement>) => {
+    setCameraHint(false);
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    void run(async () => {
+      const photo = await resizePhoto(file);
+      await addPhoto(getRepository(), props.workspaceId, props.lotId, {
+        name: jpegName(file.name),
+        mimeType: photo.mimeType,
+        data: photo.data,
+      });
+      return fill(t('photos.added'), { size: formatSize(photo.data.byteLength, locale) });
+    }).finally(() => {
+      input.value = '';
+    });
+  };
+
+  return (
+    <section className="card" aria-labelledby="lot-photos">
+      <h2 id="lot-photos">{t('photos.heading')}</h2>
+      <p className="muted">{t('photos.intro')}</p>
+      {!props.readOnly && (
+        <div className="actions">
+          <label className="file-button" htmlFor={cameraId}>
+            {t('photos.take')}
+          </label>
+          <input
+            id={cameraId}
+            className="visually-hidden"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            disabled={busy}
+            onClick={watchCamera}
+            onChange={add}
+          />
+          <label className="file-button" htmlFor={fileId}>
+            {t('photos.choose')}
+          </label>
+          <input
+            id={fileId}
+            className="visually-hidden"
+            type="file"
+            accept="image/*"
+            disabled={busy}
+            onChange={add}
+            data-testid="photo-file"
+          />
+        </div>
+      )}
+      {busy && <p role="status">{t('photos.processing')}</p>}
+      {cameraHint && (
+        <p className="notice notice--block" role="status" data-testid="camera-hint">
+          {t('photos.cameraHint')}
+        </p>
+      )}
+      {photos.status === 'ready' &&
+        (photos.value.length === 0 ? (
+          <p>{t('photos.none')}</p>
+        ) : (
+          <ul className="plain-list" data-testid="photos">
+            {photos.value.map((photo) => (
+              <li key={photo.attachment.id} className="photo" data-testid="photo">
+                <PhotoThumb photo={photo} t={t} />
+                <div>
+                  <p>
+                    {photo.attachment.name} · {formatSize(photo.attachment.size, locale)}
+                  </p>
+                  <p className="muted" data-testid="photo-status">
+                    {describeStatus(photo, t)}
+                  </p>
+                  {!props.readOnly && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={fill(t('photos.deleteNamed'), { name: photo.attachment.name })}
+                      onClick={() =>
+                        void run(async () => {
+                          await deletePhoto(
+                            getRepository(),
+                            props.workspaceId,
+                            photo.attachment.id,
+                          );
+                          return t('photos.deleted');
+                        })
+                      }
+                    >
+                      {t('photos.delete')}
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ))}
+      {view('photos')}
+    </section>
+  );
+}
+
+function PhotoThumb({ photo, t }: { photo: PhotoView; t: Translate }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const { sha256, name } = photo.attachment;
+  useEffect(() => {
+    if (!photo.local) return;
+    let created: string | null = null;
+    let cancelled = false;
+    void getRepository()
+      .db.blobs.get(sha256)
+      .then((blob) => {
+        if (!blob || cancelled) return;
+        created = URL.createObjectURL(new Blob([blob.data], { type: blob.mimeType }));
+        setUrl(created);
+      });
+    return () => {
+      cancelled = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [sha256, photo.local]);
+  if (!photo.local || !url) {
+    return <div className="photo-thumb photo-placeholder" aria-hidden="true" />;
+  }
+  return (
+    <a href={url} target="_blank" rel="noopener" aria-label={fill(t('photos.open'), { name })}>
+      <img className="photo-thumb" src={url} alt={name} />
+    </a>
+  );
+}
+
+function describeStatus(photo: PhotoView, t: Translate): string {
+  const transfer = photo.transfer;
+  if (!photo.local) {
+    return transfer?.status === 'missing' ? t('photos.status.missing') : t('photos.status.loading');
+  }
+  if (transfer?.status === 'done') return t('photos.status.done');
+  if (transfer?.status === 'uploading') {
+    const percent = Math.floor((transfer.offset / photo.attachment.size) * 100);
+    return fill(t('photos.status.uploading'), { percent });
+  }
+  return t('photos.status.pending');
+}
+
+function formatSize(bytes: number, locale: Locale): string {
+  const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  return bytes >= 1024 * 1024
+    ? `${format.format(bytes / 1024 / 1024)} MB`
+    : `${format.format(bytes / 1024)} KB`;
+}

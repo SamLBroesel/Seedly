@@ -124,11 +124,28 @@ function LastRun({ state, locale }: { state: SyncControllerState; locale: string
         uploaded: state.lastRun.uploaded,
         applied: state.lastRun.applied,
       })}
+      {(state.lastRun.attachmentsUploaded > 0 || state.lastRun.attachmentsDownloaded > 0) &&
+        ` ${fill(t('sync.lastRun.photos'), {
+          uploaded: state.lastRun.attachmentsUploaded,
+          downloaded: state.lastRun.attachmentsDownloaded,
+        })}`}
+      {state.lastRun.attachmentsWaiting > 0 &&
+        ` ${fill(t('sync.photosWaiting'), { count: state.lastRun.attachmentsWaiting })}`}
+      {state.lastRun.attachmentsRejected > 0 &&
+        ` ${fill(t('sync.photosRejected'), { count: state.lastRun.attachmentsRejected })}`}
     </p>
   );
 }
 
 function progressText(state: SyncControllerState, t: Translate): string {
+  const photo = state.transferProgress;
+  if (photo) {
+    return fill(t(`sync.progress.${photo.step}`), {
+      index: photo.index + 1,
+      count: photo.count,
+      percent: photo.total > 0 ? Math.floor((photo.done / photo.total) * 100) : 0,
+    });
+  }
   const progress = state.progress;
   if (!progress) return t('sync.running');
   switch (progress.step) {
@@ -156,6 +173,7 @@ const issueKeys: Partial<Record<SyncIssue['kind'], MessageKey>> = {
   'rate-limit': 'sync.issue.rate-limit',
   'remote-missing': 'sync.issue.remote-missing',
   'pack-mismatch': 'sync.issue.pack-mismatch',
+  'not-found': 'sync.issue.not-found',
 };
 
 function IssueText({ issue, nameOf }: { issue: SyncIssue; nameOf: (id: string | null) => string }) {

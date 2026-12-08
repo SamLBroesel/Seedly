@@ -9,9 +9,18 @@ import {
 // erreichbar (Entscheidung Auftraggeber 2026-12-08); wirkt nur auf dieses Fenster und täuscht nie
 // einen Erfolg vor – simuliert werden ausschließlich Fehler.
 
-export type ProviderMethod = 'createIfAbsent' | 'read' | 'list' | 'listChildren' | 'write';
+export type ProviderMethod =
+  | 'createIfAbsent'
+  | 'read'
+  | 'list'
+  | 'listChildren'
+  | 'write'
+  | 'startUpload'
+  | 'appendUpload'
+  | 'finishUpload'
+  | 'readBinary';
 
-/** `skip`: so viele passende Aufrufe zuerst durchlassen. */
+/** `skip`: so viele passende Aufrufe zuerst durchlassen (z. B. Abbruch nach dem 2. Teil). */
 export type Fault = { skip?: number; method?: ProviderMethod; path?: string } & (
   | { kind: Exclude<ProviderErrorKind, 'rate-limit'> }
   | { kind: 'rate-limit'; retryAfterSeconds?: number }
@@ -104,6 +113,33 @@ export class FaultyProvider implements SyncProvider {
   async write(path: string, content: string, expectedRev: string | null) {
     const lost = this.faults.check('write', path);
     const result = await this.inner.write(path, content, expectedRev);
+    if (lost) throw lostResponse();
+    return result;
+  }
+
+  async startUpload() {
+    const lost = this.faults.check('startUpload', '');
+    const result = await this.inner.startUpload();
+    if (lost) throw lostResponse();
+    return result;
+  }
+
+  async appendUpload(sessionId: string, offset: number, chunk: ArrayBuffer) {
+    const lost = this.faults.check('appendUpload', sessionId);
+    await this.inner.appendUpload(sessionId, offset, chunk);
+    if (lost) throw lostResponse();
+  }
+
+  async finishUpload(sessionId: string, offset: number, path: string) {
+    const lost = this.faults.check('finishUpload', path);
+    const result = await this.inner.finishUpload(sessionId, offset, path);
+    if (lost) throw lostResponse();
+    return result;
+  }
+
+  async readBinary(path: string) {
+    const lost = this.faults.check('readBinary', path);
+    const result = await this.inner.readBinary(path);
     if (lost) throw lostResponse();
     return result;
   }

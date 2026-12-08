@@ -1,5 +1,5 @@
-// Direkte Aufrufe der Dropbox API v2 per fetch (aus Phase 0; Upload-Sitzungen für Anhänge folgen
-// mit 0.2). Bei HTTP 401 wird das Token einmal erneuert.
+// Direkte Aufrufe der Dropbox API v2 per fetch (aus Phase 0; Upload-Sitzungen und Binär-Download
+// für Fotos seit 0.2). Bei HTTP 401 wird das Token einmal erneuert.
 
 const rpcBase = 'https://api.dropboxapi.com/2';
 const contentBase = 'https://content.dropboxapi.com/2';
@@ -21,7 +21,7 @@ export class DropboxError extends Error {
     readonly status: number,
     readonly summary: string,
     readonly retryAfterSeconds: number | null = null,
-    /** Strukturierter Fehler aus der Antwort. */
+    /** Strukturierter Fehler aus der Antwort (z. B. `correct_offset` bei Upload-Sitzungen). */
     readonly details: unknown = null,
   ) {
     super(summary);
@@ -138,6 +138,55 @@ export class DropboxClient {
     return { content: await response.text(), metadata };
   }
 
+  /** Wiederaufnehmbarer Upload (P12): Sitzung öffnen, Teile anhängen, abschließen. */
+  uploadSessionStart(): Promise<{ session_id: string }> {
+    return this.call(`${contentBase}/files/upload_session/start`, {
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Dropbox-API-Arg': headerSafeJson({ close: false }),
+      },
+      body: new Uint8Array(0),
+    }).then((response) => response.json() as Promise<{ session_id: string }>);
+  }
+
+  async uploadSessionAppend(sessionId: string, offset: number, chunk: ArrayBuffer): Promise<void> {
+    await this.call(`${contentBase}/files/upload_session/append_v2`, {
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Dropbox-API-Arg': headerSafeJson({
+          cursor: { session_id: sessionId, offset },
+          close: false,
+        }),
+      },
+      body: chunk,
+    });
+  }
+
+  uploadSessionFinish(sessionId: string, offset: number, path: string): Promise<DropboxMetadata> {
+    return this.call(`${contentBase}/files/upload_session/finish`, {
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'Dropbox-API-Arg': headerSafeJson({
+          cursor: { session_id: sessionId, offset },
+          commit: {
+            path,
+            mode: { '.tag': 'add' },
+            autorename: false,
+            mute: true,
+            strict_conflict: true,
+          },
+        }),
+      },
+      body: new Uint8Array(0),
+    }).then((response) => response.json() as Promise<DropboxMetadata>);
+  }
+
+  downloadBinary(path: string): Promise<ArrayBuffer> {
+    return this.call(`${contentBase}/files/download`, {
+      headers: { 'Dropbox-API-Arg': headerSafeJson({ path }) },
+    }).then((response) => response.arrayBuffer());
+  }
+
   private rpc<T>(endpoint: string, args: unknown): Promise<T> {
     return this.call(`${rpcBase}/${endpoint}`, {
       headers: { 'Content-Type': 'application/json' },
@@ -202,4 +251,15 @@ async function readError(response: Response): Promise<{ summary: string; details
   } catch {
     return { summary: text || response.statusText, details: null };
   }
+}
+
+/** Sucht `correct_offset` im strukturierten Fehler (append: direkt, finish: unter lookup_failed). */
+export function correctOffsetOf(details: unknown): number | null {
+  if (!details || typeof details !== 'object') return null;
+  for (const [key, value] of Object.entries(details)) {
+    if (key === 'correct_offset' && typeof value === 'number') return value;
+    const nested = correctOffsetOf(value);
+    if (nested !== null) return nested;
+  }
+  return null;
 }
