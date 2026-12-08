@@ -480,6 +480,13 @@ code {
   flex-direction: column;
   gap: 4px;
   flex: 1 1 16rem;
+  /* Lange Inhalte (z. B. Optionstexte) dürfen das Feld nicht über den Rand schieben. */
+  min-width: 0;
+}
+
+.form-field select {
+  width: 100%;
+  max-width: 100%;
 }
 
 /* Hauptaktion und bestätigtes Löschen: Primärfarbe (keine neue Warnfarbe ohne Abstimmung). */

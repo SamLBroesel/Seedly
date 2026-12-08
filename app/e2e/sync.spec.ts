@@ -145,6 +145,22 @@ test('Fehlersimulation unter Diagnose: Dropbox voll wird erklärt, nichts geht v
     await expect(page.getByTestId('sync-outcome')).toBeVisible();
 
     await page.goto('./#/diagnose');
+    // Gerätebefund CI (Chromium, andere Schrift): lange Optionstexte verbreiterten die Auswahl,
+    // sie überdeckte den Button. Nichts darf über den Rand ragen oder sich überlappen.
+    const select = await page.getByTestId('fault-kind').boundingBox();
+    const inject = await page.getByRole('button', { name: 'Fehler einreihen' }).boundingBox();
+    const width = page.viewportSize()?.width ?? 0;
+    if (!select || !inject) throw new Error('Fehlersimulation nicht gefunden');
+    expect(select.x + select.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    const overlaps =
+      select.x < inject.x + inject.width &&
+      inject.x < select.x + select.width &&
+      select.y < inject.y + inject.height &&
+      inject.y < select.y + select.height;
+    expect(overlaps).toBe(false);
     await page.getByTestId('fault-kind').selectOption('quota');
     await page.getByRole('button', { name: 'Fehler einreihen' }).click();
     await expect(page.getByTestId('fault-pending')).toHaveText('Eingereiht: 1');
