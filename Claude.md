@@ -8,6 +8,10 @@ Seedly ist eine local-first Garten-PWA. GitHub Pages ist die einzige vorausgeset
 - Offline, Barrierefreiheit, Deutsch/Englisch, Datenschutz und gemeinsame Arbeitsbereiche von Anfang an berücksichtigen.
 - Branding-Assets wiederverwenden; tatsächliche Dateipfade prüfen. Keine neuen Markenfarben ohne Abstimmung.
 
+## Tickets (GitHub-Issues)
+- Ein Issue mit Label `claude` oder `@claude` (`.github/workflows/claude.yml`) ist der Auftrag, die Änderung auf einem eigenen Branch zu committen, zu pushen und einen Pull Request zu öffnen. Niemals direkt auf `main` pushen und nicht selbst mergen – das Mergen (und damit die Veröffentlichung) entscheidet der Auftraggeber.
+- Das Produkt liegt in `app/`. Befehle von der Repository-Wurzel aus mit `npm --prefix app run …` ausführen (typecheck, test, lint, format, build); nur diese sind im Workflow freigegeben.
+
 ## Dokumente
 - [ SEEDLY-BRANDING ](docs/SEEDLY-BRANDING.md)
 - [ SEEDLY-VISION ](docs/SEEDLY-VISION.md)

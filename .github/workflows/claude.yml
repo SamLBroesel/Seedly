@@ -1,0 +1,76 @@
+# Änderungswünsche über GitHub-Issues: Claude setzt sie auf einem eigenen Branch um,
+# öffnet einen Pull Request und antwortet im Issue. Nie direkt auf main.
+# Startet, wenn ein Issue das Label „claude“ bekommt oder ein Issue, Kommentar oder Review „@claude“ enthält.
+# Erst das Mergen des Pull Requests nach main veröffentlicht über pages.yml.
+#
+# Wer darf: der Repository-Inhaber und die GitHub-Logins in der Repository-Variable CLAUDE_USERS
+# (Settings → Secrets and variables → Actions → Variables), als JSON-Liste: ["alice","bob"].
+# Erlaubt sein müssen beide: wer den Lauf startet (Label, Kommentar, Review) und wer das Issue bzw.
+# den Pull Request geschrieben hat. So lässt sich kein fremdes Ticket per Label umsetzen lassen.
+#
+# Einrichtung in GitHub: Claude-GitHub-App für das Repository freigeben (github.com/apps/claude),
+# Secret CLAUDE_CODE_OAUTH_TOKEN (`claude setup-token`) oder ANTHROPIC_API_KEY anlegen, Label „claude“ anlegen.
+name: Claude
+
+on:
+  issues:
+    types: [opened, labeled]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+
+concurrency:
+  # Je Issue bzw. Pull Request ein Lauf gleichzeitig; ein weiterer wartet auf den vorherigen.
+  group: claude-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  claude:
+    # 1. Wer den Lauf startet, ist erlaubt.
+    # 2. Issue bzw. Pull Request stammt von einer erlaubten Person oder ist ein Pull Request von Claude.
+    # 3. Auslöser ist das Label „claude“ oder eine Erwähnung „@claude“.
+    if: >-
+      (github.actor == github.repository_owner ||
+        contains(fromJSON(vars.CLAUDE_USERS || '[]'), github.actor)) &&
+      ((github.event.issue.user.login || github.event.pull_request.user.login) == github.repository_owner ||
+        (github.event.issue.user.login || github.event.pull_request.user.login) == 'claude[bot]' ||
+        contains(fromJSON(vars.CLAUDE_USERS || '[]'),
+          github.event.issue.user.login || github.event.pull_request.user.login)) && (
+        (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'claude') ||
+        (github.event_name == 'issues' && github.event.action == 'opened' &&
+          (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude'))) ||
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      # Abhängigkeiten zuerst, damit Claude Typprüfung und Tests ausführen kann (Produkt liegt in app/).
+      - run: npm ci
+        working-directory: app
+      - uses: anthropics/claude-code-action@v1
+        with:
+          # Eines der beiden Repository-Secrets setzen: CLAUDE_CODE_OAUTH_TOKEN (Claude-Abo,
+          # erzeugt mit `claude setup-token`) oder ANTHROPIC_API_KEY (Abrechnung nach Verbrauch).
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          label_trigger: claude
+          claude_args: '--allowedTools "Bash(npm --prefix app run typecheck),Bash(npm --prefix app run test),Bash(npm --prefix app run lint),Bash(npm --prefix app run format),Bash(npm --prefix app run format:check),Bash(npm --prefix app run build)"'
