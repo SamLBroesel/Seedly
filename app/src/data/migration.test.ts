@@ -2,12 +2,16 @@ import { IDBKeyRange, indexedDB } from 'fake-indexeddb';
 import { Dexie } from 'dexie';
 import { afterEach, describe, expect, it } from 'vitest';
 import { listSnapshots, readSnapshot } from './backup';
-import { openDatabase, schemaVersions, type SchemaVersion } from './db';
+import { latestVersion, openDatabase, schemaVersions, type SchemaVersion } from './db';
 import { initDatabase, type DatabaseState } from './instance';
 import { Repository } from './repository';
 
-// Migrationsrahmen (0.1 Schritt 3) mit einer künstlichen v2: Sicherung vor jeder Migration,
-// Abbruch rollt zurück, neuere Datenbank wird nicht geöffnet, anderes Fenster lädt neu.
+// Migrationsrahmen (0.1 Schritt 3) mit einer künstlichen nächsten Version: Sicherung vor jeder
+// Migration, Abbruch rollt zurück, neuere Datenbank wird nicht geöffnet, anderes Fenster lädt neu.
+// „aktuell“ = neueste Schema-Version der App, „nächste“ = künstlich angehängt.
+
+const current = latestVersion();
+const next = current + 1;
 
 const dexieOptions = { indexedDB, IDBKeyRange };
 let counter = 0;
@@ -30,13 +34,13 @@ afterEach(async () => {
   }
 });
 
-/** v2: neue Tabelle und Umbenennung aller Arbeitsbereiche (sichtbare Datenumwandlung). */
-function withV2(upgrade?: SchemaVersion['upgrade']): SchemaVersion[] {
+/** Nächste Version: neue Tabelle und Umbenennung aller Arbeitsbereiche (sichtbare Umwandlung). */
+function withNext(upgrade?: SchemaVersion['upgrade']): SchemaVersion[] {
   return [
     ...schemaVersions,
     {
-      version: 2,
-      stores: { notes: 'id, workspaceId' },
+      version: next,
+      stores: { testNotes: 'id, workspaceId' },
       upgrade:
         upgrade ??
         (async (tx) => {
@@ -44,14 +48,14 @@ function withV2(upgrade?: SchemaVersion['upgrade']): SchemaVersion[] {
             .table('workspaces')
             .toCollection()
             .modify((workspace: { name: string }) => {
-              workspace.name = `${workspace.name} (v2)`;
+              workspace.name = `${workspace.name} (neu)`;
             });
         }),
     },
   ];
 }
 
-async function seedV1(name: string) {
+async function seedCurrent(name: string) {
   const db = openDatabase(name, dexieOptions);
   const repo = new Repository(db);
   const workspace = await repo.createWorkspace('Garten');
@@ -72,78 +76,103 @@ async function init(name: string, versions?: SchemaVersion[], extra = {}) {
 }
 
 describe('Migrationsrahmen', () => {
-  it('neue Installation: v1 ohne Migration und ohne Sicherung', async () => {
+  it('neue Installation: aktuelle Version ohne Migration und ohne Sicherung', async () => {
     const name = nextName();
     const state = await init(name);
     expect(state).toMatchObject({
       status: 'ready',
-      version: 1,
+      version: current,
       migratedFrom: null,
       snapshot: null,
     });
     expect(await listSnapshots(name, dexieOptions)).toEqual([]);
   });
 
-  it('v1 → v2: erst Sicherung (v1-Stand), dann Migration; Daten umgewandelt', async () => {
+  it('aktuell → nächste: erst Sicherung (alter Stand), dann Migration; Daten umgewandelt', async () => {
     const name = nextName();
-    const workspace = await seedV1(name);
-    const state = await init(name, withV2());
-    expect(state).toMatchObject({ status: 'ready', version: 2, migratedFrom: 1 });
+    const workspace = await seedCurrent(name);
+    const state = await init(name, withNext());
+    expect(state).toMatchObject({ status: 'ready', version: next, migratedFrom: current });
     if (state.status !== 'ready') return;
-    expect((await state.repository.db.workspaces.get(workspace.id))?.name).toBe('Garten (v2)');
+    expect((await state.repository.db.workspaces.get(workspace.id))?.name).toBe('Garten (neu)');
 
     const [info] = await listSnapshots(name, dexieOptions);
-    expect(info).toMatchObject({ fromVersion: 1, toVersion: 2, reason: 'before-migration' });
+    expect(info).toMatchObject({
+      fromVersion: current,
+      toVersion: next,
+      reason: 'before-migration',
+    });
     const stored = info ? await readSnapshot(name, info.id, dexieOptions) : undefined;
     expect(stored?.tables.workspaces).toEqual([workspace]);
     expect(stored?.tables.outbox).toHaveLength(1);
   });
 
-  it('Migration bricht ab: Fehler gemeldet, v1 vollständig erhalten, Sicherung vorhanden', async () => {
+  it('Migration bricht ab: Fehler gemeldet, alter Stand vollständig erhalten, Sicherung vorhanden', async () => {
     const name = nextName();
-    const workspace = await seedV1(name);
+    const workspace = await seedCurrent(name);
     const state = await init(
       name,
-      withV2(async () => {
+      withNext(async () => {
         throw new Error('Altdaten ungültig');
       }),
     );
-    expect(state).toMatchObject({ status: 'failed', reason: 'migration', storedVersion: 1 });
-    expect(state.status === 'failed' && state.snapshot?.fromVersion).toBe(1);
+    expect(state).toMatchObject({ status: 'failed', reason: 'migration', storedVersion: current });
+    expect(state.status === 'failed' && state.snapshot?.fromVersion).toBe(current);
 
     const again = await init(name);
-    expect(again).toMatchObject({ status: 'ready', version: 1 });
+    expect(again).toMatchObject({ status: 'ready', version: current });
     if (again.status !== 'ready') return;
     expect(await again.repository.listWorkspaces()).toEqual([workspace]);
   });
 
-  it('Sicherung schlägt fehl: keine Migration, Daten unverändert in v1', async () => {
+  it('Sicherung schlägt fehl: keine Migration, Daten unverändert', async () => {
     const name = nextName();
-    await seedV1(name);
-    const state = await init(name, withV2(), {
+    await seedCurrent(name);
+    const state = await init(name, withNext(), {
       snapshot: () => Promise.reject(new Error('Speicher voll')),
     });
-    expect(state).toMatchObject({ status: 'failed', reason: 'backup', storedVersion: 1 });
-    expect(await init(name)).toMatchObject({ status: 'ready', version: 1 });
+    expect(state).toMatchObject({ status: 'failed', reason: 'backup', storedVersion: current });
+    expect(await init(name)).toMatchObject({ status: 'ready', version: current });
   });
 
   it('Datenbank aus neuerer App-Version wird nicht geöffnet', async () => {
     const name = nextName();
-    await seedV1(name);
-    const upgraded = await init(name, withV2());
+    await seedCurrent(name);
+    const upgraded = await init(name, withNext());
     if (upgraded.status === 'ready') upgraded.repository.db.close();
     const state = await init(name);
-    expect(state).toMatchObject({ status: 'failed', reason: 'newer-version', storedVersion: 2 });
+    expect(state).toMatchObject({ status: 'failed', reason: 'newer-version', storedVersion: next });
   });
 
   it('anderes Fenster aktualisiert: dieses Fenster wird als veraltet gemeldet', async () => {
     const name = nextName();
-    await seedV1(name);
+    await seedCurrent(name);
     let outdated = false;
     const first = await init(name, undefined, { onOutdated: () => (outdated = true) });
     expect(first.status).toBe('ready');
-    const second = await init(name, withV2());
-    expect(second).toMatchObject({ status: 'ready', version: 2 });
+    const second = await init(name, withNext());
+    expect(second).toMatchObject({ status: 'ready', version: next });
     expect(outdated).toBe(true);
+  });
+
+  it('echte Migration 0.1 → 0.2 (v1 → v2): Daten aus 0.1 bleiben, Bibliothekstabellen neu', async () => {
+    const name = nextName();
+    const v1 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 1));
+    const repo = new Repository(v1);
+    const workspace = await repo.createWorkspace('Garten');
+    await repo.renameWorkspace(workspace.id, 'Mein Garten');
+    const outbox = await v1.outbox.toArray();
+    v1.close();
+
+    const state = await init(name);
+    expect(state).toMatchObject({ status: 'ready', version: 2, migratedFrom: 1 });
+    if (state.status !== 'ready') return;
+    const db = state.repository.db;
+    expect((await db.workspaces.get(workspace.id))?.name).toBe('Mein Garten');
+    expect(await db.outbox.toArray()).toEqual(outbox);
+    expect(await db.plants.count()).toBe(0);
+    expect(await db.plantOverrides.count()).toBe(0);
+    const [info] = await listSnapshots(name, dexieOptions);
+    expect(info).toMatchObject({ fromVersion: 1, toVersion: 2, reason: 'before-migration' });
   });
 });

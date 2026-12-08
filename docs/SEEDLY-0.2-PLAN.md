@@ -35,6 +35,8 @@ Status: **Freigegeben (B1–B4 entschieden 2026-12-08, jeweils wie vorgeschlagen
 - Seiten „Pflanzen“: Liste mit Kategorien und Suche, Detail mit Herkunft je Feld (System/eigen), bearbeiten, zurücksetzen, eigene Art/Sorte anlegen, löschen mit Rückfrage.
 - **Akzeptanz:** Unit-Tests für Vererbung, Überschreiben, Zurücksetzen, Bibliotheks-Update, Konflikte über zwei Geräte; E2E offline anlegen/bearbeiten/suchen; axe; Sicherung enthält die neuen Daten.
 
+- **Umsetzung (2026-12-08):** Schema v2, Startbibliothek mit 88 Einträgen, Überschreibung je Feld, eigene Arten/Sorten mit Vererbung, eigene Kategorien, Suche, Seiten „Pflanzen“ und Pflanzendetail. Details in DECISIONS.
+
 ### Schritt 2 – Bestand, Lagerorte, Bewegungen, Keimtests
 
 - Lagerorte als Baum (ohne Zyklen, auch nicht durch Abgleich), Chargen mit Pflanzbezug, Materialtyp, Menge/Einheit/Genauigkeit (B3), Herkunft, Kauf-/Erntejahr, Haltbarkeit, F1/Bio, Preis, Notiz.

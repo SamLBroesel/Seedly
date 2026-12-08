@@ -1,4 +1,5 @@
 import { Dexie, type DexieOptions, type EntityTable, type Table, type Transaction } from 'dexie';
+import type { Plant, PlantCategory, PlantOverride } from '../library/model';
 import type { OutboxEntry, Workspace } from './model';
 import type { HlcState } from './hlc';
 
@@ -83,6 +84,9 @@ export type SeedlyDatabase = Dexie & {
   syncState: EntityTable<SyncState, 'workspaceId'>;
   conflicts: EntityTable<Conflict, 'id'>;
   quarantine: EntityTable<QuarantineEntry, 'id'>;
+  plants: EntityTable<Plant, 'id'>;
+  plantOverrides: EntityTable<PlantOverride, 'id'>;
+  plantCategories: EntityTable<PlantCategory, 'id'>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -99,7 +103,7 @@ export interface SchemaVersion {
   upgrade?: (tx: Transaction) => Promise<void>;
 }
 
-/** Schema v1 (0.1) – nach der ersten Veröffentlichung eingefroren. */
+/** Schema-Versionen; veröffentlichte Versionen sind eingefroren (v1 = 0.1). */
 export const schemaVersions: readonly SchemaVersion[] = [
   {
     version: 1,
@@ -112,6 +116,15 @@ export const schemaVersions: readonly SchemaVersion[] = [
       syncState: 'workspaceId',
       conflicts: 'id, workspaceId',
       quarantine: 'id, workspaceId',
+    },
+  },
+  /** Schema v2 (0.2): Pflanzenbibliothek – eigene Arten/Sorten, Überschreibungen, Kategorien. */
+  {
+    version: 2,
+    stores: {
+      plants: 'id, workspaceId',
+      plantOverrides: 'id, workspaceId',
+      plantCategories: 'id, workspaceId',
     },
   },
 ];

@@ -554,3 +554,131 @@ button:disabled {
 .preview h3 {
   margin-top: 0;
 }
+
+/* Pflanzenbibliothek (0.2 Schritt 1). Nur vorhandene Farbvariablen. */
+.plant-botanical {
+  font-style: italic;
+}
+
+.plant-facts {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+
+.plant-facts div {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) 2fr;
+  gap: 4px 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.plant-facts dt {
+  color: var(--muted);
+}
+
+.plant-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .plant-facts div {
+    grid-template-columns: 1fr;
+  }
+}
+
+.origin {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+}
+
+.plant-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.plant-form .form-field {
+  flex: none;
+}
+
+.field-group {
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.field-group legend {
+  padding: 0 4px;
+}
+
+.month-grid,
+.check-grid {
+  display: grid;
+  gap: 4px 12px;
+  margin: 4px 0;
+}
+
+.month-grid {
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+}
+
+.check-grid {
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+.month-grid label,
+.check-grid label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.month-grid input,
+.check-grid input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.pair label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.pair input {
+  min-width: 0;
+  width: 100%;
+}
+
+.link-button {
+  min-height: 44px;
+  margin-left: 8px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}

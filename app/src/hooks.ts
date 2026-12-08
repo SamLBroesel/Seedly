@@ -38,10 +38,12 @@ export function useMediaQuery(query: string): boolean {
 
 /** Setzt den Fokus nach Seitenwechsel auf die Hauptüberschrift (Screenreader, Tastatur). */
 export function useFocusHeadingOnRouteChange(route: Route): void {
-  const previousRoute = useRef(route.name);
+  // Auch zwischen zwei Pflanzen (gleiche Seite, anderer Verweis) neu fokussieren.
+  const key = JSON.stringify(route);
+  const previousRoute = useRef(key);
   useEffect(() => {
-    if (previousRoute.current === route.name) return;
-    previousRoute.current = route.name;
+    if (previousRoute.current === key) return;
+    previousRoute.current = key;
     document.querySelector<HTMLElement>('main h1')?.focus();
-  }, [route.name]);
+  }, [key]);
 }

@@ -11,6 +11,8 @@ const pages = [
   './#/arbeitsbereiche',
   './#/diagnose',
   './#/abgleich',
+  './#/pflanzen',
+  './#/pflanzen/system%3Acarrot',
   './#/gibt-es-nicht',
 ];
 
@@ -52,7 +54,14 @@ test('Tastatur: Sprunglink zuerst, führt zum Inhalt; Navigation erreichbar', as
 });
 
 test('Bedienelemente sind mindestens 44 px hoch (Touch-Ziele)', async ({ page }) => {
-  for (const path of ['./', './#/einstellungen', './#/arbeitsbereiche', './#/diagnose']) {
+  for (const path of [
+    './',
+    './#/einstellungen',
+    './#/arbeitsbereiche',
+    './#/diagnose',
+    './#/pflanzen',
+    './#/pflanzen/system%3Acarrot',
+  ]) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();
     const small = await page

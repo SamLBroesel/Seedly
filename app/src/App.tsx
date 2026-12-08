@@ -7,6 +7,8 @@ import { DatabaseNotice } from './pages/DatabaseNotice';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PlantPage } from './pages/PlantPage';
+import { PlantsPage } from './pages/PlantsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SyncPage } from './pages/SyncPage';
 import { WorkspacesPage } from './pages/WorkspacesPage';
@@ -23,12 +25,15 @@ import { useWorkspaces } from './workspace';
  */
 const navigation: { target: PageName; label: MessageKey; icon: string }[] = [
   { target: 'home', label: 'nav.home', icon: 'dashboard' },
+  { target: 'plants', label: 'nav.plants', icon: 'plant' },
   { target: 'settings', label: 'nav.settings', icon: 'settings' },
 ];
 
 /** Seiten, die in der Navigation unter einem Hauptbereich hervorgehoben werden. */
-const sectionOf: Record<PageName, PageName> = {
+const sectionOf: Record<PageName | 'plant', PageName> = {
   home: 'home',
+  plants: 'plants',
+  plant: 'plants',
   settings: 'settings',
   diagnostics: 'settings',
   workspaces: 'settings',
@@ -179,6 +184,10 @@ function Page({ route }: { route: Route }) {
       return <WorkspacesPage />;
     case 'sync':
       return <SyncPage />;
+    case 'plants':
+      return <PlantsPage />;
+    case 'plant':
+      return <PlantPage plantRef={route.ref} />;
     case 'not-found':
       return <NotFoundPage />;
   }

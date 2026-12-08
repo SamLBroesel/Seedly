@@ -1,4 +1,10 @@
 import type { z } from 'zod';
+import {
+  plantCategorySchema,
+  plantFieldNames,
+  plantOverrideSchema,
+  plantSchema,
+} from '../library/model';
 import { workspaceSchema } from './model';
 
 // Registrierung der synchronisierten Entitätsarten. Neue Fachmodule tragen sich hier ein (plus
@@ -34,6 +40,34 @@ export const entityDefinitions = {
     immutable: false,
     softDelete: false,
     workspaceField: 'id',
+  },
+  // 0.2 Pflanzenbibliothek (Schema v2)
+  plant: {
+    type: 'plant',
+    table: 'plants',
+    schema: plantSchema,
+    conflictFields: ['kind', 'parent', ...plantFieldNames],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  plantOverride: {
+    type: 'plantOverride',
+    table: 'plantOverrides',
+    schema: plantOverrideSchema,
+    conflictFields: plantFieldNames,
+    immutable: false,
+    softDelete: false,
+    workspaceField: 'workspaceId',
+  },
+  plantCategory: {
+    type: 'plantCategory',
+    table: 'plantCategories',
+    schema: plantCategorySchema,
+    conflictFields: ['name'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
   },
 } as const satisfies Record<string, EntityDefinition>;
 

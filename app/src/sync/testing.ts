@@ -176,14 +176,29 @@ export async function digest(db: SeedlyDatabase, workspaceId: string): Promise<s
         .filter((row) => (row.workspaceId ?? row.id) === workspaceId)
         .toArray()
     ).sort((a, b) => a.id.localeCompare(b.id));
-  return JSON.stringify({
-    workspaces: await rows('workspaces'),
-    notes: await rows('testNotes'),
-    entries: await rows('testEntries'),
-    versions: (await db.versions.where('workspaceId').equals(workspaceId).toArray()).sort((a, b) =>
-      a.key.localeCompare(b.key),
-    ),
-  });
+  const entities: Record<string, unknown> = {};
+  for (const definition of Object.values(testRegistry)) {
+    entities[definition.table] = await rows(definition.table);
+  }
+  return JSON.stringify(
+    canonical({
+      ...entities,
+      versions: (await db.versions.where('workspaceId').equals(workspaceId).toArray()).sort(
+        (a, b) => a.key.localeCompare(b.key),
+      ),
+    }),
+  );
+}
+
+/** Schlüssel sortiert: Zusammengeführte Objekte sind inhaltlich gleich, aber anders angeordnet. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, canonical((value as Record<string, unknown>)[key])]),
+  );
 }
 
 export async function closeAll(devices: VirtualDevice[]): Promise<void> {

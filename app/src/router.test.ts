@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hrefFor, parseHash } from './router';
+import { hrefFor, hrefForPlant, parseHash } from './router';
 
 describe('parseHash', () => {
   it('leerer Hash ist die Startseite', () => {
@@ -25,5 +25,22 @@ describe('hrefFor', () => {
     expect(parseHash(hrefFor('home'))).toEqual({ name: 'home' });
     expect(parseHash(hrefFor('settings'))).toEqual({ name: 'settings' });
     expect(parseHash(hrefFor('workspaces'))).toEqual({ name: 'workspaces' });
+  });
+});
+
+describe('Pflanzen', () => {
+  it('Liste und Detail mit System- und eigenem Verweis', () => {
+    expect(parseHash('#/pflanzen')).toEqual({ name: 'plants' });
+    expect(parseHash(hrefForPlant('system:sweet-pepper'))).toEqual({
+      name: 'plant',
+      ref: 'system:sweet-pepper',
+    });
+    const id = '019b0000-0000-7000-8000-000000000001';
+    expect(parseHash(hrefForPlant(id))).toEqual({ name: 'plant', ref: id });
+  });
+
+  it('ungültige Verweise ergeben not-found', () => {
+    expect(parseHash('#/pflanzen/<script>').name).toBe('not-found');
+    expect(parseHash('#/pflanzen/%E0%A4%A').name).toBe('not-found');
   });
 });

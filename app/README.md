@@ -23,7 +23,7 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 - `.env.local` nach Vorlage `.env.example` (ab Schritt 5). Werte sind öffentliche Kennungen, trotzdem nicht committen; in GitHub als **Repository-Variable** `VITE_DROPBOX_APP_KEY`.
 - Namen getrennt vom Prototyp (D3): localStorage-Schlüssel mit Präfix `seedly.app.` (`src/storageKeys.ts`).
 
-## Stand
+## Stand 0.1
 
 | Schritt | Inhalt                                                                                                         | Status                                      |
 | ------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -34,3 +34,12 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | 5       | Abgleich mit Dropbox: Verknüpfung je Arbeitsbereich, Beitritt, Konflikte, Fehlersimulation unter Diagnose      | Gerätetest bestanden                        |
 | 6       | Sicherung `.seedly` (Format 2): Prüfung, Vorschau, Wiederherstellen als neues Gerät; Hinweis auf Sicherung     | automatisiert grün                          |
 | 7       | Abschluss: Ergebnisse in `docs/RESULTS-0.1.md`, Doku nachgeführt, Version 0.1.0                                | freigegeben (2026-12-08)                    |
+
+## Stand 0.2 (Plan: `docs/SEEDLY-0.2-PLAN.md`)
+
+| Schritt | Inhalt                                                                                              | Status                      |
+| ------- | --------------------------------------------------------------------------------------------------- | --------------------------- |
+| 1       | Pflanzenbibliothek: Startliste (88), Überschreibung je Feld, eigene Arten/Sorten, Kategorien, Suche | automatisiert grün          |
+| 2       | Bestand, Lagerorte, Bewegungen, Keimtests                                                           | offen (danach Gerätetest A) |
+| 3       | Fotos, Suche, Einkauf, Übersicht                                                                    | offen                       |
+| 4       | Abschluss 0.2                                                                                       | offen (Gerätetest B)        |
