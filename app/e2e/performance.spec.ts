@@ -68,6 +68,19 @@ test('Wiederherstellen und Seiten mit großem Datenbestand', async ({ page }, te
       .click();
     await expect(page.getByTestId('photo').first().getByRole('img')).toBeVisible();
   });
+  await measure('garden.list.ms', async () => {
+    await page.goto('./#/garten');
+    await expect(page.getByTestId('group')).toHaveCount(300);
+  });
+  await measure('group.page.ms', async () => {
+    await page.getByTestId('group').first().getByRole('link').click();
+    await expect(page.getByTestId('event')).toHaveCount(10);
+  });
+  await measure('calendar.ms', async () => {
+    await page.goto('./#/kalender');
+    await expect(page.locator('#calendar-agenda')).toBeVisible();
+    await expect(page.getByTestId('task').first()).toBeVisible();
+  });
   await measure('search.ms', async () => {
     await page.goto('./#/suche');
     await page.getByTestId('global-search').fill('tomate');

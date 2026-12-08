@@ -22,11 +22,17 @@ import { resolveLibrary } from '../library/resolve';
 import { systemRef } from '../library/resolve';
 import { loadSystemLibrary } from '../library/system';
 import { addPhoto } from '../photos/actions';
+import { addEvent, startCultivation } from '../cultivation/actions';
+import { summarizeGroups } from '../cultivation/lifecycle';
+import { createArea } from '../garden/actions';
+import { createTask } from '../tasks/actions';
+import { agendaOf } from '../tasks/calendar';
+import { addDays } from '../tasks/sequences';
 import { FakeProvider } from '../sync/fakeProvider';
 import { closeAll, createDevice, link, newDatabase, type VirtualDevice } from '../sync/testing';
 
 // 0.2 Schritt 4: Leistungsmessung mit realistischen Datenmengen (Plan: 500 Chargen, 5 000
-// Bewegungen, 200 Fotos). Läuft nur auf Anforderung (SEEDLY_PERF=1), nicht in CI: Die Werte
+// Bewegungen, 200 Fotos); 0.3 Schritt 4 ergänzt 300 Anbaugruppen, 3 000 Ereignisse, 1 000 Aufgaben. Läuft nur auf Anforderung (SEEDLY_PERF=1), nicht in CI: Die Werte
 // hängen vom Rechner ab und sind kein Bestehenskriterium, nur Beleg für RESULTS-0.2.md.
 // Hinweis: IndexedDB ist hier fake-indexeddb (in Node, deutlich langsamer als im Browser); die
 // Zeiten der Datenbankzugriffe sind deshalb nur Obergrenzen. Rechenlogik läuft unverändert.
@@ -36,7 +42,17 @@ import { closeAll, createDevice, link, newDatabase, type VirtualDevice } from '.
 const enabled = process.env.SEEDLY_PERF === '1';
 const outDir = process.env.SEEDLY_PERF_OUT;
 
-const counts = { locations: 30, lots: 500, movementsPerLot: 10, photos: 200, photoBytes: 400_000 };
+const counts = {
+  locations: 30,
+  lots: 500,
+  movementsPerLot: 10,
+  photos: 200,
+  photoBytes: 400_000,
+  areas: 20,
+  groups: 300,
+  eventsPerGroup: 10,
+  tasks: 1000,
+};
 const day = '2026-12-08';
 
 // Kleinstes gültiges PNG; dahinter eindeutige Füllbytes, damit jedes Foto realistisch groß ist
@@ -162,7 +178,69 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         }
         return created;
       });
-      expect(await db.movements.count()).toBe(counts.lots * counts.movementsPerLot);
+      // 0.3: Flächen, Anbaugruppen (ein Drittel aus Stück-Chargen gesät, bucht ab), Ereignisse,
+      // Aufgaben rund um den Stichtag.
+      const sownFromLots = await measure('seed.garden.ms', async () => {
+        const lots = await db.lots.where('workspaceId').equals(ws).toArray();
+        const pieceLots = lots.filter((lot) => lot.unit === 'piece');
+        const areas: string[] = [];
+        for (let i = 0; i < counts.areas; i++) {
+          const parentId = i < 4 ? null : (areas[i % 4] ?? null);
+          const kind = i < 4 ? 'garden' : 'bed';
+          areas.push((await createArea(repo, ws, { name: `Fläche ${i + 1}`, parentId, kind })).id);
+        }
+        let booked = 0;
+        const others = [
+          'water',
+          'fertilize',
+          'note',
+          'prune',
+          'water',
+          'fertilize',
+          'water',
+        ] as const;
+        for (let g = 0; g < counts.groups; g++) {
+          const lot = g % 3 === 0 ? pieceLots[g % pieceLots.length] : undefined;
+          if (lot) booked += 1;
+          const group = await startCultivation(repo, ws, {
+            plantRef: lot ? null : (plantRefs[g % plantRefs.length] ?? null),
+            label: lot ? null : `Satz ${g + 1}`,
+            areaId: areas[g % areas.length] ?? null,
+            start: g % 2 === 0 ? 'sow-indoor' : 'sow-direct',
+            occurredOn: '2026-03-01',
+            count: 2,
+            approximate: false,
+            lotId: lot?.id ?? null,
+            lotAmount: null,
+            note: null,
+          });
+          await addEvent(repo, ws, group.id, {
+            kind: 'germination',
+            occurredOn: '2026-03-10',
+            count: 2,
+          });
+          for (let e = 2; e < counts.eventsPerGroup; e++) {
+            await addEvent(repo, ws, group.id, {
+              kind: others[e % others.length] ?? 'water',
+              occurredOn: addDays('2026-03-10', e * 7),
+            });
+          }
+          for (let t = 0; t < counts.tasks / counts.groups && g * 4 + t < counts.tasks; t++) {
+            await createTask(repo, ws, {
+              title: null,
+              kind: (['water', 'fertilize', 'harvest', 'prune'] as const)[t] ?? 'water',
+              groupId: group.id,
+              areaId: null,
+              due: addDays(day, ((g + t * 37) % 60) - 20),
+            });
+          }
+        }
+        return booked;
+      });
+      expect(await db.cultivationEvents.count()).toBe(counts.groups * counts.eventsPerGroup);
+      expect(await db.tasks.count()).toBe(counts.tasks);
+      results['garden.sownFromLots'] = sownFromLots;
+      expect(await db.movements.count()).toBe(counts.lots * counts.movementsPerLot + sownFromLots);
       expect(await db.attachments.count()).toBe(counts.photos);
       results['outbox.entries'] = await db.outbox.count();
 
@@ -199,9 +277,26 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         globalSearch({ library, lots: views.lots, tree: views.tree }, 'tomate nord'),
       );
 
+      // Was useCultivation (Anbau, Kalender, Übersicht „Heute“) lädt und berechnet.
+      const cultivation = await measure('garden.load.ms', async () => ({
+        groups: await db.cultivationGroups.where('workspaceId').equals(ws).toArray(),
+        events: await db.cultivationEvents.where('workspaceId').equals(ws).toArray(),
+        tasks: await db.tasks.where('workspaceId').equals(ws).toArray(),
+      }));
+      const agenda = await measure('garden.compute.ms', () => {
+        const summaries = summarizeGroups(cultivation.groups, cultivation.events);
+        expect(summaries.size).toBe(counts.groups);
+        return agendaOf(
+          cultivation.tasks.filter((task) => task.status === 'planned'),
+          day,
+          addDays(day, 14),
+        );
+      });
+      results['garden.agenda.due'] = agenda.overdue.length + agenda.today.length;
+
       // Sicherung mit allen Fotos: Export, vollständige Prüfung beim Einlesen.
       const exported = await measure('backup.export.ms', () =>
-        exportBackup(db, { appVersion: '0.2.0-perf' }),
+        exportBackup(db, { appVersion: '0.3.0-perf' }),
       );
       results['backup.bytes'] = exported.blob.size;
       const bytes = await exported.blob.arrayBuffer();
@@ -216,7 +311,7 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         createSnapshot({
           databaseName: db.name,
           toVersion: currentDatabaseVersion + 10,
-          appVersion: '0.2.0-perf',
+          appVersion: '0.3.0-perf',
           options: { indexedDB, IDBKeyRange },
           reason: 'before-migration',
         }),
@@ -243,7 +338,10 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         await measure('sync.joinFromSnapshot.ms', () => b.engine.bootstrapFromSnapshot()),
       ).toBe('loaded');
       expect((await measure('sync.joinCatchUp.ms', () => b.engine.sync())).status).toBe('ok');
-      expect(await b.db.movements.count()).toBe(counts.lots * counts.movementsPerLot);
+      expect(await b.db.movements.count()).toBe(
+        counts.lots * counts.movementsPerLot + sownFromLots,
+      );
+      expect(await b.db.tasks.count()).toBe(counts.tasks);
       // Ohne Snapshot: Beitritt über alle Operationen (Fall „Snapshot fehlt oder ungültig“).
       const c = createDevice({ name: 'perf-c', provider, workspaceId: ws });
       devices.push(c);
@@ -251,7 +349,9 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
       expect((await measure('sync.joinWithoutSnapshot.ms', () => c.engine.sync())).status).toBe(
         'ok',
       );
-      expect(await c.db.movements.count()).toBe(counts.lots * counts.movementsPerLot);
+      expect(await c.db.movements.count()).toBe(
+        counts.lots * counts.movementsPerLot + sownFromLots,
+      );
       // Unveränderter zweiter Lauf: Kosten eines Abgleichs ohne neue Daten.
       expect((await measure('sync.idle.ms', () => a.engine.sync())).status).toBe('ok');
       const up = await measure('sync.photoUpload.ms', () => a.engine.transferAttachments());

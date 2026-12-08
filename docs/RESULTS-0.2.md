@@ -113,4 +113,4 @@ Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederher
 
 ## Freigabe
 
-Offen. Auf Wunsch des Auftraggebers (2026-12-08) wird Gerätetest B zusammen mit dem Gerätetest am Ende von 0.3 durchgeführt ([SEEDLY-0.3-PLAN.md](SEEDLY-0.3-PLAN.md)); danach Befunde beheben oder als Vorschlag aufnehmen und Freigabe beider Versionen.
+Offen. Auf Wunsch des Auftraggebers (2026-12-08) wird Gerätetest B zusammen mit dem Gerätetest am Ende von 0.3 durchgeführt ([SEEDLY-0.3-PLAN.md](SEEDLY-0.3-PLAN.md)); danach Befunde beheben oder als Vorschlag aufnehmen und Freigabe beider Versionen. Die gemeinsame Checkliste (Punkte 1–11 = Gerätetest B, angepasst an die Navigation aus 0.3) steht in [RESULTS-0.3.md](RESULTS-0.3.md).

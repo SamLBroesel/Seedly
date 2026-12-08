@@ -60,6 +60,8 @@ Status: **Freigegeben (C1–C3 entschieden 2026-12-08, jeweils wie vorgeschlagen
 - Leistung mit dem Datenbestand aus 0.2 plus z. B. 300 Anbaugruppen, 3 000 Ereignissen, 1 000 Aufgaben (Messläufe erweitern); `RESULTS-0.3.md`; Doku; Version 0.3.0.
 - **Gerätetest (Meilenstein):** Checkliste von Gerätetest B (0.2) plus Garten, Anbau, Aufgaben und Kalender; danach Freigabe von 0.2 und 0.3.
 
+- **Umsetzung (2026-12-08):** Messläufe erweitert (300 Gruppen, 3 000 Ereignisse, 1 000 Aufgaben), Ergebnisse und Checkliste des gemeinsamen Gerätetests in [RESULTS-0.3.md](RESULTS-0.3.md), Version 0.3.0.
+
 ## 4. Risiken
 
 | #   | Risiko                                              | Gegenmaßnahme                                                                                                      |
