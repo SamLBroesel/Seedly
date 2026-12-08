@@ -37,9 +37,9 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 
 ## Stand 0.2 (Plan: `docs/SEEDLY-0.2-PLAN.md`)
 
-| Schritt | Inhalt                                                                                              | Status                                     |
-| ------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| 1       | Pflanzenbibliothek: Startliste (88), Überschreibung je Feld, eigene Arten/Sorten, Kategorien, Suche | automatisiert grün                         |
-| 2       | Bestand, Lagerorte, Bewegungen, Keimtests                                                           | automatisiert grün (Gerätetest A entfällt) |
-| 3       | Fotos, Suche, Einkauf, Übersicht                                                                    | automatisiert grün                         |
-| 4       | Abschluss: Leistungsmessung, `docs/RESULTS-0.2.md`, Version 0.2.0                                   | automatisiert grün, Gerätetest B offen     |
+| Schritt | Inhalt                                                                                              | Status                                        |
+| ------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 1       | Pflanzenbibliothek: Startliste (88), Überschreibung je Feld, eigene Arten/Sorten, Kategorien, Suche | automatisiert grün                            |
+| 2       | Bestand, Lagerorte, Bewegungen, Keimtests                                                           | automatisiert grün (Gerätetest A entfällt)    |
+| 3       | Fotos, Suche, Einkauf, Übersicht                                                                    | automatisiert grün                            |
+| 4       | Abschluss: Leistungsmessung, `docs/RESULTS-0.2.md`, Version 0.2.0                                   | automatisiert grün, Gerätetest B mit Ende 0.3 |
