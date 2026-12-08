@@ -21,7 +21,7 @@ test('Datenbank öffnet beim Start; Diagnose zeigt Version, Gerät und Ausstand'
 }) => {
   await page.goto('./#/diagnose');
   const facts = page.getByTestId('diagnostics');
-  await expect(facts).toContainText('Version 5');
+  await expect(facts).toContainText('Version 6');
   await expect(facts).toContainText('Nicht übertragene Änderungen');
   await expect(page.getByTestId('database-notice')).toHaveCount(0);
   await page.goto('./#/einstellungen');
@@ -51,7 +51,7 @@ test('Daten aus einer neueren Seedly-Version werden nicht geöffnet', async ({
   await expect(notice).toContainText('aus einer neueren Seedly-Version');
   await expect(page.getByTestId('diagnostics')).toContainText('Fehler (newer-version)');
   // Die App bleibt bedienbar (Einstellungen, Diagnose) und meldet keine Konsolenfehler.
-  await page.getByRole('navigation').getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Einstellungen' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen');
   expect(pageErrors).toEqual([]);
 });
@@ -61,13 +61,13 @@ test('anderes Fenster aktualisiert die Datenbank: dieses Fenster bittet um Neula
   context,
 }) => {
   await page.goto('./#/diagnose');
-  await expect(page.getByTestId('diagnostics')).toContainText('Version 5');
+  await expect(page.getByTestId('diagnostics')).toContainText('Version 6');
   const other = await context.newPage();
   await openBlank(other);
   await other.evaluate(
     () =>
       new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open('seedly', 60);
+        const request = indexedDB.open('seedly', 70);
         request.onsuccess = () => {
           request.result.close();
           resolve();

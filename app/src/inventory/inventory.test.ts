@@ -313,7 +313,7 @@ describe('Abgleich des Bestands zwischen zwei Geräten', () => {
         new Map(all.map((l) => [l.id, l])),
         tree,
       );
-      expect(node?.location.id).toBe(cellar.id);
+      expect(node?.item.id).toBe(cellar.id);
       expect(tree.byId.has(shelf.id)).toBe(false);
     }
     expect(await digest(a.db, garden.id)).toBe(await digest(b.db, garden.id));

@@ -52,6 +52,6 @@ export function globalSearch<L extends SearchableLot>(
     const normalized = [...terms.map(normalizeSearch), ...(plant?.search ?? [])];
     return words.every((word) => normalized.some((term) => term.includes(word)));
   });
-  const locations = input.tree.flat.filter((node) => all([...node.path, node.location.note ?? '']));
+  const locations = input.tree.flat.filter((node) => all([...node.path, node.item.note ?? '']));
   return { plants, lots, locations };
 }

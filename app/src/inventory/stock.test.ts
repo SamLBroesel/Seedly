@@ -174,15 +174,15 @@ describe('Lagerorte als Baum', () => {
     const locations = [location(7, 'A', 8), location(8, 'B', 9), location(9, 'C', 7)];
     for (const order of [locations, [...locations].reverse()]) {
       const tree = buildLocationTree(order, 'de');
-      expect(tree.roots.map((node) => node.location.name)).toEqual(['A']);
+      expect(tree.roots.map((node) => node.item.name)).toEqual(['A']);
       expect(tree.byId.get(id(7))?.cycleBroken).toBe(true);
-      expect(tree.flat.map((node) => node.location.name)).toEqual(['A', 'C', 'B']);
+      expect(tree.flat.map((node) => node.item.name)).toEqual(['A', 'C', 'B']);
     }
   });
 
   it('Ort zeigt auf sich selbst oder auf fehlenden Elternort: steht oben', () => {
     const tree = buildLocationTree([location(1, 'Selbst', 1), location(2, 'Waise', 99)], 'de');
-    expect(tree.roots.map((node) => node.location.name)).toEqual(['Selbst', 'Waise']);
+    expect(tree.roots.map((node) => node.item.name)).toEqual(['Selbst', 'Waise']);
   });
 
   it('Charge in gelöschtem Ort liegt wirksam beim nächsten aktiven Vorfahren', () => {
@@ -193,7 +193,7 @@ describe('Lagerorte als Baum', () => {
     ];
     const tree = buildLocationTree(all, 'de');
     const byId = new Map(all.map((l) => [l.id, l]));
-    expect(effectiveLocation(id(3), byId, tree)?.location.name).toBe('Keller');
+    expect(effectiveLocation(id(3), byId, tree)?.item.name).toBe('Keller');
     expect(effectiveLocation(null, byId, tree)).toBeNull();
     expect(effectiveLocation(id(99), byId, tree)).toBeNull();
   });

@@ -12,6 +12,7 @@ export type Route =
   | { name: 'locations' }
   | { name: 'shopping' }
   | { name: 'search' }
+  | { name: 'garden' }
   /** Charge des Bestands (ID). */
   | { name: 'lot'; id: string }
   | { name: 'not-found'; path: string };
@@ -29,6 +30,7 @@ const paths: Record<PageName, string> = {
   locations: '/bestand/lagerorte',
   shopping: '/bestand/einkauf',
   search: '/suche',
+  garden: '/garten',
 };
 
 const plantPrefix = '/pflanzen/';

@@ -8,6 +8,7 @@ import { hrefFor } from '../router';
 import { Heading, useT } from '../ui';
 import { LocationSelect } from './InventoryFields';
 import { useAction } from './useAction';
+import { InventoryTabs } from './InventoryTabs';
 
 type Ready = Extract<ReturnType<typeof useInventory>, { status: 'ready' }>;
 
@@ -17,6 +18,7 @@ export function LocationsPage() {
   const state = useInventory();
   return (
     <>
+      <InventoryTabs current="locations" />
       <section className="card">
         <Heading>{t('locations.heading')}</Heading>
         <p className="muted">{t('locations.intro')}</p>
@@ -49,7 +51,7 @@ function LocationList({ state }: { state: Ready }) {
   const counts = useMemo(() => {
     const result = new Map<string, number>();
     for (const entry of state.lots) {
-      const id = entry.location?.location.id;
+      const id = entry.location?.item.id;
       if (id) result.set(id, (result.get(id) ?? 0) + 1);
     }
     return result;
@@ -63,9 +65,9 @@ function LocationList({ state }: { state: Ready }) {
         <ul className="plain-list" data-testid="locations">
           {state.tree.flat.map((node) => (
             <LocationItem
-              key={node.location.id}
+              key={node.item.id}
               node={node}
-              lots={counts.get(node.location.id) ?? 0}
+              lots={counts.get(node.item.id) ?? 0}
               state={state}
             />
           ))}
@@ -78,7 +80,7 @@ function LocationList({ state }: { state: Ready }) {
 function LocationItem(props: { node: LocationNode; lots: number; state: Ready }) {
   const t = useT();
   const { node, state } = props;
-  const { location } = node;
+  const { item: location } = node;
   const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
   const [name, setName] = useState(location.name);
   const [parentId, setParentId] = useState(location.parentId);

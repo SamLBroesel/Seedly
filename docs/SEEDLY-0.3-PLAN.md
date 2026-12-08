@@ -35,6 +35,8 @@ Status: **Freigegeben (C1–C3 entschieden 2026-12-08, jeweils wie vorgeschlagen
 - Navigation nach C1.
 - **Akzeptanz:** Unit-Tests Baum und Zyklen über zwei Geräte, Migration, E2E offline, axe.
 
+- **Umsetzung (2026-12-08):** Schema v6 (`gardenAreas`), ein Baum für Gärten und Flächen mit Art, Maßen, Licht, Schutz und Notiz; Baumlogik aus den Lagerorten verallgemeinert (`data/tree.ts`); Seite „Garten“ `#/garten`; Navigation nach C1 (Kalender folgt in Schritt 3). Details in DECISIONS.
+
 ### Schritt 2 – Anbaugruppen und Ereignisse
 
 - Schema v7: Anbaugruppe (C5), Ereignis (C6), Bewegung erhält optionalen Ereignisverweis (Nutzlast-Schema erhöht; ältere Geräte stellen solche Operationen bis zum Update in Quarantäne).

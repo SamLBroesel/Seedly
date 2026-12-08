@@ -11,6 +11,7 @@ import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
 import { LocationSelect, LotBadges, PlantSelect } from './InventoryFields';
 import { useAction } from './useAction';
+import { InventoryTabs } from './InventoryTabs';
 
 /** Bestand: Chargen mit Menge und Lagerort, Filter, neue Charge (B4: Lagerorte hier erreichbar). */
 export function InventoryPage() {
@@ -22,6 +23,7 @@ export function InventoryPage() {
 
   return (
     <>
+      <InventoryTabs current="inventory" />
       <section className="card">
         <Heading>{t('inventory.heading')}</Heading>
         <p className="muted">{t('inventory.intro')}</p>
@@ -90,7 +92,7 @@ function LotList(props: { lots: LotView[]; query: string; within: Set<string> | 
               .filter(Boolean)
               .join(' '),
           ).includes(needle)) &&
-        (within === null || (entry.location !== null && within.has(entry.location.location.id))),
+        (within === null || (entry.location !== null && within.has(entry.location.item.id))),
     );
   }, [lots, query, within]);
   return (

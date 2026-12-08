@@ -18,6 +18,7 @@ import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
 import { PlantSelect } from './InventoryFields';
 import { useAction } from './useAction';
+import { InventoryTabs } from './InventoryTabs';
 
 type Ready = Extract<ReturnType<typeof useInventory>, { status: 'ready' }>;
 
@@ -40,6 +41,7 @@ export function ShoppingPage() {
   const state = useInventory();
   return (
     <>
+      <InventoryTabs current="shopping" />
       <section className="card">
         <Heading>{t('shopping.heading')}</Heading>
         <p className="muted">{t('shopping.intro')}</p>

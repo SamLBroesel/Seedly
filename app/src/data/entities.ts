@@ -14,6 +14,7 @@ import {
   stockRuleSchema,
   storageLocationSchema,
 } from '../inventory/model';
+import { gardenAreaSchema } from '../garden/model';
 import { attachmentSchema } from '../photos/model';
 import { workspaceSchema } from './model';
 
@@ -142,6 +143,15 @@ export const entityDefinitions = {
     table: 'attachments',
     schema: attachmentSchema,
     conflictFields: ['caption'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  gardenArea: {
+    type: 'gardenArea',
+    table: 'gardenAreas',
+    schema: gardenAreaSchema,
+    conflictFields: ['name', 'parentId', 'kind'],
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

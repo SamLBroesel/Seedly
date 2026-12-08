@@ -5,6 +5,7 @@ import { useFocusHeadingOnRouteChange, useMediaQuery, useOnline, useRoute } from
 import { translate, type MessageKey } from './i18n';
 import { DatabaseNotice } from './pages/DatabaseNotice';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
+import { GardenPage } from './pages/GardenPage';
 import { HomePage } from './pages/HomePage';
 import { InventoryPage } from './pages/InventoryPage';
 import { LocationsPage } from './pages/LocationsPage';
@@ -25,21 +26,22 @@ import { TranslateContext, useT, type Translate } from './ui';
 import { useWorkspaces } from './workspace';
 
 /**
- * Hauptbereiche (D6: nur vorhandene). Diagnose ist über die Einstellungen erreichbar.
+ * Hauptbereiche (D6: nur vorhandene; 0.3 Entscheidung C1: höchstens vier, Pflanzen und Bestand
+ * zusammen, Einstellungen in der Kopfzeile). Kalender folgt in 0.3 Schritt 3.
  * Icons aus assets/branding/icons (dekorativ, die Beschriftung trägt die Bedeutung).
  */
 const navigation: { target: PageName; label: MessageKey; icon: string }[] = [
   { target: 'home', label: 'nav.home', icon: 'dashboard' },
-  { target: 'plants', label: 'nav.plants', icon: 'plant' },
+  { target: 'garden', label: 'nav.garden', icon: 'bed' },
   { target: 'inventory', label: 'nav.inventory', icon: 'storage' },
-  { target: 'settings', label: 'nav.settings', icon: 'settings' },
 ];
 
 /** Seiten, die in der Navigation unter einem Hauptbereich hervorgehoben werden. */
 const sectionOf: Record<PageName | 'plant' | 'lot', PageName> = {
   home: 'home',
-  plants: 'plants',
-  plant: 'plants',
+  garden: 'garden',
+  plants: 'inventory',
+  plant: 'inventory',
   inventory: 'inventory',
   locations: 'inventory',
   shopping: 'inventory',
@@ -90,6 +92,16 @@ export function App() {
         >
           <img src="branding/icons/search.svg" alt="" width="24" height="24" />
           <span className="visually-hidden">{t('search.heading')}</span>
+        </a>
+        <a
+          href={hrefFor('settings')}
+          className="header-search"
+          aria-current={
+            route.name !== 'not-found' && sectionOf[route.name] === 'settings' ? 'page' : undefined
+          }
+        >
+          <img src="branding/icons/settings.svg" alt="" width="24" height="24" />
+          <span className="visually-hidden">{t('nav.settings')}</span>
         </a>
       </header>
       <nav className="app-nav" aria-label={t('nav.label')}>
@@ -213,6 +225,8 @@ function Page({ route }: { route: Route }) {
       return <LocationsPage />;
     case 'search':
       return <SearchPage />;
+    case 'garden':
+      return <GardenPage />;
     case 'shopping':
       return <ShoppingPage />;
     case 'lot':

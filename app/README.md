@@ -43,3 +43,12 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | 2       | Bestand, Lagerorte, Bewegungen, Keimtests                                                           | automatisiert grün (Gerätetest A entfällt)    |
 | 3       | Fotos, Suche, Einkauf, Übersicht                                                                    | automatisiert grün                            |
 | 4       | Abschluss: Leistungsmessung, `docs/RESULTS-0.2.md`, Version 0.2.0                                   | automatisiert grün, Gerätetest B mit Ende 0.3 |
+
+## Stand 0.3 (Plan: `docs/SEEDLY-0.3-PLAN.md`)
+
+| Schritt | Inhalt                                                                                                              | Status             |
+| ------- | ------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 1       | Gärten und Flächen (Schema v6), Navigation Übersicht · Garten · Bestand mit Reitern, Einstellungen in der Kopfzeile | automatisiert grün |
+| 2       | Anbaugruppen und Ereignisse, Aussaat bucht Bestand                                                                  | offen              |
+| 3       | Aufgaben, Kalender, Aussaatempfehlungen                                                                             | offen              |
+| 4       | Abschluss 0.3 mit gemeinsamem Gerätetest (inkl. B aus 0.2)                                                          | offen              |

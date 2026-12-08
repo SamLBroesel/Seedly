@@ -353,7 +353,7 @@ function movementLabel(movement: Movement, t: ReturnType<typeof useT>): string {
 
 function Relocate({ entry, state }: { entry: LotView; state: Ready }) {
   const t = useT();
-  const [target, setTarget] = useState<string | null>(entry.location?.location.id ?? null);
+  const [target, setTarget] = useState<string | null>(entry.location?.item.id ?? null);
   const { busy, run, view } = useAction();
   const submit = (event: FormEvent) => {
     event.preventDefault();

@@ -10,7 +10,7 @@ test('Startseite lädt unter dem Pages-Unterpfad mit Logo', async ({ page }) => 
 
 test('Navigation und Reload auf einer Unterseite (Hash-Routing)', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('navigation').getByRole('link', { name: 'Einstellungen' }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Einstellungen' }).click();
   await expect(page).toHaveURL(/#\/einstellungen$/);
   await expect(page.locator('main h1')).toBeFocused();
   await page.getByRole('link', { name: 'Diagnose und Geräteprotokoll' }).click();

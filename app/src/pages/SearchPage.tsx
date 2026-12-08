@@ -103,7 +103,7 @@ export function SearchPage() {
               </h2>
               <ul className="plain-list" data-testid="search-locations">
                 {results.locations.slice(0, limit).map((node) => (
-                  <li key={node.location.id} className="row">
+                  <li key={node.item.id} className="row">
                     <a href={hrefFor('locations')}>{node.path.join(' / ')}</a>
                   </li>
                 ))}

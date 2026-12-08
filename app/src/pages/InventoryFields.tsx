@@ -1,19 +1,21 @@
 import { useId } from 'react';
 import type { ResolvedLibrary } from '../library/resolve';
-import { germinationRate, type LocationTree } from '../inventory/stock';
+import type { Tree, TreeItem } from '../data/tree';
+import { germinationRate } from '../inventory/stock';
 import type { LotView } from '../inventory/useInventory';
 import { fill } from '../i18n';
 import { useT } from '../ui';
 
-// Gemeinsame Eingaben des Bestands (Auswahl von Lagerort und Pflanze).
+// Gemeinsame Eingaben des Bestands (Auswahl von Lagerort und Pflanze). Die Baumauswahl gilt
+// für jeden Baum (Lagerorte, Gartenflächen).
 
 export function LocationSelect(props: {
-  tree: LocationTree;
+  tree: Tree<TreeItem>;
   value: string | null;
   onChange: (value: string | null) => void;
   label: string;
   /** Diese Orte nicht anbieten (z. B. der Ort selbst und seine Unterorte). */
-  exclude?: ReadonlySet<string>;
+  exclude?: ReadonlySet<string> | undefined;
   noneLabel?: string;
   testId?: string;
 }) {
@@ -30,9 +32,9 @@ export function LocationSelect(props: {
       >
         <option value="">{props.noneLabel ?? t('location.none')}</option>
         {props.tree.flat
-          .filter((node) => !props.exclude?.has(node.location.id))
+          .filter((node) => !props.exclude?.has(node.item.id))
           .map((node) => (
-            <option key={node.location.id} value={node.location.id}>
+            <option key={node.item.id} value={node.item.id}>
               {node.path.join(' / ')}
             </option>
           ))}

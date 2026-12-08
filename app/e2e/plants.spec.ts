@@ -28,7 +28,14 @@ test('Bibliothek offline: suchen, überschreiben, zurücksetzen, Sorte, eigene A
   context,
 }) => {
   await goOffline(page, context);
-  await page.getByRole('navigation').getByRole('link', { name: 'Pflanzen' }).click();
+  await page
+    .getByRole('navigation', { name: 'Hauptnavigation' })
+    .getByRole('link', { name: 'Bestand' })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Bereiche des Bestands' })
+    .getByRole('link', { name: 'Pflanzen' })
+    .click();
   await expect(page.locator('main h1')).toHaveText('Pflanzen');
   await expect(page.getByTestId('plant').first()).toBeVisible();
 
@@ -82,7 +89,14 @@ test('Bibliothek offline: suchen, überschreiben, zurücksetzen, Sorte, eigene A
   await expect(facts(page, 'harvest')).toHaveText('Juni–Oktobervon Möhre');
 
   // Eigene Art anlegen und löschen (mit Bestätigung).
-  await page.getByRole('navigation').getByRole('link', { name: 'Pflanzen' }).click();
+  await page
+    .getByRole('navigation', { name: 'Hauptnavigation' })
+    .getByRole('link', { name: 'Bestand' })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Bereiche des Bestands' })
+    .getByRole('link', { name: 'Pflanzen' })
+    .click();
   await page.getByLabel('Name der Art').fill('Haferwurzel');
   await page.getByRole('button', { name: 'Anlegen' }).click();
   await expect(page.locator('main h1')).toHaveText('Haferwurzel');

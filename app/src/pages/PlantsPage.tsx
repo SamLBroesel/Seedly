@@ -8,6 +8,7 @@ import { useLibrary } from '../library/useLibrary';
 import { hrefForPlant } from '../router';
 import { Heading, useT, type Translate } from '../ui';
 import { useAction } from './useAction';
+import { InventoryTabs } from './InventoryTabs';
 
 /** Pflanzenbibliothek: Startliste und eigene Pflanzen, Suche, Kategorien, eigene Art anlegen. */
 export function PlantsPage() {
@@ -20,6 +21,7 @@ export function PlantsPage() {
 
   return (
     <>
+      <InventoryTabs current="plants" />
       <section className="card">
         <Heading>{t('plants.heading')}</Heading>
         <p className="muted">{t('plants.intro')}</p>

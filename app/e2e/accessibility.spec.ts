@@ -17,6 +17,7 @@ const pages = [
   './#/bestand/lagerorte',
   './#/bestand/einkauf',
   './#/suche',
+  './#/garten',
   './#/gibt-es-nicht',
 ];
 
@@ -46,7 +47,7 @@ test('Tastatur: Sprunglink zuerst, führt zum Inhalt; Navigation erreichbar', as
   await page.keyboard.press('Enter');
   await expect(page.locator('main')).toBeFocused();
 
-  const settings = page.getByRole('navigation').getByRole('link', { name: 'Einstellungen' });
+  const settings = page.getByRole('banner').getByRole('link', { name: 'Einstellungen' });
   await settings.focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#\/einstellungen$/);
@@ -68,11 +69,12 @@ test('Bedienelemente sind mindestens 44 px hoch (Touch-Ziele)', async ({ page })
     './#/bestand',
     './#/bestand/lagerorte',
     './#/bestand/einkauf',
+    './#/garten',
   ]) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();
     const small = await page
-      .locator('main button, main .choice label, .app-nav a')
+      .locator('main button, main .choice label, .app-nav a, .tabs a, .header-search')
       .evaluateAll((elements) =>
         elements
           .filter((element) => element.getBoundingClientRect().height < 44)
@@ -87,7 +89,7 @@ test('Diagnose ist unter „Einstellungen“ eingeordnet; Geräteprotokoll zähl
 }) => {
   await page.goto('./#/diagnose');
   await expect(
-    page.getByRole('navigation').getByRole('link', { name: 'Einstellungen' }),
+    page.getByRole('banner').getByRole('link', { name: 'Einstellungen' }),
   ).toHaveAttribute('aria-current', 'page');
   const log = page.getByTestId('device-log');
   await expect(log).toContainText('start');

@@ -7,6 +7,7 @@ import type {
   StockRule,
   StorageLocation,
 } from '../inventory/model';
+import type { GardenArea } from '../garden/model';
 import type { Plant, PlantCategory, PlantOverride } from '../library/model';
 import type { Attachment, StoredBlob, Transfer } from '../photos/model';
 import type { OutboxEntry, Workspace } from './model';
@@ -110,6 +111,7 @@ export type SeedlyDatabase = Dexie & {
    * Derselbe Inhalt in zwei Arbeitsbereichen wird in beide Cloud-Ordner übertragen.
    */
   transfers: Table<Transfer, [string, string]>;
+  gardenAreas: EntityTable<GardenArea, 'id'>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -175,6 +177,13 @@ export const schemaVersions: readonly SchemaVersion[] = [
       attachments: 'id, workspaceId, lotId, sha256',
       blobs: 'sha256',
       transfers: '[workspaceId+sha256], workspaceId, status',
+    },
+  },
+  /** Schema v6 (0.3): Gärten und Flächen als ein Baum. */
+  {
+    version: 6,
+    stores: {
+      gardenAreas: 'id, workspaceId',
     },
   },
 ];

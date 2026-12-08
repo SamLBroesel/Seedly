@@ -1,3 +1,4 @@
+import { buildTree, effectiveNode, type Tree, type TreeNode } from '../data/tree';
 import type { GerminationTest, Lot, Movement, StorageLocation } from './model';
 
 // Reine Rechenlogik des Bestands (DOMAIN-Invarianten), ohne Datenbank testbar.
@@ -74,107 +75,16 @@ export function germinationRate(
 
 // ---------- Lagerorte ----------
 
-export interface LocationNode {
-  location: StorageLocation;
-  /** Namen vom obersten Lagerort bis zu diesem. */
-  path: string[];
-  depth: number;
-  children: LocationNode[];
-  /** Im Abgleich entstandener Zyklus wurde hier aufgetrennt (Ort steht oben). */
-  cycleBroken: boolean;
-}
+/** Lagerort im Baum (allgemeine Baumlogik in data/tree.ts, Zyklen deterministisch aufgetrennt). */
+export type LocationNode = TreeNode<StorageLocation>;
+export type LocationTree = Tree<StorageLocation>;
 
-export interface LocationTree {
-  roots: LocationNode[];
-  byId: Map<string, LocationNode>;
-  /** In Baumreihenfolge (für Auswahllisten). */
-  flat: LocationNode[];
-  /** Nachfahren eines Orts einschließlich sich selbst (Verschieben darf nicht hinein). */
-  subtree(id: string): Set<string>;
-}
-
-/**
- * Baum der aktiven Lagerorte. Fehlender oder gelöschter Elternort: Ort steht oben. Zyklen
- * (zwei Geräte verschieben gleichzeitig A unter B und B unter A) werden deterministisch an dem
- * Ort mit der kleinsten ID aufgetrennt, damit alle Geräte denselben Baum zeigen.
- */
+/** Baum der aktiven Lagerorte. */
 export function buildLocationTree(
   locations: readonly StorageLocation[],
   locale: string,
 ): LocationTree {
-  const all = new Map(locations.map((location) => [location.id, location]));
-  const active = new Map(
-    locations.filter((location) => location.deletedAt === null).map((l) => [l.id, l]),
-  );
-  // Gelöschter Elternort: nächster aktiver Vorfahre (wie bei Chargen, effectiveLocation).
-  const parentOf = new Map<string, string | null>();
-  for (const location of active.values()) {
-    let parent = location.parentId;
-    const seen = new Set<string>([location.id]);
-    while (parent !== null && !active.has(parent) && !seen.has(parent)) {
-      seen.add(parent);
-      parent = all.get(parent)?.parentId ?? null;
-    }
-    parentOf.set(location.id, parent !== null && active.has(parent) ? parent : null);
-  }
-  const broken = new Set<string>();
-  for (const id of [...active.keys()].sort()) {
-    const seen: string[] = [];
-    let current: string | null = id;
-    while (current !== null && !seen.includes(current)) {
-      seen.push(current);
-      current = parentOf.get(current) ?? null;
-    }
-    if (current !== null) {
-      // Zyklus: kleinste ID im Kreis wird Wurzel.
-      const cycle = seen.slice(seen.indexOf(current));
-      const cut = [...cycle].sort()[0] as string;
-      parentOf.set(cut, null);
-      broken.add(cut);
-    }
-  }
-  const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
-  const byId = new Map<string, LocationNode>();
-  const build = (location: StorageLocation, path: string[], depth: number): LocationNode => {
-    const node: LocationNode = {
-      location,
-      path: [...path, location.name],
-      depth,
-      children: [],
-      cycleBroken: broken.has(location.id),
-    };
-    byId.set(location.id, node);
-    node.children = [...active.values()]
-      .filter((child) => parentOf.get(child.id) === location.id)
-      .sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id))
-      .map((child) => build(child, node.path, depth + 1));
-    return node;
-  };
-  const roots = [...active.values()]
-    .filter((location) => parentOf.get(location.id) === null)
-    .sort((a, b) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id))
-    .map((location) => build(location, [], 0));
-  const flat: LocationNode[] = [];
-  const walk = (node: LocationNode) => {
-    flat.push(node);
-    node.children.forEach(walk);
-  };
-  roots.forEach(walk);
-  return {
-    roots,
-    byId,
-    flat,
-    subtree(id) {
-      const result = new Set<string>();
-      const node = byId.get(id);
-      const collect = (current: LocationNode) => {
-        result.add(current.location.id);
-        current.children.forEach(collect);
-      };
-      if (node) collect(node);
-      return result;
-    },
-  };
+  return buildTree(locations, locale);
 }
 
 /**
@@ -186,13 +96,5 @@ export function effectiveLocation(
   all: ReadonlyMap<string, StorageLocation>,
   tree: LocationTree,
 ): LocationNode | null {
-  let current = locationId;
-  const seen = new Set<string>();
-  while (current !== null && !seen.has(current)) {
-    seen.add(current);
-    const node = tree.byId.get(current);
-    if (node) return node;
-    current = all.get(current)?.parentId ?? null;
-  }
-  return null;
+  return effectiveNode(locationId, all, tree);
 }
