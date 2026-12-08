@@ -46,7 +46,7 @@ Die Freigabe der Produktentwicklung setzt diese Entscheidungen nicht voraus; sie
 | E5 | Verschlüsselung | Sicherungsdatei und Cloud-Ablage derzeit im Klartext. |
 | E6 | Gleichzeitige Erstanlage | Sperrdatei oder bedingte Anlage, damit zwei neue Geräte keinen doppelten Arbeitsbereich anlegen. |
 | E7 | Sicherung großer Datenmengen | Streamen statt ganz im Speicher. |
-| E8 | Bibliotheken für 0.1 | Tailwind/shadcn, i18next usw. aus der Baseline erneut prüfen (Lizenz, Bedarf). |
+| E8 | Bibliotheken für 0.1 | **Entschieden 2026-12-08:** schlank wie im Prototyp, ohne Tailwind/shadcn und i18next. |
 | E9 | Doku-Angleichung | „Google Drive als optionaler Cloud-Speicher“ provider-neutral formulieren (CLAUDE.md, ARCHITECTURE, SYNC). |
 
 ## 5. Freigabe
