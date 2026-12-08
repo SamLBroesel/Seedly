@@ -1,6 +1,6 @@
 # Version 0.2 – Umsetzungsplan (Entwurf)
 
-Status: **Entwurf, Entscheidungen [E] offen.** Erstellt 2026-12-08 nach Freigabe von 0.1. Grundlage: ROADMAP (0.2 = nutzbare Pflanzenbibliothek, Materialbestand, Lagerorte, Bewegungen, Keimtests, Suche, Einkauf), FEATURES F01/F02, DOMAIN, UI, Ergebnisse 0.1. Mit **[E]** markierte Punkte brauchen eine Entscheidung des Auftraggebers; alles andere ist Vorschlag.
+Status: **Freigegeben (B1–B4 entschieden 2026-12-08, jeweils wie vorgeschlagen; B5–B9 als Vorschlag umgesetzt).** Erstellt 2026-12-08 nach Freigabe von 0.1. Grundlage: ROADMAP (0.2 = nutzbare Pflanzenbibliothek, Materialbestand, Lagerorte, Bewegungen, Keimtests, Suche, Einkauf), FEATURES F01/F02, DOMAIN, UI, Ergebnisse 0.1. Mit **[E]** markierte Punkte brauchen eine Entscheidung des Auftraggebers; alles andere ist Vorschlag.
 
 **Arbeitsweise (Wunsch Auftraggeber):** größere Abschnitte, Gerätetests nur an zwei Meilensteinen. Innerhalb eines Schritts weiterhin kleine Commits mit Tests, Migration und Doku; CI muss bei jedem Commit grün sein.
 
