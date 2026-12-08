@@ -21,7 +21,7 @@ test('Datenbank öffnet beim Start; Diagnose zeigt Version, Gerät und Ausstand'
 }) => {
   await page.goto('./#/diagnose');
   const facts = page.getByTestId('diagnostics');
-  await expect(facts).toContainText('Version 2');
+  await expect(facts).toContainText('Version 3');
   await expect(facts).toContainText('Nicht übertragene Änderungen');
   await expect(page.getByTestId('database-notice')).toHaveCount(0);
   await page.goto('./#/einstellungen');
@@ -61,13 +61,13 @@ test('anderes Fenster aktualisiert die Datenbank: dieses Fenster bittet um Neula
   context,
 }) => {
   await page.goto('./#/diagnose');
-  await expect(page.getByTestId('diagnostics')).toContainText('Version 2');
+  await expect(page.getByTestId('diagnostics')).toContainText('Version 3');
   const other = await context.newPage();
   await openBlank(other);
   await other.evaluate(
     () =>
       new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open('seedly', 30);
+        const request = indexedDB.open('seedly', 40);
         request.onsuccess = () => {
           request.result.close();
           resolve();

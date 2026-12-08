@@ -1,0 +1,463 @@
+import { DomainError, type Repository } from '../data/repository';
+import {
+  gardenDateSchema,
+  germinationTestSchema,
+  lotFieldNames,
+  lotSchema,
+  movementSchema,
+  wholeUnits,
+  type GerminationTest,
+  type Lot,
+  type LotFieldName,
+  type LotFields,
+  type Movement,
+  type StorageLocation,
+  type Unit,
+} from './model';
+import { buildLocationTree, signedAmount } from './stock';
+
+// Schreibaktionen des Bestands. Alles über den allgemeinen Schreibpfad (eine Transaktion,
+// Operationen in der Outbox). Prüfungen hier betreffen nur dieses Gerät; was der Abgleich
+// trotzdem zusammenführt (Zyklen, Buchungen auf gelöschte Chargen, andere Einheit), fängt die
+// Rechenlogik in stock.ts sichtbar ab.
+
+/** Heutiges Gartendatum in der Zeitzone des Geräts (ohne Uhrzeit). */
+export function gardenDate(date: Date = new Date()): string {
+  const pad = (value: number) => value.toString().padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// ---------- Lagerorte ----------
+
+export interface LocationInput {
+  name: string;
+  parentId: string | null;
+  note?: string | null;
+}
+
+export async function createLocation(
+  repository: Repository,
+  workspaceId: string,
+  input: LocationInput,
+): Promise<StorageLocation> {
+  return repository.mutate(async (ctx) => {
+    if (input.parentId !== null) await activeLocation(repository, workspaceId, input.parentId);
+    return ctx.create('storageLocation', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      name: input.name,
+      parentId: input.parentId,
+      note: input.note ?? null,
+      deletedAt: null,
+    });
+  });
+}
+
+export async function updateLocation(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+  changes: Partial<LocationInput>,
+): Promise<void> {
+  await repository.mutate(async (ctx) => {
+    if (changes.parentId !== undefined && changes.parentId !== null) {
+      await activeLocation(repository, workspaceId, changes.parentId);
+      const all = await repository.db.storageLocations
+        .where('workspaceId')
+        .equals(workspaceId)
+        .toArray();
+      if (buildLocationTree(all, 'de').subtree(id).has(changes.parentId)) {
+        throw new DomainError('invalid', 'Ein Lagerort kann nicht in sich selbst liegen');
+      }
+    }
+    await ctx.update('storageLocation', workspaceId, id, changes);
+  });
+}
+
+/**
+ * Löscht einen Lagerort. Unterorte und Chargen wandern ausdrücklich zum übergeordneten Ort
+ * (oder nach oben). Was ein anderes Gerät gleichzeitig hineinlegt, zeigt die Rechenlogik
+ * ebenfalls beim nächsten aktiven Vorfahren.
+ */
+export async function deleteLocation(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+): Promise<void> {
+  await repository.mutate(async (ctx) => {
+    const location = await activeLocation(repository, workspaceId, id);
+    const children = await repository.db.storageLocations
+      .where('workspaceId')
+      .equals(workspaceId)
+      .filter((child) => child.parentId === id && child.deletedAt === null)
+      .toArray();
+    for (const child of children) {
+      await ctx.update('storageLocation', workspaceId, child.id, { parentId: location.parentId });
+    }
+    const lots = await repository.db.lots
+      .where('workspaceId')
+      .equals(workspaceId)
+      .filter((lot) => lot.locationId === id && lot.deletedAt === null)
+      .toArray();
+    for (const lot of lots) {
+      await ctx.update('lot', workspaceId, lot.id, { locationId: location.parentId });
+    }
+    await ctx.remove('storageLocation', workspaceId, id);
+  });
+}
+
+// ---------- Chargen ----------
+
+export type LotInput = Partial<LotFields> & Pick<LotFields, 'materialType' | 'unit'>;
+
+export interface InitialStock {
+  amount: number | null;
+  approximate: boolean;
+  occurredOn: string;
+}
+
+export function emptyLotFields(): LotFields {
+  return {
+    plantRef: null,
+    label: null,
+    materialType: 'seed',
+    unit: 'piece',
+    locationId: null,
+    supplier: null,
+    productCode: null,
+    purchaseYear: null,
+    harvestYear: null,
+    bestBeforeYear: null,
+    organic: null,
+    hybrid: null,
+    price: null,
+    note: null,
+  };
+}
+
+/** Legt eine Charge an, auf Wunsch mit Anfangsbestand als Zugang (eine Transaktion). */
+export async function createLot(
+  repository: Repository,
+  workspaceId: string,
+  input: LotInput,
+  initial: InitialStock | null = null,
+): Promise<Lot> {
+  const fields = { ...emptyLotFields(), ...checkLotFields(input) };
+  requireLabel(fields);
+  return repository.mutate(async (ctx) => {
+    if (fields.locationId !== null) {
+      await activeLocation(repository, workspaceId, fields.locationId);
+    }
+    const lot = await ctx.create('lot', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      ...fields,
+      deletedAt: null,
+    });
+    if (initial !== null) {
+      await ctx.create('movement', workspaceId, {
+        id: ctx.newId(),
+        workspaceId,
+        lotId: lot.id,
+        kind: 'in',
+        ...checkAmount('in', lot.unit, initial.amount),
+        unit: lot.unit,
+        approximate: initial.approximate,
+        occurredOn: checkDate(initial.occurredOn),
+        fromLocationId: null,
+        toLocationId: null,
+        correctsId: null,
+        note: null,
+      });
+    }
+    return lot;
+  });
+}
+
+/**
+ * Ändert Angaben einer Charge. Den Lagerort ändert nur `relocateLot` (Bewegung im Verlauf);
+ * die Einheit nur, solange nichts gebucht ist (keine Umrechnung, B3).
+ */
+export async function updateLot(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+  changes: Partial<LotFields>,
+): Promise<void> {
+  if ('locationId' in changes) {
+    throw new DomainError('invalid', 'Lagerort nur über Umlagern ändern');
+  }
+  const checked = checkLotFields(changes);
+  await repository.mutate(async (ctx) => {
+    const current = await activeLot(repository, workspaceId, id);
+    requireLabel({ ...current, ...checked });
+    if (checked.unit !== undefined && checked.unit !== current.unit) {
+      const booked = await repository.db.movements
+        .where('lotId')
+        .equals(id)
+        .filter((movement) => movement.kind !== 'relocate')
+        .count();
+      if (booked > 0) throw new DomainError('invalid', 'Einheit nach Buchungen nicht änderbar');
+    }
+    await ctx.update('lot', workspaceId, id, checked);
+  });
+}
+
+export async function deleteLot(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+): Promise<void> {
+  await repository.mutate((ctx) => ctx.remove('lot', workspaceId, id));
+}
+
+// ---------- Bewegungen ----------
+
+export interface BookingInput {
+  kind: 'in' | 'out' | 'correction';
+  /** Zugang/Entnahme positiv; Korrektur mit Vorzeichen; null bei „Menge unbekannt“. */
+  amount: number | null;
+  approximate: boolean;
+  occurredOn: string;
+  note?: string | null;
+}
+
+export async function bookMovement(
+  repository: Repository,
+  workspaceId: string,
+  lotId: string,
+  input: BookingInput,
+): Promise<Movement> {
+  return repository.mutate(async (ctx) => {
+    const lot = await activeLot(repository, workspaceId, lotId);
+    return ctx.create('movement', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      lotId,
+      kind: input.kind,
+      ...checkAmount(input.kind, lot.unit, input.amount),
+      unit: lot.unit,
+      approximate: input.approximate,
+      occurredOn: checkDate(input.occurredOn),
+      fromLocationId: null,
+      toLocationId: null,
+      correctsId: null,
+      note: checkNote(input.note ?? null),
+    });
+  });
+}
+
+/** Lagert eine Charge um: Bewegung im Verlauf und neuer Lagerort an der Charge. */
+export async function relocateLot(
+  repository: Repository,
+  workspaceId: string,
+  lotId: string,
+  toLocationId: string | null,
+  occurredOn: string,
+): Promise<void> {
+  await repository.mutate(async (ctx) => {
+    const lot = await activeLot(repository, workspaceId, lotId);
+    if (lot.locationId === toLocationId) return;
+    if (toLocationId !== null) await activeLocation(repository, workspaceId, toLocationId);
+    await ctx.create('movement', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      lotId,
+      kind: 'relocate',
+      amount: null,
+      unit: lot.unit,
+      approximate: false,
+      occurredOn: checkDate(occurredOn),
+      fromLocationId: lot.locationId,
+      toLocationId,
+      correctsId: null,
+      note: null,
+    });
+    await ctx.update('lot', workspaceId, lotId, { locationId: toLocationId });
+  });
+}
+
+/**
+ * Storniert eine Buchung per Gegenbuchung mit Korrekturbezug (DOMAIN). Die ursprüngliche
+ * Bewegung bleibt unverändert im Verlauf.
+ */
+export async function reverseMovement(
+  repository: Repository,
+  workspaceId: string,
+  movementId: string,
+  occurredOn: string,
+): Promise<Movement> {
+  return repository.mutate(async (ctx) => {
+    const original = await repository.db.movements.get(movementId);
+    if (!original || original.workspaceId !== workspaceId) {
+      throw new DomainError('not-found', 'Buchung nicht gefunden');
+    }
+    if (original.kind === 'relocate' || original.amount === null) {
+      throw new DomainError('invalid', 'Buchung ohne Menge kann nicht storniert werden');
+    }
+    const reversed = await repository.db.movements
+      .where('lotId')
+      .equals(original.lotId)
+      .filter((movement) => movement.correctsId === movementId)
+      .count();
+    if (reversed > 0) throw new DomainError('invalid', 'Buchung ist bereits storniert');
+    await activeLot(repository, workspaceId, original.lotId);
+    return ctx.create('movement', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      lotId: original.lotId,
+      kind: 'correction',
+      amount: -signedAmount(original),
+      unit: original.unit,
+      approximate: original.approximate,
+      occurredOn: checkDate(occurredOn),
+      fromLocationId: null,
+      toLocationId: null,
+      correctsId: movementId,
+      note: null,
+    });
+  });
+}
+
+// ---------- Keimtests ----------
+
+export type GerminationInput = Pick<
+  GerminationTest,
+  'startedOn' | 'tested' | 'germinated' | 'days' | 'conditions'
+>;
+
+export async function createGerminationTest(
+  repository: Repository,
+  workspaceId: string,
+  lotId: string,
+  input: GerminationInput,
+): Promise<GerminationTest> {
+  checkGermination(input);
+  return repository.mutate(async (ctx) => {
+    await activeLot(repository, workspaceId, lotId);
+    return ctx.create('germinationTest', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      lotId,
+      ...input,
+      deletedAt: null,
+    });
+  });
+}
+
+export async function updateGerminationTest(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+  changes: Partial<GerminationInput>,
+): Promise<void> {
+  await repository.mutate(async (ctx) => {
+    const current = await repository.db.germinationTests.get(id);
+    if (current) checkGermination({ ...current, ...changes });
+    await ctx.update('germinationTest', workspaceId, id, changes);
+  });
+}
+
+export async function deleteGerminationTest(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+): Promise<void> {
+  await repository.mutate((ctx) => ctx.remove('germinationTest', workspaceId, id));
+}
+
+// ---------- Prüfungen ----------
+
+async function activeLocation(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+): Promise<StorageLocation> {
+  const location = await repository.db.storageLocations.get(id);
+  if (!location || location.workspaceId !== workspaceId) {
+    throw new DomainError('not-found', 'Lagerort nicht gefunden');
+  }
+  if (location.deletedAt !== null) throw new DomainError('deleted', 'Lagerort ist gelöscht');
+  return location;
+}
+
+async function activeLot(repository: Repository, workspaceId: string, id: string): Promise<Lot> {
+  const lot = await repository.db.lots.get(id);
+  if (!lot || lot.workspaceId !== workspaceId) {
+    throw new DomainError('not-found', 'Charge nicht gefunden');
+  }
+  if (lot.deletedAt !== null) throw new DomainError('deleted', 'Charge ist gelöscht');
+  return lot;
+}
+
+function requireLabel(fields: Pick<LotFields, 'plantRef' | 'label'>): void {
+  if (fields.plantRef === null && (fields.label === null || fields.label.trim() === '')) {
+    throw new DomainError('invalid', 'Pflanze oder Bezeichnung fehlt');
+  }
+}
+
+function checkLotFields(changes: Partial<LotFields>): Partial<LotFields> {
+  const shape = lotSchema.shape;
+  const checked: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(changes) as [LotFieldName, unknown][]) {
+    if (!lotFieldNames.includes(field))
+      throw new DomainError('invalid', `Unbekanntes Feld ${field}`);
+    if (value === undefined) continue;
+    const result = shape[field].safeParse(value);
+    if (!result.success) throw new DomainError('invalid', `Ungültiger Wert für ${field}`);
+    checked[field] = result.data;
+  }
+  return checked as Partial<LotFields>;
+}
+
+function checkAmount(
+  kind: Movement['kind'],
+  unit: Unit,
+  amount: number | null,
+): { amount: number | null } {
+  if (unit === 'unknown') {
+    if (amount !== null) throw new DomainError('invalid', 'Menge unbekannt: keine Menge buchen');
+    return { amount: null };
+  }
+  if (amount === null || !Number.isFinite(amount)) {
+    throw new DomainError('invalid', 'Menge fehlt');
+  }
+  if (kind === 'correction' ? amount === 0 : amount <= 0) {
+    throw new DomainError('invalid', 'Menge muss größer als null sein');
+  }
+  if (wholeUnits.includes(unit) && !Number.isInteger(amount)) {
+    throw new DomainError('invalid', 'Menge muss ganzzahlig sein');
+  }
+  if (!movementSchema.shape.amount.safeParse(amount).success) {
+    throw new DomainError('invalid', 'Menge zu groß');
+  }
+  return { amount };
+}
+
+function checkDate(value: string): string {
+  if (!gardenDateSchema.safeParse(value).success)
+    throw new DomainError('invalid', 'Ungültiges Datum');
+  return value;
+}
+
+function checkNote(value: string | null): string | null {
+  if (value === null || value.trim() === '') return null;
+  if (!movementSchema.shape.note.safeParse(value).success) {
+    throw new DomainError('invalid', 'Notiz zu lang');
+  }
+  return value.trim();
+}
+
+function checkGermination(input: GerminationInput): void {
+  const shape = germinationTestSchema.shape;
+  const valid =
+    gardenDateSchema.safeParse(input.startedOn).success &&
+    shape.tested.safeParse(input.tested).success &&
+    shape.germinated.safeParse(input.germinated).success &&
+    shape.days.safeParse(input.days).success &&
+    shape.conditions.safeParse(input.conditions).success;
+  if (!valid) throw new DomainError('invalid', 'Ungültige Angaben zum Keimtest');
+  if (input.germinated !== null && input.germinated > input.tested) {
+    throw new DomainError('invalid', 'Mehr gekeimt als getestet');
+  }
+}

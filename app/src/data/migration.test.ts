@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { listSnapshots, readSnapshot } from './backup';
 import { latestVersion, openDatabase, schemaVersions, type SchemaVersion } from './db';
 import { initDatabase, type DatabaseState } from './instance';
+import { createCategory } from '../library/actions';
 import { Repository } from './repository';
 
 // Migrationsrahmen (0.1 Schritt 3) mit einer künstlichen nächsten Version: Sicherung vor jeder
@@ -155,7 +156,7 @@ describe('Migrationsrahmen', () => {
     expect(outdated).toBe(true);
   });
 
-  it('echte Migration 0.1 → 0.2 (v1 → v2): Daten aus 0.1 bleiben, Bibliothekstabellen neu', async () => {
+  it('echte Migration 0.1 → aktuell (v1 → v3): Daten aus 0.1 bleiben, neue Tabellen leer', async () => {
     const name = nextName();
     const v1 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 1));
     const repo = new Repository(v1);
@@ -165,14 +166,35 @@ describe('Migrationsrahmen', () => {
     v1.close();
 
     const state = await init(name);
-    expect(state).toMatchObject({ status: 'ready', version: 2, migratedFrom: 1 });
+    expect(state).toMatchObject({ status: 'ready', version: current, migratedFrom: 1 });
     if (state.status !== 'ready') return;
     const db = state.repository.db;
     expect((await db.workspaces.get(workspace.id))?.name).toBe('Mein Garten');
     expect(await db.outbox.toArray()).toEqual(outbox);
     expect(await db.plants.count()).toBe(0);
     expect(await db.plantOverrides.count()).toBe(0);
+    expect(await db.lots.count()).toBe(0);
     const [info] = await listSnapshots(name, dexieOptions);
-    expect(info).toMatchObject({ fromVersion: 1, toVersion: 2, reason: 'before-migration' });
+    expect(info).toMatchObject({ fromVersion: 1, toVersion: current, reason: 'before-migration' });
+  });
+
+  it('echte Migration v2 → v3 (Bestand): Bibliotheksdaten bleiben, Sicherung davor', async () => {
+    const name = nextName();
+    const v2 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 2));
+    const repo = new Repository(v2);
+    const workspace = await repo.createWorkspace('Garten');
+    await createCategory(repo, workspace.id, 'Hochbeet');
+    const categories = await v2.plantCategories.toArray();
+    v2.close();
+
+    const state = await init(name);
+    expect(state).toMatchObject({ status: 'ready', version: current, migratedFrom: 2 });
+    if (state.status !== 'ready') return;
+    const db = state.repository.db;
+    expect(await db.plantCategories.toArray()).toEqual(categories);
+    expect(await db.storageLocations.count()).toBe(0);
+    expect(await db.movements.count()).toBe(0);
+    const [info] = await listSnapshots(name, dexieOptions);
+    expect(info).toMatchObject({ fromVersion: 2, toVersion: current, reason: 'before-migration' });
   });
 });

@@ -5,6 +5,13 @@ import {
   plantOverrideSchema,
   plantSchema,
 } from '../library/model';
+import {
+  germinationTestSchema,
+  lotFieldNames,
+  lotSchema,
+  movementSchema,
+  storageLocationSchema,
+} from '../inventory/model';
 import { workspaceSchema } from './model';
 
 // Registrierung der synchronisierten Entitätsarten. Neue Fachmodule tragen sich hier ein (plus
@@ -65,6 +72,44 @@ export const entityDefinitions = {
     table: 'plantCategories',
     schema: plantCategorySchema,
     conflictFields: ['name'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // 0.2 Bestand (Schema v3)
+  storageLocation: {
+    type: 'storageLocation',
+    table: 'storageLocations',
+    schema: storageLocationSchema,
+    conflictFields: ['name', 'parentId'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  lot: {
+    type: 'lot',
+    table: 'lots',
+    schema: lotSchema,
+    conflictFields: lotFieldNames,
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // Bewegungen sind unveränderlich und additiv: gleichzeitige Buchungen gehen nie verloren.
+  movement: {
+    type: 'movement',
+    table: 'movements',
+    schema: movementSchema,
+    conflictFields: [],
+    immutable: true,
+    softDelete: false,
+    workspaceField: 'workspaceId',
+  },
+  germinationTest: {
+    type: 'germinationTest',
+    table: 'germinationTests',
+    schema: germinationTestSchema,
+    conflictFields: ['startedOn', 'tested', 'germinated', 'days', 'conditions'],
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

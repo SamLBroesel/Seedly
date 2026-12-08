@@ -1,4 +1,5 @@
 import { Dexie, type DexieOptions, type EntityTable, type Table, type Transaction } from 'dexie';
+import type { GerminationTest, Lot, Movement, StorageLocation } from '../inventory/model';
 import type { Plant, PlantCategory, PlantOverride } from '../library/model';
 import type { OutboxEntry, Workspace } from './model';
 import type { HlcState } from './hlc';
@@ -87,6 +88,10 @@ export type SeedlyDatabase = Dexie & {
   plants: EntityTable<Plant, 'id'>;
   plantOverrides: EntityTable<PlantOverride, 'id'>;
   plantCategories: EntityTable<PlantCategory, 'id'>;
+  storageLocations: EntityTable<StorageLocation, 'id'>;
+  lots: EntityTable<Lot, 'id'>;
+  movements: EntityTable<Movement, 'id'>;
+  germinationTests: EntityTable<GerminationTest, 'id'>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -125,6 +130,16 @@ export const schemaVersions: readonly SchemaVersion[] = [
       plants: 'id, workspaceId',
       plantOverrides: 'id, workspaceId',
       plantCategories: 'id, workspaceId',
+    },
+  },
+  /** Schema v3 (0.2): Bestand – Lagerorte, Chargen, Bewegungen, Keimtests. */
+  {
+    version: 3,
+    stores: {
+      storageLocations: 'id, workspaceId',
+      lots: 'id, workspaceId',
+      movements: 'id, workspaceId, lotId',
+      germinationTests: 'id, workspaceId, lotId',
     },
   },
 ];
