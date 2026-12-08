@@ -216,7 +216,8 @@ button:disabled {
   opacity: 0.55;
 }
 
-input {
+/* Nur Textfelder; Radio- und Auswahlfelder behalten ihre natürliche Größe (Gerätebefund 0.1/2). */
+input:not([type='radio'], [type='checkbox'], [type='file']) {
   min-height: 44px;
   min-width: min(16rem, 100%);
   font: inherit;
@@ -356,8 +357,10 @@ button {
 }
 
 .choice input {
+  flex: none;
   width: 20px;
   height: 20px;
+  min-width: 0;
   margin: 0;
   accent-color: var(--primary);
 }

@@ -77,3 +77,31 @@ test('Übersicht zeigt den Speicherstatus', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Deine Daten' })).toBeVisible();
   await expect(page.getByTestId('storage-status')).toBeVisible();
 });
+
+test('Auswahlfelder überlappen nicht (Gerätebefund: Text ragte ins nächste Feld)', async ({
+  page,
+}) => {
+  await page.goto('./#/einstellungen');
+  const boxes = await page.locator('.choice label').evaluateAll((labels) =>
+    labels.map((label) => {
+      const box = label.getBoundingClientRect();
+      const radio = label.querySelector('input')?.getBoundingClientRect();
+      const text = label.querySelector('span')?.getBoundingClientRect();
+      return { box, radio, text };
+    }),
+  );
+  expect(boxes.length).toBeGreaterThan(0);
+  for (const [index, { box, radio, text }] of boxes.entries()) {
+    // Radio und Text liegen innerhalb ihres Labels, Text rechts neben dem Radio.
+    expect(radio && text && radio.right <= text.left, `label ${index}`).toBe(true);
+    expect(text && text.right <= box.right + 0.5, `label ${index}`).toBe(true);
+    for (const other of boxes.slice(index + 1)) {
+      const overlaps =
+        box.left < other.box.right &&
+        other.box.left < box.right &&
+        box.top < other.box.bottom &&
+        other.box.top < box.bottom;
+      expect(overlaps, `label ${index}`).toBe(false);
+    }
+  }
+});
