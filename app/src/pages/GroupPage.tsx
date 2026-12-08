@@ -16,7 +16,8 @@ import {
   type HarvestUnit,
   type SimpleEventKind,
 } from '../cultivation/model';
-import { useCultivation, type GroupView } from '../cultivation/useCultivation';
+import { followUpsFor, useCultivation, type GroupView } from '../cultivation/useCultivation';
+import { TaskItem } from './TaskItem';
 import { getRepository } from '../data/instance';
 import { fill } from '../i18n';
 import { gardenDate } from '../inventory/actions';
@@ -98,6 +99,7 @@ function GroupDetail({ state, entry }: { state: Ready; entry: GroupView }) {
         )}
         {group.note && <p className="muted">{group.note}</p>}
       </section>
+      <GroupTasks state={state} entry={entry} />
       <Timeline state={state} entry={entry} readOnly={deleted} />
       {!deleted && (
         <>
@@ -290,6 +292,8 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
   const [lotId, setLotId] = useState<string | null>(null);
   const [lotAmount, setLotAmount] = useState('');
   const [note, setNote] = useState('');
+  const [followUps, setFollowUps] = useState(true);
+  const followId = useId();
   const { busy, run, view, fail } = useAction();
   const counted = isCounted(kind);
   const withArea = kind === 'prick-out' || kind === 'plant-out';
@@ -338,7 +342,13 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
       note: note.trim() || null,
     };
     const ok = await run(async () => {
-      await addEvent(getRepository(), state.workspaceId, entry.group.id, input);
+      await addEvent(
+        getRepository(),
+        state.workspaceId,
+        entry.group.id,
+        input,
+        followUps ? followUpsFor(state.inventory.library, entry.group.plantRef) : null,
+      );
       return fill(t('cultivation.event.added'), { label: t(`event.${kind}`) });
     });
     if (ok) {
@@ -466,6 +476,15 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
             maxLength={2000}
             autoComplete="off"
           />
+        </div>
+        <div className="check">
+          <input
+            id={followId}
+            type="checkbox"
+            checked={followUps}
+            onChange={(event) => setFollowUps(event.target.checked)}
+          />
+          <label htmlFor={followId}>{t('tasks.followUps')}</label>
         </div>
         <div className="actions">
           <button type="submit" className="primary" disabled={busy}>
@@ -730,6 +749,51 @@ function EditGroup({ state, entry }: { state: Ready; entry: GroupView }) {
         </div>
       )}
       {view('group-edit')}
+    </section>
+  );
+}
+
+/** Aufgaben der Gruppe (offene zuerst; erledigte und übersprungene darunter). */
+function GroupTasks({ state, entry }: { state: Ready; entry: GroupView }) {
+  const t = useT();
+  const tasks = state.tasks.filter((view) => view.task.groupId === entry.group.id);
+  const open = tasks.filter((view) => view.open);
+  const closed = tasks.filter((view) => view.task.status !== 'planned').slice(-5);
+  if (tasks.length === 0) return null;
+  return (
+    <section className="card" aria-labelledby="group-tasks">
+      <h2 id="group-tasks">{t('tasks.heading')}</h2>
+      {open.length === 0 ? (
+        <p>{t('tasks.noneOpen')}</p>
+      ) : (
+        <ul className="plain-list" data-testid="group-tasks">
+          {open.map((view) => (
+            <TaskItem
+              key={view.task.id}
+              view={view}
+              workspaceId={state.workspaceId}
+              library={state.inventory.library}
+              hideGroup
+            />
+          ))}
+        </ul>
+      )}
+      {closed.length > 0 && (
+        <details>
+          <summary>{t('tasks.history')}</summary>
+          <ul className="plain-list">
+            {closed.map((view) => (
+              <TaskItem
+                key={view.task.id}
+                view={view}
+                workspaceId={state.workspaceId}
+                library={state.inventory.library}
+                hideGroup
+              />
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }

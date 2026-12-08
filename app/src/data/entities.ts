@@ -16,6 +16,7 @@ import {
 } from '../inventory/model';
 import { cultivationEventSchema, cultivationGroupSchema } from '../cultivation/model';
 import { gardenAreaSchema } from '../garden/model';
+import { taskSchema } from '../tasks/model';
 import { attachmentSchema } from '../photos/model';
 import { workspaceSchema } from './model';
 
@@ -172,6 +173,17 @@ export const entityDefinitions = {
     table: 'cultivationEvents',
     schema: cultivationEventSchema,
     conflictFields: ['occurredOn', 'note'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // 0.3 Schritt 3: Aufgaben (Schema v8). Automatisch angelegte Aufgaben haben abgeleitete IDs;
+  // legen zwei Geräte dieselbe an, führt der Abgleich sie feldweise zusammen.
+  task: {
+    type: 'task',
+    table: 'tasks',
+    schema: taskSchema,
+    conflictFields: ['title', 'due', 'status'],
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

@@ -53,6 +53,8 @@ Status: **Freigegeben (C1–C3 entschieden 2026-12-08, jeweils wie vorgeschlagen
 - Kalender: Liste „Heute und anstehend“ mit Überfälligen, Monatsansicht, Filter nach Garten/Fläche/Typ. Übersicht: „Heute“, Überfälliges, Empfehlungen des Monats.
 - **Akzeptanz:** Unit-Tests der Abläufe (Termine aus Keimdauer und Monatsangaben), Doppelabschluss über zwei Geräte, Empfehlungen je Monat; E2E: Aussaat → Folgeaufgaben → Abschluss → Ereignis; axe.
 
+- **Umsetzung (2026-12-08):** Schema v8 (Aufgaben), feste Abläufe, Kalender `#/kalender` als vierter Navigationspunkt, „Heute“ in der Übersicht, Aufgaben an der Anbaugruppe. Details und Vorgaben der Abläufe in DECISIONS.
+
 ### Schritt 4 – Abschluss 0.3
 
 - Leistung mit dem Datenbestand aus 0.2 plus z. B. 300 Anbaugruppen, 3 000 Ereignissen, 1 000 Aufgaben (Messläufe erweitern); `RESULTS-0.3.md`; Doku; Version 0.3.0.

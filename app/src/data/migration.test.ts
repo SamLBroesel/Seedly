@@ -198,7 +198,7 @@ describe('Migrationsrahmen', () => {
     expect(info).toMatchObject({ fromVersion: 2, toVersion: current, reason: 'before-migration' });
   });
 
-  it('echte Migration v6 → aktuell (Anbau): Bewegungen aus 0.2 erhalten eventId null', async () => {
+  it('echte Migration v6 → aktuell (Anbau, Aufgaben): Bewegungen aus 0.2 erhalten eventId null', async () => {
     const name = nextName();
     const v6 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 6));
     const repo = new Repository(v6);
@@ -229,6 +229,7 @@ describe('Migrationsrahmen', () => {
     const db = state.repository.db;
     expect(await db.movements.get(movement.id)).toEqual({ ...movement, eventId: null });
     expect(await db.cultivationGroups.count()).toBe(0);
+    expect(await db.tasks.count()).toBe(0);
     const [info] = await listSnapshots(name, dexieOptions);
     expect(info).toMatchObject({ fromVersion: 6, toVersion: current, reason: 'before-migration' });
   });

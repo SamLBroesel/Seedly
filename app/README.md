@@ -50,5 +50,5 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | ------- | ------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | 1       | Gärten und Flächen (Schema v6), Navigation Übersicht · Garten · Bestand mit Reitern, Einstellungen in der Kopfzeile | automatisiert grün |
 | 2       | Anbaugruppen und Ereignisse, Aussaat bucht Bestand (Schema v7)                                                      | automatisiert grün |
-| 3       | Aufgaben, Kalender, Aussaatempfehlungen                                                                             | offen              |
+| 3       | Aufgaben, Kalender, Aussaatempfehlungen (Schema v8)                                                                 | automatisiert grün |
 | 4       | Abschluss 0.3 mit gemeinsamem Gerätetest (inkl. B aus 0.2)                                                          | offen              |

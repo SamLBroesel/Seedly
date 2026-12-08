@@ -7,6 +7,35 @@ import { useInventory, type InventoryState } from '../inventory/useInventory';
 import { useDeviceSettings } from '../settings';
 import { sortEvents, summarizeGroups, type GroupSummary } from './lifecycle';
 import type { CultivationEvent, CultivationGroup } from './model';
+import type { Task } from '../tasks/model';
+import type { FollowUpOptions } from '../tasks/rules';
+import { gardenDate } from '../inventory/actions';
+import type { ResolvedLibrary } from '../library/resolve';
+
+export interface TaskView {
+  task: Task;
+  /** Gruppe der Aufgabe (auch gelöscht, für den Verlauf). */
+  group: GroupView | null;
+  /** Wirksame Fläche: die der Gruppe, sonst die eigene. */
+  area: AreaNode | null;
+  /** Offen und sichtbar: geplant, Gruppe weder gelöscht noch abgeschlossen. */
+  open: boolean;
+}
+
+/** Folgeaufgaben (C2): heute und die Werte der Pflanze aus der Bibliothek. */
+export function followUpsFor(library: ResolvedLibrary, plantRef: string | null): FollowUpOptions {
+  const values = plantRef ? library.byRef.get(plantRef)?.values : undefined;
+  return {
+    today: gardenDate(),
+    times: values
+      ? {
+          germinationDays: values.germinationDays,
+          plantOut: values.plantOut,
+          harvest: values.harvest,
+        }
+      : null,
+  };
+}
 
 export interface GroupView {
   group: CultivationGroup;
@@ -34,6 +63,8 @@ export type CultivationState =
       groups: GroupView[];
       /** Alle Gruppen einschließlich gelöschter. */
       groupById: ReadonlyMap<string, GroupView>;
+      /** Aufgaben ohne gelöschte, nach Termin. */
+      tasks: TaskView[];
     };
 
 /** Anbau des aktiven Arbeitsbereichs, live (auch Änderungen aus dem Abgleich). */
@@ -46,11 +77,12 @@ export function useCultivation(): CultivationState {
     async (repository) => {
       if (!workspaceId) return null;
       const db = repository.db;
-      const [groups, events] = await Promise.all([
+      const [groups, events, tasks] = await Promise.all([
         db.cultivationGroups.where('workspaceId').equals(workspaceId).toArray(),
         db.cultivationEvents.where('workspaceId').equals(workspaceId).toArray(),
+        db.tasks.where('workspaceId').equals(workspaceId).toArray(),
       ]);
-      return { groups, events };
+      return { groups, events, tasks };
     },
     `cultivation:${workspaceId ?? 'none'}`,
   );
@@ -58,7 +90,7 @@ export function useCultivation(): CultivationState {
   const view = useMemo(() => {
     if (inventory.status !== 'ready' || garden.status !== 'ready') return null;
     if (data.status !== 'ready' || !data.value) return null;
-    const { groups, events } = data.value;
+    const { groups, events, tasks } = data.value;
     const summaries = summarizeGroups(groups, events);
     const active = sortEvents(events.filter((event) => event.deletedAt === null));
     const eventsOf = new Map<string, CultivationEvent[]>();
@@ -91,7 +123,17 @@ export function useCultivation(): CultivationState {
           collator.compare(a.name, b.name) ||
           a.group.id.localeCompare(b.group.id),
       );
-    return { groups: list, groupById };
+    const taskViews: TaskView[] = tasks
+      .filter((task) => task.deletedAt === null)
+      .sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id))
+      .map((task) => {
+        const group = task.groupId ? (groupById.get(task.groupId) ?? null) : null;
+        const area = group ? group.area : effectiveNode(task.areaId, garden.areas, garden.tree);
+        const groupOpen =
+          !group || (group.group.deletedAt === null && group.summary.status !== 'closed');
+        return { task, group, area, open: task.status === 'planned' && groupOpen };
+      });
+    return { groups: list, groupById, tasks: taskViews };
   }, [inventory, garden, data, locale]);
 
   if (inventory.status === 'error') return inventory;

@@ -14,6 +14,7 @@ export type Route =
   | { name: 'search' }
   | { name: 'garden' }
   | { name: 'areas' }
+  | { name: 'calendar' }
   /** Anbaugruppe (ID). */
   | { name: 'group'; id: string }
   /** Charge des Bestands (ID). */
@@ -35,6 +36,7 @@ const paths: Record<PageName, string> = {
   search: '/suche',
   garden: '/garten',
   areas: '/garten/flaechen',
+  calendar: '/kalender',
 };
 
 const plantPrefix = '/pflanzen/';
@@ -77,9 +79,12 @@ export function hrefForGroup(id: string): string {
   return `#${groupPrefix}${id}`;
 }
 
-/** Anbau beginnen mit vorgewählter Charge (Hash-Parameter, die Route bleibt „garden“). */
-export function hrefForSowing(lotId: string): string {
-  return `#${paths.garden}?charge=${lotId}`;
+/** Anbau beginnen mit vorgewählter Charge oder Pflanze (Hash-Parameter, Route bleibt „garden“). */
+export function hrefForSowing(preset: { lotId?: string; plantRef?: string }): string {
+  const params = new URLSearchParams();
+  if (preset.lotId) params.set('charge', preset.lotId);
+  if (preset.plantRef) params.set('pflanze', preset.plantRef);
+  return `#${paths.garden}?${params.toString()}`;
 }
 
 /** Parameter hinter „?“ in der Hash-Adresse. */

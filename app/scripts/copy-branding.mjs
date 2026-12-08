@@ -22,6 +22,7 @@ const copies = [
   ['icons/storage.svg', 'public/branding/icons/storage.svg'],
   ['icons/search.svg', 'public/branding/icons/search.svg'],
   ['icons/bed.svg', 'public/branding/icons/bed.svg'],
+  ['icons/calendar.svg', 'public/branding/icons/calendar.svg'],
   ['icons/pre-grow.svg', 'public/branding/icons/pre-grow.svg'],
   ['icons/direct-sow.svg', 'public/branding/icons/direct-sow.svg'],
   ['icons/prick-out.svg', 'public/branding/icons/prick-out.svg'],

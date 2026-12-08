@@ -40,7 +40,7 @@ export function LotCultivation(props: {
       <h2 id="lot-cultivation">{t('lotCultivation.heading')}</h2>
       {!props.readOnly && (
         <p>
-          <a href={hrefForSowing(props.lotId)}>{t('lotCultivation.sow')}</a>
+          <a href={hrefForSowing({ lotId: props.lotId })}>{t('lotCultivation.sow')}</a>
         </p>
       )}
       {rate && (

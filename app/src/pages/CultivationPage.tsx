@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { startCultivation, type StartInput } from '../cultivation/actions';
 import type { GroupStatus } from '../cultivation/lifecycle';
-import { useCultivation, type GroupView } from '../cultivation/useCultivation';
+import { followUpsFor, useCultivation, type GroupView } from '../cultivation/useCultivation';
 import { getRepository } from '../data/instance';
 import { fill } from '../i18n';
 import { gardenDate } from '../inventory/actions';
@@ -152,15 +152,25 @@ export function LotSelect(props: {
 function StartForm({ state }: { state: Ready }) {
   const t = useT();
   const { inventory } = state;
+  // Vorauswahl aus der Adresse: Charge („Aus dieser Charge aussäen“) oder Pflanze (Empfehlung).
   const preselected = useMemo(() => {
-    const id = hashParams().get('charge');
-    return id && inventory.lotById.get(id)?.lot.deletedAt === null ? id : null;
-  }, [inventory.lotById]);
+    const params = hashParams();
+    const id = params.get('charge');
+    const ref = params.get('pflanze');
+    return {
+      lotId: id && inventory.lotById.get(id)?.lot.deletedAt === null ? id : null,
+      plantRef: ref && inventory.library.byRef.has(ref) ? ref : null,
+    };
+  }, [inventory.lotById, inventory.library]);
   const ids = { label: useId(), start: useId(), date: useId(), count: useId(), amount: useId() };
   const approxId = useId();
-  const [lotId, setLotId] = useState<string | null>(preselected);
+  const [lotId, setLotId] = useState<string | null>(preselected.lotId);
   const lot = lotId ? inventory.lotById.get(lotId) : undefined;
-  const [plantRef, setPlantRef] = useState<string | null>(lot?.lot.plantRef ?? null);
+  const [plantRef, setPlantRef] = useState<string | null>(
+    lot?.lot.plantRef ?? preselected.plantRef,
+  );
+  const [followUps, setFollowUps] = useState(true);
+  const followId = useId();
   const [label, setLabel] = useState('');
   const [start, setStart] = useState<StartInput['start']>('sow-indoor');
   const [date, setDate] = useState(gardenDate());
@@ -190,18 +200,23 @@ function StartForm({ state }: { state: Ready }) {
     const amount = lotAmount.trim() === '' ? null : parseAmount(lotAmount);
     if (needsAmount && (amount === null || amount <= 0)) return fail('cultivation.error.amount');
     const ok = await run(async () => {
-      const group = await startCultivation(getRepository(), state.workspaceId, {
-        plantRef,
-        label: label.trim() || null,
-        areaId,
-        start,
-        occurredOn: date,
-        count: parsedCount,
-        approximate,
-        lotId: start === 'planned' ? null : lotId,
-        lotAmount: needsAmount ? amount : null,
-        note: null,
-      });
+      const group = await startCultivation(
+        getRepository(),
+        state.workspaceId,
+        {
+          plantRef,
+          label: label.trim() || null,
+          areaId,
+          start,
+          occurredOn: date,
+          count: parsedCount,
+          approximate,
+          lotId: start === 'planned' ? null : lotId,
+          lotAmount: needsAmount ? amount : null,
+          note: null,
+        },
+        followUps ? followUpsFor(inventory.library, plantRef ?? lot?.lot.plantRef ?? null) : null,
+      );
       const name =
         (plantRef && inventory.library.byRef.get(plantRef)?.values.name) ||
         label.trim() ||
@@ -319,6 +334,17 @@ function StartForm({ state }: { state: Ready }) {
                 ? t('cultivation.bookingUnknown')
                 : t('cultivation.bookingAmount')}
           </p>
+        )}
+        {start !== 'planned' && (
+          <div className="check">
+            <input
+              id={followId}
+              type="checkbox"
+              checked={followUps}
+              onChange={(event) => setFollowUps(event.target.checked)}
+            />
+            <label htmlFor={followId}>{t('tasks.followUps')}</label>
+          </div>
         )}
         <div className="actions">
           <button type="submit" className="primary" disabled={busy}>

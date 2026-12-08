@@ -4,6 +4,7 @@ import { buildInfo } from './buildInfo';
 import { useFocusHeadingOnRouteChange, useMediaQuery, useOnline, useRoute } from './hooks';
 import { translate, type MessageKey } from './i18n';
 import { DatabaseNotice } from './pages/DatabaseNotice';
+import { CalendarPage } from './pages/CalendarPage';
 import { CultivationPage } from './pages/CultivationPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { GroupPage } from './pages/GroupPage';
@@ -35,6 +36,7 @@ import { useWorkspaces } from './workspace';
 const navigation: { target: PageName; label: MessageKey; icon: string }[] = [
   { target: 'home', label: 'nav.home', icon: 'dashboard' },
   { target: 'garden', label: 'nav.garden', icon: 'bed' },
+  { target: 'calendar', label: 'nav.calendar', icon: 'calendar' },
   { target: 'inventory', label: 'nav.inventory', icon: 'storage' },
 ];
 
@@ -43,6 +45,7 @@ const sectionOf: Record<PageName | 'plant' | 'lot' | 'group', PageName> = {
   home: 'home',
   garden: 'garden',
   areas: 'garden',
+  calendar: 'calendar',
   group: 'garden',
   plants: 'inventory',
   plant: 'inventory',
@@ -233,6 +236,8 @@ function Page({ route }: { route: Route }) {
       return <CultivationPage />;
     case 'areas':
       return <GardenPage />;
+    case 'calendar':
+      return <CalendarPage />;
     case 'group':
       return <GroupPage groupId={route.id} />;
     case 'shopping':

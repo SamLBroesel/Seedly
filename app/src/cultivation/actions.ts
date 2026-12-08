@@ -1,4 +1,13 @@
+import { uuidv7 } from '../data/ids';
 import { DomainError, type MutationContext, type Repository } from '../data/repository';
+import {
+  applyTaskRules,
+  followUpTaskId,
+  onEventDeleted,
+  onGroupDeleted,
+  type FollowUpOptions,
+  type TaskPlan,
+} from '../tasks/rules';
 import { bookMovement, createLot, reversalId, reverseMovement } from '../inventory/actions';
 import { gardenDateSchema, type Lot, type Unit } from '../inventory/model';
 import { summarizeGroups } from './lifecycle';
@@ -46,13 +55,31 @@ export interface EventInput {
 const text = (value: string | null | undefined) =>
   value === null || value === undefined || value.trim() === '' ? null : value.trim();
 
-/** Legt eine Anbaugruppe an, mit erstem Ereignis und gegebenenfalls Buchung aus der Charge. */
+export interface EventIds {
+  eventId: string;
+  plan: TaskPlan | null;
+}
+
+/** Vor der Transaktion: ID des Ereignisses und der möglichen Folgeaufgabe (WebCrypto). */
+export async function prepareEvent(
+  followUps: FollowUpOptions | null,
+  eventId: string = uuidv7(),
+): Promise<EventIds> {
+  return { eventId, plan: { followUpId: await followUpTaskId(eventId), followUps } };
+}
+
+/**
+ * Legt eine Anbaugruppe an, mit erstem Ereignis und gegebenenfalls Buchung aus der Charge.
+ * Mit `followUps` legt der feste Ablauf die nächste Tätigkeit als Aufgabe an (C2).
+ */
 export async function startCultivation(
   repository: Repository,
   workspaceId: string,
   input: StartInput,
+  followUps: FollowUpOptions | null = null,
 ): Promise<CultivationGroup> {
   const label = text(input.label);
+  const ids = await prepareEvent(followUps);
   return repository.mutate(async (ctx) => {
     if (input.areaId !== null) await activeArea(repository, workspaceId, input.areaId);
     const lot = input.lotId ? await activeLot(repository, workspaceId, input.lotId) : null;
@@ -75,15 +102,22 @@ export async function startCultivation(
     });
     checkGroup(group);
     if (input.start !== 'planned') {
-      await addEventIn(ctx, repository, workspaceId, group, {
-        kind: input.start,
-        occurredOn: input.occurredOn,
-        count: input.count,
-        approximate: input.approximate,
-        areaId: input.start === 'plant-out' ? input.areaId : null,
-        lotId: lot?.id ?? null,
-        lotAmount: input.lotAmount,
-      });
+      await addEventIn(
+        ctx,
+        repository,
+        workspaceId,
+        group,
+        {
+          kind: input.start,
+          occurredOn: input.occurredOn,
+          count: input.count,
+          approximate: input.approximate,
+          areaId: input.start === 'plant-out' ? input.areaId : null,
+          lotId: lot?.id ?? null,
+          lotAmount: input.lotAmount,
+        },
+        ids,
+      );
     }
     return group;
   });
@@ -128,6 +162,7 @@ export async function deleteGroup(
       (event) => event.kind === 'split' && event.targetGroupId === id && event.deletedAt === null,
     );
     for (const split of splits) await ctx.remove('cultivationEvent', workspaceId, split.id);
+    await onGroupDeleted(ctx, repository, workspaceId, id);
     await ctx.remove('cultivationGroup', workspaceId, id);
   });
 }
@@ -138,12 +173,17 @@ export async function addEvent(
   workspaceId: string,
   groupId: string,
   input: EventInput,
+  followUps: FollowUpOptions | null = null,
 ): Promise<CultivationEvent> {
+  const ids = await prepareEvent(followUps);
   return repository.mutate(async (ctx) => {
     const group = await activeGroup(repository, workspaceId, groupId);
-    return addEventIn(ctx, repository, workspaceId, group, input);
+    return addEventIn(ctx, repository, workspaceId, group, input, ids);
   });
 }
+
+/** Für den Abschluss von Aufgaben: Ereignis mit vorgegebener (abgeleiteter) ID erfassen. */
+export { addEventIn as recordEventIn };
 
 async function addEventIn(
   ctx: MutationContext,
@@ -151,6 +191,7 @@ async function addEventIn(
   workspaceId: string,
   group: CultivationGroup,
   input: EventInput,
+  ids: EventIds,
 ): Promise<CultivationEvent> {
   const { kind } = input;
   const counted = ['sow-indoor', 'sow-direct', 'germination', 'prick-out', 'plant-out', 'loss'];
@@ -168,7 +209,7 @@ async function addEventIn(
     (kind === 'sow-indoor' || kind === 'sow-direct' || kind === 'plant-out') && input.lotId;
   const lot = booking ? await activeLot(repository, workspaceId, input.lotId as string) : null;
   const event = await ctx.create('cultivationEvent', workspaceId, {
-    id: ctx.newId(),
+    id: ids.eventId,
     workspaceId,
     groupId: group.id,
     kind,
@@ -196,6 +237,8 @@ async function addEventIn(
   if (areaId !== null && areaId !== group.areaId) {
     await ctx.update('cultivationGroup', workspaceId, group.id, { areaId });
   }
+  // Aufgabenregeln: offene Aufgaben gleicher Art erledigt, ggf. Folgeaufgabe (C2).
+  await applyTaskRules(ctx, repository, workspaceId, group, event, ids.plan);
   return event;
 }
 
@@ -251,6 +294,7 @@ export async function deleteEvent(
       if (!lot || lot.deletedAt !== null) continue;
       await reverseMovement(repository, workspaceId, reversal.movement.id, reversal.id);
     }
+    await onEventDeleted(ctx, repository, workspaceId, id);
     await ctx.remove('cultivationEvent', workspaceId, id);
   });
 }

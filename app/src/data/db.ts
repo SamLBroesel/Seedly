@@ -8,6 +8,7 @@ import type {
   StorageLocation,
 } from '../inventory/model';
 import type { CultivationEvent, CultivationGroup } from '../cultivation/model';
+import type { Task } from '../tasks/model';
 import type { GardenArea } from '../garden/model';
 import type { Plant, PlantCategory, PlantOverride } from '../library/model';
 import type { Attachment, StoredBlob, Transfer } from '../photos/model';
@@ -115,6 +116,7 @@ export type SeedlyDatabase = Dexie & {
   gardenAreas: EntityTable<GardenArea, 'id'>;
   cultivationGroups: EntityTable<CultivationGroup, 'id'>;
   cultivationEvents: EntityTable<CultivationEvent, 'id'>;
+  tasks: EntityTable<Task, 'id'>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -207,6 +209,13 @@ export const schemaVersions: readonly SchemaVersion[] = [
         .modify((movement: { eventId?: string | null }) => {
           if (movement.eventId === undefined) movement.eventId = null;
         });
+    },
+  },
+  /** 0.3 Schritt 3: Aufgaben (C9); Abläufe (C2) suchen über Gruppe und auslösendes Ereignis. */
+  {
+    version: 8,
+    stores: {
+      tasks: 'id, workspaceId, groupId, sourceEventId',
     },
   },
 ];

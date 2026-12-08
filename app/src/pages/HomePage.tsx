@@ -4,6 +4,7 @@ import { Heading, useT } from '../ui';
 import { useWorkspaces } from '../workspace';
 import { BackupReminder } from './BackupReminder';
 import { InventoryOverview } from './InventoryOverview';
+import { TodayOverview } from './TodayOverview';
 import { StorageNotice } from './StorageNotice';
 
 export function HomePage() {
@@ -21,6 +22,7 @@ export function HomePage() {
           </p>
         )}
       </section>
+      <TodayOverview />
       <InventoryOverview />
       <section className="card" aria-labelledby="home-data">
         <h2 id="home-data">{t('home.data.heading')}</h2>
