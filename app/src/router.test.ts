@@ -24,5 +24,6 @@ describe('hrefFor', () => {
     expect(parseHash(hrefFor('diagnostics'))).toEqual({ name: 'diagnostics' });
     expect(parseHash(hrefFor('home'))).toEqual({ name: 'home' });
     expect(parseHash(hrefFor('settings'))).toEqual({ name: 'settings' });
+    expect(parseHash(hrefFor('workspaces'))).toEqual({ name: 'workspaces' });
   });
 });

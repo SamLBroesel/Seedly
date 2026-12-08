@@ -3,6 +3,7 @@ import { hrefFor } from '../router';
 import { useDeviceSettings } from '../settings';
 import { isThemePreference, themePreferences } from '../theme';
 import { Heading, useT } from '../ui';
+import { LeftoversNotice } from './LeftoversNotice';
 import { LocalBackups } from './LocalBackups';
 import { StorageNotice } from './StorageNotice';
 
@@ -14,6 +15,9 @@ export function SettingsPage() {
       <section className="card">
         <Heading>{t('settings.heading')}</Heading>
         <p className="muted">{t('settings.intro')}</p>
+        <p>
+          <a href={hrefFor('workspaces')}>{t('settings.workspacesLink')}</a>
+        </p>
         <fieldset className="choice">
           <legend>{t('settings.language')}</legend>
           {supportedLocales.map((locale) => (
@@ -50,6 +54,7 @@ export function SettingsPage() {
       <section className="card" aria-labelledby="settings-storage">
         <h2 id="settings-storage">{t('settings.storage')}</h2>
         <StorageNotice />
+        <LeftoversNotice />
       </section>
       <section className="card">
         <LocalBackups />

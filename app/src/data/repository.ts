@@ -1,3 +1,4 @@
+import { Dexie, type Table } from 'dexie';
 import { allTables, versionKey, type DeviceMeta, type SeedlyDatabase } from './db';
 import { entityDefinition, type EntityOf, type EntityType } from './entities';
 import { formatHlc, nextHlc } from './hlc';
@@ -10,7 +11,8 @@ import {
   type Workspace,
 } from './model';
 
-export type DomainErrorCode = 'not-found' | 'deleted' | 'immutable' | 'invalid';
+export type DomainErrorCode =
+  'not-found' | 'deleted' | 'immutable' | 'invalid' | 'workspace-linked' | 'last-workspace';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
@@ -83,6 +85,47 @@ export class Repository {
     return this.mutate(async (ctx) => {
       const id = ctx.newId();
       return ctx.create('workspace', id, { id, name });
+    });
+  }
+
+  /**
+   * Liefert den ersten Arbeitsbereich oder legt beim ersten Start einen an. In einer Transaktion,
+   * damit zwei gleichzeitig startende Fenster nicht zwei Arbeitsbereiche anlegen.
+   */
+  async ensureWorkspace(defaultName: string): Promise<Workspace> {
+    return this.mutate(async (ctx) => {
+      const [existing] = await this.listWorkspaces();
+      if (existing) return existing;
+      const id = ctx.newId();
+      return ctx.create('workspace', id, { id, name: defaultName });
+    });
+  }
+
+  /**
+   * Entfernt einen Arbeitsbereich mit allen zugehörigen Daten **nur auf diesem Gerät** (keine
+   * Operation). Der Aufrufer legt vorher eine lokale Sicherung an. Verknüpfte Arbeitsbereiche
+   * müssen erst getrennt werden; der letzte bleibt immer erhalten.
+   *
+   * Der Sequenzzähler des Arbeitsbereichs bleibt stehen: Tritt das Gerät ihm später wieder bei,
+   * dürfen keine Nummern doppelt vergeben werden, die schon in der Cloud liegen.
+   */
+  async deleteLocalWorkspace(workspaceId: string): Promise<void> {
+    const db = this.db;
+    await db.transaction('rw', allTables(db), async () => {
+      if (!(await db.workspaces.get(workspaceId))) {
+        throw new DomainError('not-found', `Arbeitsbereich ${workspaceId} fehlt`);
+      }
+      if ((await db.workspaces.count()) <= 1) {
+        throw new DomainError('last-workspace', 'Der letzte Arbeitsbereich bleibt erhalten');
+      }
+      if (await db.syncState.get(workspaceId)) {
+        throw new DomainError('workspace-linked', 'Arbeitsbereich ist mit der Cloud verbunden');
+      }
+      for (const table of db.tables) {
+        if (table.name === 'workspaces' || table.name === 'meta') continue;
+        await workspaceRows(table, workspaceId).delete();
+      }
+      await db.workspaces.delete(workspaceId);
     });
   }
 
@@ -255,6 +298,25 @@ export class Repository {
     }
     return current;
   }
+}
+
+/**
+ * Zeilen eines Arbeitsbereichs in einer Tabelle, über einen passenden Index; ohne Index wird
+ * gefiltert. So erfasst das Löschen auch Tabellen späterer Schema-Versionen.
+ */
+function workspaceRows(table: Table, workspaceId: string) {
+  const schema = table.schema;
+  if (schema.primKey.keyPath === 'workspaceId') return table.where(':id').equals(workspaceId);
+  if (schema.idxByName.workspaceId) return table.where('workspaceId').equals(workspaceId);
+  const compound = schema.indexes.find(
+    (index) => Array.isArray(index.keyPath) && index.keyPath[0] === 'workspaceId',
+  );
+  if (compound) {
+    return table
+      .where(compound.name)
+      .between([workspaceId, Dexie.minKey], [workspaceId, Dexie.maxKey], true, true);
+  }
+  return table.filter((row: { workspaceId?: unknown }) => row.workspaceId === workspaceId);
 }
 
 function newDevice(now: number): DeviceMeta {

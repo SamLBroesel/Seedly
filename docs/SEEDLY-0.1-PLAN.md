@@ -51,6 +51,8 @@ Jeder Schritt: Akzeptanzkriterien vorab, Unit-/Integrationstests, E2E wo Browser
 - Hinweis auf Prototyp-Reste im Browser mit Angebot zum Löschen (D3).
 - **Akzeptanz:** alles offline, nach Neuladen erhalten, Löschen nur mit Bestätigung und Sicherung; E2E.
 
+- **Umsetzung (2026-12-08):** Arbeitsbereiche verwalten, Prototyp-Reste entfernen; Details und Vorschläge in DECISIONS.
+
 ### Schritt 5 – Sync-Basis mit Dropbox
 - Provider-Schnittstelle, Fake-Provider, Vertragstests, Dropbox-Provider (PKCE, Refresh-Token, App-Ordner, Wurzel nach D3), Engine mit Paketen, Snapshot, Cursor, Quarantäne, Backoff, Web-Lock, Abgleich nur im sichtbaren Fenster, Start nach D4.
 - Beitritt „Erstes Gerät legt an“, Auswahl bei mehreren Cloud-Arbeitsbereichen, Konfliktliste mit Quittieren, verständliche Fehler (Anmeldung, Speicher voll, Ordner gelöscht).

@@ -149,3 +149,80 @@ describe('Schreibpfad: Fachdaten, Feldversionen und Outbox gemeinsam', () => {
     expect(new Set(outbox.map((entry) => entry.batchId)).size).toBe(1);
   });
 });
+
+describe('Arbeitsbereiche: erster Start und lokales Löschen', () => {
+  it('erster Start legt genau einen Arbeitsbereich an, auch bei gleichzeitigen Aufrufen', async () => {
+    const { db, repo } = setup();
+    const [a, b] = await Promise.all([
+      repo.ensureWorkspace('Mein Garten'),
+      repo.ensureWorkspace('Mein Garten'),
+    ]);
+    expect(a.id).toBe(b.id);
+    expect(await db.workspaces.count()).toBe(1);
+    expect(await db.outbox.count()).toBe(1);
+    expect((await repo.ensureWorkspace('Anders')).id).toBe(a.id);
+  });
+
+  it('löscht alle Daten des Arbeitsbereichs, andere bleiben unberührt; Zähler bleibt stehen', async () => {
+    const { db, repo } = setup();
+    const keep = await repo.createWorkspace('Bleibt');
+    const drop = await repo.createWorkspace('Weg');
+    await repo.renameWorkspace(drop.id, 'Weg 2');
+    // Zeilen in Sync-Tabellen, wie sie ab Schritt 5 entstehen.
+    for (const id of [keep.id, drop.id]) {
+      await db.appliedOps.add({
+        operationId: crypto.randomUUID(),
+        workspaceId: id,
+        deviceId: crypto.randomUUID(),
+        deviceSeq: 1,
+        hlc: 'x',
+        appliedAt: 1,
+      });
+      await db.quarantine.add({
+        id: crypto.randomUUID(),
+        workspaceId: id,
+        path: 'p',
+        reason: 'r',
+        detectedAt: 1,
+        dbVersion: 1,
+      });
+    }
+
+    await repo.deleteLocalWorkspace(drop.id);
+
+    expect((await repo.listWorkspaces()).map((w) => w.id)).toEqual([keep.id]);
+    for (const table of db.tables) {
+      if (table.name === 'meta') continue;
+      const rows = (await table.toArray()) as { workspaceId?: string; id?: string }[];
+      expect(
+        rows.filter((row) => row.workspaceId === drop.id || row.id === drop.id),
+        table.name,
+      ).toEqual([]);
+    }
+    expect(await db.appliedOps.count()).toBe(1);
+    expect(await db.outbox.count()).toBe(1);
+    expect((await db.meta.get('device'))?.workspaceSeqs[drop.id]).toBe(2);
+  });
+
+  it('letzter und verknüpfter Arbeitsbereich werden nicht gelöscht', async () => {
+    const { db, repo } = setup();
+    const only = await repo.createWorkspace('Einziger');
+    await expect(repo.deleteLocalWorkspace(only.id)).rejects.toMatchObject({
+      code: 'last-workspace',
+    });
+    const linked = await repo.createWorkspace('Verknüpft');
+    await db.syncState.put({
+      workspaceId: linked.id,
+      cursors: {},
+      lastSyncAt: null,
+      lastError: null,
+    });
+    await expect(repo.deleteLocalWorkspace(linked.id)).rejects.toMatchObject({
+      code: 'workspace-linked',
+    });
+    await expect(repo.deleteLocalWorkspace(crypto.randomUUID())).rejects.toMatchObject({
+      code: 'not-found',
+    });
+    expect(await db.workspaces.count()).toBe(2);
+  });
+});

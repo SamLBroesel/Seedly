@@ -7,4 +7,5 @@ export const storageKeys = {
   locale: `${storageKeyPrefix}locale`,
   theme: `${storageKeyPrefix}theme`,
   deviceLog: `${storageKeyPrefix}devicelog`,
+  activeWorkspace: `${storageKeyPrefix}workspace.active`,
 } as const;

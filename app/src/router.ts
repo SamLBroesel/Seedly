@@ -2,6 +2,7 @@
 export type Route =
   | { name: 'home' }
   | { name: 'settings' }
+  | { name: 'workspaces' }
   | { name: 'diagnostics' }
   | { name: 'not-found'; path: string };
 
@@ -10,6 +11,7 @@ export type PageName = Exclude<Route['name'], 'not-found'>;
 const paths: Record<PageName, string> = {
   home: '/',
   settings: '/einstellungen',
+  workspaces: '/arbeitsbereiche',
   diagnostics: '/diagnose',
 };
 

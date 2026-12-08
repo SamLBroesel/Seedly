@@ -408,3 +408,87 @@ textarea {
 code {
   overflow-wrap: anywhere;
 }
+
+.workspace-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+  max-width: 50vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  margin-top: 16px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 16rem;
+}
+
+/* Hauptaktion und bestätigtes Löschen: Primärfarbe (keine neue Warnfarbe ohne Abstimmung). */
+button.primary,
+button.danger {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.form-error {
+  font-weight: 600;
+}
+
+.form-error::before {
+  content: '⚠ ';
+}
+
+.workspace {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.workspace .row {
+  border-bottom: 0;
+}
+
+.workspace .actions {
+  margin: 0;
+}
+
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 0.8125rem;
+}
+
+.confirm {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+}

@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { databaseStore } from './data/instance';
 import { buildInfo } from './buildInfo';
 import { useFocusHeadingOnRouteChange, useMediaQuery, useOnline, useRoute } from './hooks';
 import { translate, type MessageKey } from './i18n';
@@ -7,11 +8,13 @@ import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { WorkspacesPage } from './pages/WorkspacesPage';
 import { applyUpdate, dismissOfflineReady, dismissUpdate, pwaStore } from './pwa';
 import { hrefFor, type PageName, type Route } from './router';
 import { useDeviceSettings } from './settings';
 import { resolveTheme } from './theme';
 import { TranslateContext, useT, type Translate } from './ui';
+import { useWorkspaces } from './workspace';
 
 /**
  * Hauptbereiche (D6: nur vorhandene). Diagnose ist über die Einstellungen erreichbar.
@@ -27,6 +30,7 @@ const sectionOf: Record<PageName, PageName> = {
   home: 'home',
   settings: 'settings',
   diagnostics: 'settings',
+  workspaces: 'settings',
 };
 
 export function App() {
@@ -37,6 +41,7 @@ export function App() {
   useFocusHeadingOnRouteChange(route);
 
   const t: Translate = (key) => translate(settings.locale, key);
+  useFirstWorkspace(translate(settings.locale, 'workspaces.defaultName'));
 
   useEffect(() => {
     document.documentElement.lang = settings.locale;
@@ -58,6 +63,7 @@ export function App() {
           <img className="logo logo--light" src="branding/logo-light.svg" alt="Seedly" />
           <img className="logo logo--dark" src="branding/logo-dark.svg" alt="Seedly" />
         </a>
+        <WorkspaceLink />
         <ConnectionStatus />
       </header>
       <nav className="app-nav" aria-label={t('nav.label')}>
@@ -97,6 +103,33 @@ function focusMain(event: React.MouseEvent) {
   document.getElementById('main')?.focus();
 }
 
+/**
+ * Erster Start ohne Konto: einen Arbeitsbereich mit vorgeschlagenem Namen anlegen, sobald die
+ * Datenbank bereit ist (kein Pflicht-Dialog; umbenennen jederzeit möglich).
+ */
+function useFirstWorkspace(defaultName: string) {
+  const database = useSyncExternalStore(databaseStore.subscribe, databaseStore.getState);
+  useEffect(() => {
+    if (database.status !== 'ready') return;
+    void database.repository.ensureWorkspace(defaultName).catch(() => undefined);
+    // Nur einmal je geöffneter Datenbank; der Name zählt nur beim allerersten Start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [database]);
+}
+
+/** Aktiver Arbeitsbereich im Kopf; führt zur Verwaltung (wechseln, anlegen). */
+function WorkspaceLink() {
+  const t = useT();
+  const state = useWorkspaces();
+  if (state.status !== 'ready' || !state.active) return null;
+  return (
+    <a className="workspace-link" href={hrefFor('workspaces')} data-testid="active-workspace">
+      <span className="visually-hidden">{t('workspaces.current')}: </span>
+      {state.active.name}
+    </a>
+  );
+}
+
 function ConnectionStatus() {
   const t = useT();
   const online = useOnline();
@@ -117,6 +150,8 @@ function Page({ route }: { route: Route }) {
       return <SettingsPage />;
     case 'diagnostics':
       return <DiagnosticsPage />;
+    case 'workspaces':
+      return <WorkspacesPage />;
     case 'not-found':
       return <NotFoundPage />;
   }

@@ -5,7 +5,13 @@ import { expect, test } from './fixtures';
 // Beschriftungen, Rollen) auf jeder Seite in Hell und Dunkel; Tastatur und Layout gezielt.
 test.use({ locale: 'de-DE' });
 
-const pages = ['./', './#/einstellungen', './#/diagnose', './#/gibt-es-nicht'];
+const pages = [
+  './',
+  './#/einstellungen',
+  './#/arbeitsbereiche',
+  './#/diagnose',
+  './#/gibt-es-nicht',
+];
 
 for (const theme of ['light', 'dark'] as const) {
   test(`keine WCAG-AA-Verstöße (${theme})`, async ({ page }) => {
@@ -45,7 +51,7 @@ test('Tastatur: Sprunglink zuerst, führt zum Inhalt; Navigation erreichbar', as
 });
 
 test('Bedienelemente sind mindestens 44 px hoch (Touch-Ziele)', async ({ page }) => {
-  for (const path of ['./', './#/einstellungen', './#/diagnose']) {
+  for (const path of ['./', './#/einstellungen', './#/arbeitsbereiche', './#/diagnose']) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();
     const small = await page
