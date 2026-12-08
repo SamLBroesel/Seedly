@@ -13,6 +13,8 @@ const pages = [
   './#/abgleich',
   './#/pflanzen',
   './#/pflanzen/system%3Acarrot',
+  './#/bestand',
+  './#/bestand/lagerorte',
   './#/gibt-es-nicht',
 ];
 
@@ -61,6 +63,8 @@ test('Bedienelemente sind mindestens 44 px hoch (Touch-Ziele)', async ({ page })
     './#/diagnose',
     './#/pflanzen',
     './#/pflanzen/system%3Acarrot',
+    './#/bestand',
+    './#/bestand/lagerorte',
   ]) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();

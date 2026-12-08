@@ -107,8 +107,9 @@ test('Prototyp-Reste auf demselben Origin beeinflussen das Produkt nicht', async
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
-  // Alte Prototyp-Adresse führt zu einer verständlichen Seite statt ins Leere.
-  await page.goto('./#/bestand');
+  // Alte Prototyp-Adresse führt zu einer verständlichen Seite statt ins Leere
+  // (`#/bestand` ist seit 0.2 die Bestandsseite des Produkts).
+  await page.goto('./#/drive-test');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Seite nicht gefunden');
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hrefFor, hrefForPlant, parseHash } from './router';
+import { hrefFor, hrefForLot, hrefForPlant, parseHash } from './router';
 
 describe('parseHash', () => {
   it('leerer Hash ist die Startseite', () => {
@@ -15,7 +15,7 @@ describe('parseHash', () => {
   });
 
   it('unbekannte Pfade ergeben not-found (z. B. alte Prototyp-Adressen)', () => {
-    expect(parseHash('#/bestand')).toEqual({ name: 'not-found', path: '/bestand' });
+    expect(parseHash('#/vorrat')).toEqual({ name: 'not-found', path: '/vorrat' });
   });
 });
 
@@ -42,5 +42,15 @@ describe('Pflanzen', () => {
   it('ungültige Verweise ergeben not-found', () => {
     expect(parseHash('#/pflanzen/<script>').name).toBe('not-found');
     expect(parseHash('#/pflanzen/%E0%A4%A').name).toBe('not-found');
+  });
+});
+
+describe('Bestand', () => {
+  it('Liste, Lagerorte und Charge', () => {
+    expect(parseHash(hrefFor('inventory'))).toEqual({ name: 'inventory' });
+    expect(parseHash('#/bestand/lagerorte/')).toEqual({ name: 'locations' });
+    const id = '019b0000-0000-7000-8000-000000000001';
+    expect(parseHash(hrefForLot(id))).toEqual({ name: 'lot', id });
+    expect(parseHash('#/bestand/charge/abc').name).toBe('not-found');
   });
 });

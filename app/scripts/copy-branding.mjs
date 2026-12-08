@@ -19,6 +19,7 @@ const copies = [
   ['icons/dashboard.svg', 'public/branding/icons/dashboard.svg'],
   ['icons/settings.svg', 'public/branding/icons/settings.svg'],
   ['icons/plant.svg', 'public/branding/icons/plant.svg'],
+  ['icons/storage.svg', 'public/branding/icons/storage.svg'],
   ['theme.css', 'src/branding/theme.css'],
 ];
 

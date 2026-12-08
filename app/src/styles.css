@@ -682,3 +682,57 @@ button:disabled {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* Bestand (0.2 Schritt 2). Warnhinweise ohne neue Farbe: Umriss, Symbol und Text. */
+.badge--warning {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--text);
+}
+
+.badge--warning::before {
+  content: '⚠ ';
+}
+
+.negative {
+  font-weight: 600;
+}
+
+.row-end {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.check input {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.stock-line {
+  font-size: 1.125rem;
+}
+
+.lot-location {
+  overflow-wrap: anywhere;
+}
+
+.germination,
+.location {
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.location > .row {
+  border-bottom: 0;
+  padding: 0;
+}

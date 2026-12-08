@@ -7,7 +7,7 @@ const domainMessages: Record<DomainError['code'], MessageKey> = {
   'not-found': 'error.not-found',
   deleted: 'error.not-found',
   immutable: 'error.unexpected',
-  invalid: 'error.unexpected',
+  invalid: 'error.invalid',
   'workspace-linked': 'error.workspace-linked',
   'last-workspace': 'error.last-workspace',
 };

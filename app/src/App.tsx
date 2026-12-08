@@ -6,6 +6,9 @@ import { translate, type MessageKey } from './i18n';
 import { DatabaseNotice } from './pages/DatabaseNotice';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { HomePage } from './pages/HomePage';
+import { InventoryPage } from './pages/InventoryPage';
+import { LocationsPage } from './pages/LocationsPage';
+import { LotPage } from './pages/LotPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlantPage } from './pages/PlantPage';
 import { PlantsPage } from './pages/PlantsPage';
@@ -26,14 +29,18 @@ import { useWorkspaces } from './workspace';
 const navigation: { target: PageName; label: MessageKey; icon: string }[] = [
   { target: 'home', label: 'nav.home', icon: 'dashboard' },
   { target: 'plants', label: 'nav.plants', icon: 'plant' },
+  { target: 'inventory', label: 'nav.inventory', icon: 'storage' },
   { target: 'settings', label: 'nav.settings', icon: 'settings' },
 ];
 
 /** Seiten, die in der Navigation unter einem Hauptbereich hervorgehoben werden. */
-const sectionOf: Record<PageName | 'plant', PageName> = {
+const sectionOf: Record<PageName | 'plant' | 'lot', PageName> = {
   home: 'home',
   plants: 'plants',
   plant: 'plants',
+  inventory: 'inventory',
+  locations: 'inventory',
+  lot: 'inventory',
   settings: 'settings',
   diagnostics: 'settings',
   workspaces: 'settings',
@@ -188,6 +195,12 @@ function Page({ route }: { route: Route }) {
       return <PlantsPage />;
     case 'plant':
       return <PlantPage plantRef={route.ref} />;
+    case 'inventory':
+      return <InventoryPage />;
+    case 'locations':
+      return <LocationsPage />;
+    case 'lot':
+      return <LotPage lotId={route.id} />;
     case 'not-found':
       return <NotFoundPage />;
   }
