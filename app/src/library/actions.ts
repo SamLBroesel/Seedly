@@ -1,4 +1,4 @@
-import { sha256Hex } from '../data/hash';
+import { derivedId } from '../data/hash';
 import { DomainError, type Repository } from '../data/repository';
 import {
   emptyPlantFields,
@@ -18,13 +18,8 @@ export type PlantFieldChanges = Partial<PlantFieldValues>;
  * ID der Überschreibung eines Systemeintrags in einem Arbeitsbereich: aus beiden abgeleitet
  * (UUID Version 8 aus SHA-256), damit Geräte ohne Absprache dieselbe Entität anlegen.
  */
-export async function overrideId(workspaceId: string, systemKey: string): Promise<string> {
-  const hex = await sha256Hex(
-    new TextEncoder().encode(`seedly-plant-override:${workspaceId}:${systemKey}`)
-      .buffer as ArrayBuffer,
-  );
-  const variant = ((parseInt(hex.slice(16, 17), 16) & 0x3) | 0x8).toString(16);
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+export function overrideId(workspaceId: string, systemKey: string): Promise<string> {
+  return derivedId(`seedly-plant-override:${workspaceId}:${systemKey}`);
 }
 
 /**

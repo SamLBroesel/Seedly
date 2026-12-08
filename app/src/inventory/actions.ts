@@ -1,3 +1,4 @@
+import { derivedId } from '../data/hash';
 import { DomainError, type Repository } from '../data/repository';
 import {
   gardenDateSchema,
@@ -5,16 +6,19 @@ import {
   lotFieldNames,
   lotSchema,
   movementSchema,
+  stockRuleSchema,
   wholeUnits,
   type GerminationTest,
   type Lot,
   type LotFieldName,
   type LotFields,
   type Movement,
+  type ShoppingItem,
   type StorageLocation,
   type Unit,
 } from './model';
 import { buildLocationTree, signedAmount } from './stock';
+import { ruleKey } from './supply';
 
 // Schreibaktionen des Bestands. Alles über den allgemeinen Schreibpfad (eine Transaktion,
 // Operationen in der Outbox). Prüfungen hier betreffen nur dieses Gerät; was der Abgleich
@@ -460,4 +464,145 @@ function checkGermination(input: GerminationInput): void {
   if (input.germinated !== null && input.germinated > input.tested) {
     throw new DomainError('invalid', 'Mehr gekeimt als getestet');
   }
+}
+
+// ---------- Mindestbestand und Einkauf (B8) ----------
+
+export function stockRuleId(
+  workspaceId: string,
+  target: { plantRef: string } | { lotId: string },
+  unit: Unit,
+): Promise<string> {
+  return derivedId(`seedly-stock-rule:${workspaceId}:${ruleKey(target, unit)}`);
+}
+
+/** Setzt oder entfernt (`null`) den Mindestbestand für eine Charge oder eine Pflanze. */
+export async function setStockRule(
+  repository: Repository,
+  workspaceId: string,
+  target: { plantRef: string } | { lotId: string },
+  unit: Unit,
+  minimum: number | null,
+): Promise<void> {
+  if (unit === 'unknown') throw new DomainError('invalid', 'Ohne Menge kein Mindestbestand');
+  if (minimum !== null && !stockRuleSchema.shape.minimum.safeParse(minimum).success) {
+    throw new DomainError('invalid', 'Ungültiger Mindestbestand');
+  }
+  if (minimum !== null && wholeUnits.includes(unit) && !Number.isInteger(minimum)) {
+    throw new DomainError('invalid', 'Menge muss ganzzahlig sein');
+  }
+  const id = await stockRuleId(workspaceId, target, unit);
+  await repository.mutate(async (ctx) => {
+    if (await repository.db.stockRules.get(id)) {
+      await ctx.update('stockRule', workspaceId, id, { minimum });
+      return;
+    }
+    if (minimum === null) return;
+    await ctx.create('stockRule', workspaceId, {
+      id,
+      workspaceId,
+      plantRef: 'plantRef' in target ? target.plantRef : null,
+      lotId: 'lotId' in target ? target.lotId : null,
+      unit,
+      minimum,
+    });
+  });
+}
+
+export interface ShoppingInput {
+  title: string;
+  plantRef?: string | null;
+  quantity?: string | null;
+  note?: string | null;
+}
+
+export async function addShoppingItem(
+  repository: Repository,
+  workspaceId: string,
+  input: ShoppingInput,
+): Promise<ShoppingItem> {
+  return repository.mutate((ctx) =>
+    ctx.create('shoppingItem', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      title: input.title,
+      plantRef: input.plantRef ?? null,
+      quantity: blankToNull(input.quantity),
+      note: blankToNull(input.note),
+      doneAt: null,
+      deletedAt: null,
+    }),
+  );
+}
+
+export async function setShoppingItemDone(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+  done: boolean,
+): Promise<void> {
+  await repository.mutate((ctx) =>
+    ctx.update('shoppingItem', workspaceId, id, { doneAt: done ? ctx.now : null }),
+  );
+}
+
+/**
+ * „Gekauft“ und gleich als Charge erfassen: Eintrag erledigt, neue Charge mit Kaufjahr
+ * (Einheit Tüte, 1 Stück Zugang) in einer Transaktion. Liefert die neue Charge.
+ */
+export async function purchaseAsLot(
+  repository: Repository,
+  workspaceId: string,
+  itemId: string,
+  year: number,
+  occurredOn: string,
+): Promise<Lot> {
+  return repository.mutate(async (ctx) => {
+    const item = await repository.db.shoppingItems.get(itemId);
+    if (!item || item.workspaceId !== workspaceId || item.deletedAt !== null) {
+      throw new DomainError('not-found', 'Eintrag nicht gefunden');
+    }
+    await ctx.update('shoppingItem', workspaceId, itemId, { doneAt: ctx.now });
+    // createLot öffnet eine eigene Transaktion; Dexie verschachtelt sie in diese.
+    return createLot(
+      repository,
+      workspaceId,
+      {
+        plantRef: item.plantRef,
+        label: item.plantRef === null ? item.title : null,
+        materialType: 'seed',
+        unit: 'packet',
+        purchaseYear: year,
+      },
+      { amount: 1, approximate: false, occurredOn },
+    );
+  });
+}
+
+export async function deleteShoppingItem(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+): Promise<void> {
+  await repository.mutate((ctx) => ctx.remove('shoppingItem', workspaceId, id));
+}
+
+/** Erledigte Einträge entfernen (Löschmarkierung, abgleichbar). */
+export async function clearDoneShoppingItems(
+  repository: Repository,
+  workspaceId: string,
+): Promise<number> {
+  return repository.mutate(async (ctx) => {
+    const done = await repository.db.shoppingItems
+      .where('workspaceId')
+      .equals(workspaceId)
+      .filter((item) => item.deletedAt === null && item.doneAt !== null)
+      .toArray();
+    for (const item of done) await ctx.remove('shoppingItem', workspaceId, item.id);
+    return done.length;
+  });
+}
+
+function blankToNull(value: string | null | undefined): string | null {
+  return value === undefined || value === null || value.trim() === '' ? null : value.trim();
 }

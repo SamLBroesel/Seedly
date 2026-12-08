@@ -9,7 +9,7 @@ import { normalizeSearch } from '../library/resolve';
 import { hrefFor, hrefForLot } from '../router';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
-import { LocationSelect, PlantSelect } from './InventoryFields';
+import { LocationSelect, LotBadges, PlantSelect } from './InventoryFields';
 import { useAction } from './useAction';
 
 /** Bestand: Chargen mit Menge und Lagerort, Filter, neue Charge (B4: Lagerorte hier erreichbar). */
@@ -26,7 +26,8 @@ export function InventoryPage() {
         <Heading>{t('inventory.heading')}</Heading>
         <p className="muted">{t('inventory.intro')}</p>
         <p>
-          <a href={hrefFor('locations')}>{t('inventory.locationsLink')}</a>
+          <a href={hrefFor('locations')}>{t('inventory.locationsLink')}</a> ·{' '}
+          <a href={hrefFor('shopping')}>{t('inventory.shoppingLink')}</a>
         </p>
         {state.status === 'ready' && (
           <div className="inline-form" role="search">
@@ -105,6 +106,7 @@ function LotList(props: { lots: LotView[]; query: string; within: Set<string> | 
                 <a href={hrefForLot(entry.lot.id)}>{entry.name}</a>{' '}
                 <span className="muted">{t(`material.${entry.lot.materialType}`)}</span>
                 {entry.lot.organic && <span className="badge">{t('lot.organic')}</span>}
+                <LotBadges entry={entry} />
                 {entry.location && (
                   <span className="muted lot-location"> {entry.location.path.join(' / ')}</span>
                 )}

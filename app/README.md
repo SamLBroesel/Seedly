@@ -37,9 +37,9 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 
 ## Stand 0.2 (Plan: `docs/SEEDLY-0.2-PLAN.md`)
 
-| Schritt | Inhalt                                                                                              | Status                                 |
-| ------- | --------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| 1       | Pflanzenbibliothek: Startliste (88), Überschreibung je Feld, eigene Arten/Sorten, Kategorien, Suche | automatisiert grün                     |
-| 2       | Bestand, Lagerorte, Bewegungen, Keimtests                                                           | automatisiert grün; Gerätetest A offen |
-| 3       | Fotos, Suche, Einkauf, Übersicht                                                                    | offen                                  |
-| 4       | Abschluss 0.2                                                                                       | offen (Gerätetest B)                   |
+| Schritt | Inhalt                                                                                              | Status                                     |
+| ------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 1       | Pflanzenbibliothek: Startliste (88), Überschreibung je Feld, eigene Arten/Sorten, Kategorien, Suche | automatisiert grün                         |
+| 2       | Bestand, Lagerorte, Bewegungen, Keimtests                                                           | automatisiert grün (Gerätetest A entfällt) |
+| 3       | Fotos, Suche, Einkauf, Übersicht                                                                    | 3a (Einkauf, Übersicht) grün               |
+| 4       | Abschluss 0.2                                                                                       | offen (Gerätetest B)                       |

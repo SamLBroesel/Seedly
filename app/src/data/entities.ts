@@ -10,6 +10,8 @@ import {
   lotFieldNames,
   lotSchema,
   movementSchema,
+  shoppingItemSchema,
+  stockRuleSchema,
   storageLocationSchema,
 } from '../inventory/model';
 import { workspaceSchema } from './model';
@@ -110,6 +112,25 @@ export const entityDefinitions = {
     table: 'germinationTests',
     schema: germinationTestSchema,
     conflictFields: ['startedOn', 'tested', 'germinated', 'days', 'conditions'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // 0.2 Einkauf (Schema v4)
+  stockRule: {
+    type: 'stockRule',
+    table: 'stockRules',
+    schema: stockRuleSchema,
+    conflictFields: ['minimum'],
+    immutable: false,
+    softDelete: false,
+    workspaceField: 'workspaceId',
+  },
+  shoppingItem: {
+    type: 'shoppingItem',
+    table: 'shoppingItems',
+    schema: shoppingItemSchema,
+    conflictFields: ['title', 'quantity', 'note'],
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

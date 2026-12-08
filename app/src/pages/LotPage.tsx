@@ -9,6 +9,7 @@ import {
   gardenDate,
   relocateLot,
   reverseMovement,
+  setStockRule,
   updateGerminationTest,
   updateLot,
 } from '../inventory/actions';
@@ -34,7 +35,7 @@ import { formatNumber } from '../library/format';
 import { hrefFor, hrefForPlant } from '../router';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
-import { LocationSelect, PlantSelect } from './InventoryFields';
+import { LocationSelect, PlantSelect, ShelfInfo } from './InventoryFields';
 import { useAction } from './useAction';
 
 type Ready = Extract<ReturnType<typeof useInventory>, { status: 'ready' }>;
@@ -63,6 +64,9 @@ export function LotPage({ lotId }: { lotId: string }) {
       {!deleted && <BookForm key={`book-${entry.lot.id}`} entry={entry} state={state} />}
       <History entry={entry} state={state} readOnly={deleted} />
       {!deleted && <Relocate key={`move-${entry.lot.id}`} entry={entry} state={state} />}
+      {!deleted && entry.lot.unit !== 'unknown' && (
+        <MinimumStock key={`min-${entry.lot.id}-${entry.lot.unit}`} entry={entry} state={state} />
+      )}
       <GerminationTests entry={entry} state={state} readOnly={deleted} />
       {!deleted && <EditLot key={`edit-${entry.lot.id}`} entry={entry} state={state} />}
       {!deleted && <DeleteLot entry={entry} state={state} />}
@@ -117,6 +121,7 @@ function LotSummary({ entry, state }: { entry: LotView; state: Ready }) {
           {fill(t('stock.incompatible'), { count: stock.incompatible })}
         </p>
       )}
+      <ShelfInfo entry={entry} />
       <dl className="facts" data-testid="lot-facts">
         {lot.plantRef && (
           <div data-field="plant">
@@ -832,5 +837,103 @@ function DeleteLot({ entry, state }: { entry: LotView; state: Ready }) {
       )}
       {action.view('lot-delete')}
     </section>
+  );
+}
+
+/** Mindestbestand (B8) für diese Charge und, falls eine Pflanze gewählt ist, für alle ihre Chargen. */
+function MinimumStock({ entry, state }: { entry: LotView; state: Ready }) {
+  const t = useT();
+  const { lot } = entry;
+  const unit = lot.unit;
+  const plant = lot.plantRef ? state.library.byRef.get(lot.plantRef) : undefined;
+  const ruleFor = (match: (rule: Ready['rules'][number]) => boolean) =>
+    state.rules.find((rule) => rule.unit === unit && match(rule))?.minimum ?? null;
+  return (
+    <section className="card" aria-labelledby="lot-minimum">
+      <h2 id="lot-minimum">{t('minimum.heading')}</h2>
+      <p className="muted">{t('minimum.intro')}</p>
+      <MinimumForm
+        label={fill(t('minimum.lot'), { unit: t(`unitName.${unit}`) })}
+        current={ruleFor((rule) => rule.lotId === lot.id)}
+        unit={unit}
+        testId="minimum-lot"
+        save={(minimum) =>
+          setStockRule(getRepository(), state.workspaceId, { lotId: lot.id }, unit, minimum)
+        }
+      />
+      {lot.plantRef && plant && !plant.deleted && (
+        <MinimumForm
+          label={fill(t('minimum.plant'), {
+            name: plant.values.name ?? '',
+            unit: t(`unitName.${unit}`),
+          })}
+          current={ruleFor((rule) => rule.lotId === null && rule.plantRef === lot.plantRef)}
+          unit={unit}
+          testId="minimum-plant"
+          save={(minimum) =>
+            setStockRule(
+              getRepository(),
+              state.workspaceId,
+              { plantRef: lot.plantRef ?? '' },
+              unit,
+              minimum,
+            )
+          }
+        />
+      )}
+    </section>
+  );
+}
+
+function MinimumForm(props: {
+  label: string;
+  current: number | null;
+  unit: Unit;
+  testId: string;
+  save: (minimum: number | null) => Promise<void>;
+}) {
+  const t = useT();
+  const id = useId();
+  const [{ locale }] = useDeviceSettings();
+  const [text, setText] = useState(
+    props.current === null ? '' : formatNumber(props.current, locale),
+  );
+  const { busy, run, view, fail } = useAction();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    let minimum: number | null = null;
+    if (text.trim() !== '') {
+      minimum = parseAmount(text);
+      if (minimum === null || minimum <= 0) return fail('stock.error.amount');
+      if (wholeUnits.includes(props.unit) && !Number.isInteger(minimum)) {
+        return fail('stock.error.whole');
+      }
+    }
+    void run(async () => {
+      await props.save(minimum);
+      return minimum === null ? t('minimum.removed') : t('minimum.saved');
+    });
+  };
+  return (
+    <form className="inline-form" onSubmit={submit} data-testid={props.testId}>
+      <div className="form-field">
+        <label htmlFor={id}>{props.label}</label>
+        <input
+          id={id}
+          inputMode="decimal"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          aria-describedby={`${id}-hint`}
+          autoComplete="off"
+        />
+        <span id={`${id}-hint`} className="muted">
+          {t('minimum.hint')}
+        </span>
+      </div>
+      <button type="submit" disabled={busy}>
+        {t('minimum.save')}
+      </button>
+      {view(props.testId)}
+    </form>
   );
 }

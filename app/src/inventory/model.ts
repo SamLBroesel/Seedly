@@ -134,3 +134,35 @@ export const germinationTestSchema = z.object({
   deletedAt: timestampSchema.nullable(),
 });
 export type GerminationTest = z.infer<typeof germinationTestSchema>;
+
+/**
+ * Mindestbestand (B8) für eine Charge oder für alle Chargen einer Pflanze in einer Einheit.
+ * ID aus Arbeitsbereich, Ziel und Einheit abgeleitet, damit zwei Geräte dieselbe Regel
+ * bearbeiten; `minimum: null` = keine Regel (kein Löschen, sonst nicht wieder setzbar).
+ */
+export const stockRuleSchema = z.object({
+  id: idSchema,
+  workspaceId: idSchema,
+  plantRef: plantRefSchema.nullable(),
+  lotId: idSchema.nullable(),
+  unit: z.enum(units),
+  minimum: z.number().positive().max(1e7).nullable(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+});
+export type StockRule = z.infer<typeof stockRuleSchema>;
+
+/** Eintrag der Einkaufsliste (B8); erledigt = `doneAt` gesetzt. */
+export const shoppingItemSchema = z.object({
+  id: idSchema,
+  workspaceId: idSchema,
+  title: nameSchema,
+  plantRef: plantRefSchema.nullable(),
+  quantity: optionalText(100),
+  note: optionalText(500),
+  doneAt: timestampSchema.nullable(),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  deletedAt: timestampSchema.nullable(),
+});
+export type ShoppingItem = z.infer<typeof shoppingItemSchema>;

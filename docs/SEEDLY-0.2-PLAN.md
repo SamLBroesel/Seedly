@@ -45,13 +45,15 @@ Status: **Freigegeben (B1–B4 entschieden 2026-12-08, jeweils wie vorgeschlagen
 - **Akzeptanz:** Unit-Tests der Invarianten (DOMAIN), Szenarien über zwei Geräte (gleichzeitige Entnahmen, Umlagern vs. Löschen eines Lagerorts, Zyklen), Migration, E2E.
 - **Gerätetest A (Meilenstein):** Bibliothek und Bestand auf zwei Geräten mit Dropbox, offline erfassen und buchen, Abgleich, Sicherung.
 
-- **Umsetzung (2026-12-08):** Schema v3, Lagerorte als Baum, Chargen mit Pflanzbezug oder eigener Bezeichnung, unveränderliche Bewegungen mit Storno per Gegenbuchung, Keimtests; Seiten „Bestand“, Charge, „Lagerorte“. Details in DECISIONS. Gerätetest A steht aus.
+- **Umsetzung (2026-12-08):** Schema v3, Lagerorte als Baum, Chargen mit Pflanzbezug oder eigener Bezeichnung, unveränderliche Bewegungen mit Storno per Gegenbuchung, Keimtests; Seiten „Bestand“, Charge, „Lagerorte“. Details in DECISIONS. **Gerätetest A entfällt** (Entscheidung Auftraggeber 2026-12-08); Prüfung im Gerätetest B.
 
 ### Schritt 3 – Fotos, Suche, Einkauf, Übersicht
 
 - Fotos an Chargen (falls B2 a): Verkleinerung, Speicher, Abgleich als Anhang (wiederaufnehmbarer Upload aus Phase 0), Sicherung mit Fotos (Formatversion 3 mit Übernahme von Format 2).
 - Globale Suche (B7), Mindestbestand und Einkaufsliste (B8), Haltbarkeitshinweise (B9), Übersicht mit „Nachkaufen“, „bald ablaufend“, zuletzt gebucht.
 - **Akzeptanz:** Tests für Upload-Abbruch und Wiederaufnahme, Integrität (Hash), Sicherung mit Fotos im Rundlauf, Suche mit Umlauten/Synonymen, E2E.
+
+- **Umsetzung 3a (2026-12-08):** Haltbarkeit, Mindestbestand je Charge oder Pflanze, Einkaufsliste, Übersicht „Bestand im Blick“ (Schema v4). Details in DECISIONS.
 
 ### Schritt 4 – Abschluss 0.2
 

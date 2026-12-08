@@ -736,3 +736,13 @@ button:disabled {
   border-bottom: 0;
   padding: 0;
 }
+
+.shopping-item {
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.done-item {
+  text-decoration: line-through;
+}

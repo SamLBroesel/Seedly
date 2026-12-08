@@ -13,6 +13,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { PlantPage } from './pages/PlantPage';
 import { PlantsPage } from './pages/PlantsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { ShoppingPage } from './pages/ShoppingPage';
 import { SyncPage } from './pages/SyncPage';
 import { WorkspacesPage } from './pages/WorkspacesPage';
 import { applyUpdate, dismissOfflineReady, dismissUpdate, pwaStore } from './pwa';
@@ -40,6 +41,7 @@ const sectionOf: Record<PageName | 'plant' | 'lot', PageName> = {
   plant: 'plants',
   inventory: 'inventory',
   locations: 'inventory',
+  shopping: 'inventory',
   lot: 'inventory',
   settings: 'settings',
   diagnostics: 'settings',
@@ -199,6 +201,8 @@ function Page({ route }: { route: Route }) {
       return <InventoryPage />;
     case 'locations':
       return <LocationsPage />;
+    case 'shopping':
+      return <ShoppingPage />;
     case 'lot':
       return <LotPage lotId={route.id} />;
     case 'not-found':

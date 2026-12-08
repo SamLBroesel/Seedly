@@ -178,7 +178,7 @@ describe('Migrationsrahmen', () => {
     expect(info).toMatchObject({ fromVersion: 1, toVersion: current, reason: 'before-migration' });
   });
 
-  it('echte Migration v2 → v3 (Bestand): Bibliotheksdaten bleiben, Sicherung davor', async () => {
+  it('echte Migration v2 → aktuell (Bestand, Einkauf): Bibliotheksdaten bleiben, Sicherung davor', async () => {
     const name = nextName();
     const v2 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 2));
     const repo = new Repository(v2);

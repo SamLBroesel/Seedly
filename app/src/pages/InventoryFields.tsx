@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { ResolvedLibrary } from '../library/resolve';
-import type { LocationTree } from '../inventory/stock';
+import { germinationRate, type LocationTree } from '../inventory/stock';
+import type { LotView } from '../inventory/useInventory';
 import { fill } from '../i18n';
 import { useT } from '../ui';
 
@@ -74,5 +75,48 @@ export function PlantSelect(props: {
         })}
       </select>
     </div>
+  );
+}
+
+/** Kennzeichen einer Charge in Listen: abgelaufen, bald ablaufend, unter Mindestbestand. */
+export function LotBadges({ entry }: { entry: LotView }) {
+  const t = useT();
+  return (
+    <>
+      {entry.shelf?.status === 'expired' && (
+        <span className="badge badge--warning">{t('shelf.expired')}</span>
+      )}
+      {entry.shelf?.status === 'soon' && (
+        <span className="badge badge--warning">{t('shelf.soon')}</span>
+      )}
+      {entry.short && <span className="badge badge--warning">{t('minimum.below')}</span>}
+    </>
+  );
+}
+
+/** Haltbarkeit mit Herkunft und jüngstem Keimtest (B9: Keimtest ersetzt die Angabe nicht). */
+export function ShelfInfo({ entry }: { entry: LotView }) {
+  const t = useT();
+  const { shelf, germination } = entry;
+  if (!shelf && !germination) return null;
+  const rate = germination ? germinationRate(germination) : null;
+  return (
+    <p data-testid="lot-shelf">
+      {shelf &&
+        fill(t(shelf.source === 'package' ? 'shelf.package' : 'shelf.harvest'), {
+          year: shelf.year,
+        })}
+      {shelf && shelf.status !== 'ok' && (
+        <span className="badge badge--warning">
+          {t(shelf.status === 'expired' ? 'shelf.expired' : 'shelf.soon')}
+        </span>
+      )}
+      {germination && rate !== null && (
+        <span className="muted">
+          {shelf ? ' · ' : ''}
+          {fill(t('shelf.germination'), { rate, year: germination.startedOn.slice(0, 4) })}
+        </span>
+      )}
+    </p>
   );
 }
