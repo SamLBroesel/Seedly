@@ -41,5 +41,5 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | ------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ |
 | 1       | Pflanzenbibliothek: Startliste (88), Überschreibung je Feld, eigene Arten/Sorten, Kategorien, Suche | automatisiert grün                         |
 | 2       | Bestand, Lagerorte, Bewegungen, Keimtests                                                           | automatisiert grün (Gerätetest A entfällt) |
-| 3       | Fotos, Suche, Einkauf, Übersicht                                                                    | 3a, 3b grün; Fotos offen                  |
+| 3       | Fotos, Suche, Einkauf, Übersicht                                                                    | 3a, 3b grün; Fotos offen                   |
 | 4       | Abschluss 0.2                                                                                       | offen (Gerätetest B)                       |
