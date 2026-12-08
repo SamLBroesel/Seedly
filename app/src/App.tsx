@@ -1,0 +1,307 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { buildInfo } from './buildInfo';
+import {
+  useFocusHeadingOnRouteChange,
+  useMediaQuery,
+  useOnline,
+  useRoute,
+  useStoredSetting,
+} from './hooks';
+import {
+  detectLocale,
+  isLocale,
+  supportedLocales,
+  translate,
+  type Locale,
+  type MessageKey,
+} from './i18n';
+import { hrefFor, type PageName, type Route } from './router';
+import { storageKeys } from './storageKeys';
+import { isThemePreference, resolveTheme, themePreferences } from './theme';
+import { applyUpdate, dismissOfflineReady, dismissUpdate, pwaStore } from './pwa';
+import {
+  formatBytes,
+  readStorageInfo,
+  requestPersistentStorage,
+  type StorageInfo,
+} from './storage';
+
+type Translate = (key: MessageKey) => string;
+const TranslateContext = createContext<Translate>((key) => translate('de', key));
+const useT = () => useContext(TranslateContext);
+
+export function App() {
+  const [locale, setLocale] = useStoredSetting(storageKeys.locale, isLocale, () =>
+    detectLocale(navigator.languages),
+  );
+  const [themePreference, setThemePreference] = useStoredSetting(
+    storageKeys.theme,
+    isThemePreference,
+    () => 'system',
+  );
+  const systemPrefersDark = useMediaQuery('(prefers-color-scheme: dark)');
+  const theme = resolveTheme(themePreference, systemPrefersDark);
+  const route = useRoute();
+  useFocusHeadingOnRouteChange(route);
+
+  const t: Translate = (key) => translate(locale, key);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = translate(locale, 'app.title');
+  }, [locale]);
+
+  useEffect(() => {
+    if (theme === 'dark') document.documentElement.dataset.theme = 'dark';
+    else delete document.documentElement.dataset.theme;
+  }, [theme]);
+
+  return (
+    <TranslateContext.Provider value={t}>
+      <a className="skip-link" href="#main" onClick={focusMain}>
+        {t('app.skipToContent')}
+      </a>
+      <header className="app-header">
+        <a href={hrefFor('home')} className="brand">
+          <img className="logo logo--light" src="branding/logo-light.svg" alt="Seedly" />
+          <img className="logo logo--dark" src="branding/logo-dark.svg" alt="Seedly" />
+        </a>
+        <nav aria-label={t('nav.label')}>
+          <ul className="nav-list">
+            <NavItem route={route} target="home" label={t('nav.home')} />
+            <NavItem route={route} target="diagnostics" label={t('nav.diagnostics')} />
+          </ul>
+        </nav>
+        <div className="settings">
+          <LocaleSwitch locale={locale} onChange={setLocale} />
+          <label className="field">
+            <span>{t('settings.theme')}</span>
+            <select
+              value={themePreference}
+              onChange={(event) => {
+                if (isThemePreference(event.target.value)) setThemePreference(event.target.value);
+              }}
+            >
+              {themePreferences.map((preference) => (
+                <option key={preference} value={preference}>
+                  {t(`settings.theme.${preference}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ConnectionStatus />
+        </div>
+      </header>
+      <PwaNotices />
+      <main id="main" tabIndex={-1}>
+        <Page route={route} />
+      </main>
+      <footer className="app-footer">
+        Seedly {buildInfo.version} · {buildInfo.commit}
+      </footer>
+    </TranslateContext.Provider>
+  );
+}
+
+function focusMain(event: React.MouseEvent) {
+  // Hash-Router: Sprunganker dürfen location.hash nicht verändern.
+  event.preventDefault();
+  document.getElementById('main')?.focus();
+}
+
+function NavItem(props: { route: Route; target: PageName; label: string }) {
+  const isCurrent = props.route.name === props.target;
+  return (
+    <li>
+      <a href={hrefFor(props.target)} aria-current={isCurrent ? 'page' : undefined}>
+        {props.label}
+      </a>
+    </li>
+  );
+}
+
+function LocaleSwitch(props: { locale: Locale; onChange: (locale: Locale) => void }) {
+  const t = useT();
+  return (
+    <div role="group" aria-label={t('settings.language')} className="segmented">
+      {supportedLocales.map((locale) => (
+        <button
+          key={locale}
+          type="button"
+          lang={locale}
+          aria-pressed={props.locale === locale}
+          onClick={() => props.onChange(locale)}
+        >
+          {locale.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ConnectionStatus() {
+  const t = useT();
+  const online = useOnline();
+  return (
+    <p className="connection" role="status" data-online={online}>
+      <span className="visually-hidden">{t('status.connection')}: </span>
+      <span aria-hidden="true">{online ? '●' : '○'} </span>
+      {online ? t('status.online') : t('status.offline')}
+    </p>
+  );
+}
+
+function Page({ route }: { route: Route }) {
+  switch (route.name) {
+    case 'home':
+      return <HomePage />;
+    case 'diagnostics':
+      return <DiagnosticsPage />;
+    case 'not-found':
+      return <NotFoundPage />;
+  }
+}
+
+function Heading({ children }: { children: ReactNode }) {
+  return <h1 tabIndex={-1}>{children}</h1>;
+}
+
+function HomePage() {
+  const t = useT();
+  return (
+    <section className="card">
+      <Heading>{t('home.heading')}</Heading>
+      <p>{t('home.text')}</p>
+    </section>
+  );
+}
+
+function DiagnosticsPage() {
+  const t = useT();
+  const standalone = useMediaQuery('(display-mode: standalone)');
+  const serviceWorker = useServiceWorkerStatus();
+  const [storage, reloadStorage] = useStorageInfo();
+  const locale = document.documentElement.lang || 'de';
+  const persisted =
+    storage?.persisted === true
+      ? t('diagnostics.storagePersisted.yes')
+      : storage?.persisted === false
+        ? t('diagnostics.storagePersisted.no')
+        : t('diagnostics.unknown');
+  const rows: [MessageKey, string][] = [
+    ['diagnostics.version', buildInfo.version],
+    ['diagnostics.commit', buildInfo.commit],
+    ['diagnostics.builtAt', buildInfo.builtAt],
+    ['diagnostics.basePath', buildInfo.basePath],
+    [
+      'diagnostics.displayMode',
+      t(standalone ? 'diagnostics.displayMode.standalone' : 'diagnostics.displayMode.browser'),
+    ],
+    ['diagnostics.serviceWorker', t(serviceWorker)],
+    ['diagnostics.storagePersisted', persisted],
+    [
+      'diagnostics.storageUsage',
+      `${formatBytes(storage?.usageBytes ?? null, locale)} / ${formatBytes(storage?.quotaBytes ?? null, locale)}`,
+    ],
+    ['diagnostics.userAgent', navigator.userAgent],
+  ];
+  return (
+    <section className="card">
+      <Heading>{t('diagnostics.heading')}</Heading>
+      <p>{t('diagnostics.intro')}</p>
+      <dl className="facts" data-testid="diagnostics">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{t(label)}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {storage?.persisted === false && (
+        <div className="actions">
+          <button type="button" onClick={() => void requestPersistentStorage().then(reloadStorage)}>
+            {t('diagnostics.requestPersistence')}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PwaNotices() {
+  const t = useT();
+  const pwa = useSyncExternalStore(pwaStore.subscribe, pwaStore.getState);
+  if (pwa.needRefresh) {
+    return (
+      <div className="notice" role="status">
+        <span>{t('pwa.updateAvailable')}</span>
+        <button type="button" onClick={() => void applyUpdate()}>
+          {t('pwa.updateNow')}
+        </button>
+        <button type="button" onClick={dismissUpdate}>
+          {t('pwa.later')}
+        </button>
+      </div>
+    );
+  }
+  if (pwa.offlineReady) {
+    return (
+      <div className="notice" role="status">
+        <span>{t('pwa.offlineReady')}</span>
+        <button type="button" onClick={dismissOfflineReady}>
+          {t('pwa.close')}
+        </button>
+      </div>
+    );
+  }
+  return null;
+}
+
+function useServiceWorkerStatus(): MessageKey {
+  const pwa = useSyncExternalStore(pwaStore.subscribe, pwaStore.getState);
+  const [controlled, setControlled] = useState(() => Boolean(navigator.serviceWorker?.controller));
+  useEffect(() => {
+    const container = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    if (!container) return;
+    const onChange = () => setControlled(Boolean(container.controller));
+    container.addEventListener('controllerchange', onChange);
+    return () => container.removeEventListener('controllerchange', onChange);
+  }, []);
+  if (!pwa.supported) return 'diagnostics.serviceWorker.unsupported';
+  if (controlled) return 'diagnostics.serviceWorker.active';
+  if (pwa.registered) return 'diagnostics.serviceWorker.registered';
+  return 'diagnostics.serviceWorker.inactive';
+}
+
+function useStorageInfo(): [StorageInfo | null, () => void] {
+  const [info, setInfo] = useState<StorageInfo | null>(null);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    void readStorageInfo().then((next) => {
+      if (!cancelled) setInfo(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [version]);
+  return [info, () => setVersion((value) => value + 1)];
+}
+
+function NotFoundPage() {
+  const t = useT();
+  return (
+    <section className="card">
+      <Heading>{t('notFound.heading')}</Heading>
+      <p>{t('notFound.text')}</p>
+      <a href={hrefFor('home')}>{t('notFound.back')}</a>
+    </section>
+  );
+}

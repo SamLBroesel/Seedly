@@ -1,6 +1,6 @@
 # Version 0.1 – Umsetzungsplan (Entwurf)
 
-Status: **Entwurf, nicht freigegeben.** Erstellt 2026-12-08 nach Freigabe der Produktentwicklung. Mit **[E]** markierte Punkte brauchen eine Entscheidung des Auftraggebers. Grundlage: ROADMAP (0.1 = App-Shell, Branding, Sprache, lokale Arbeitsbereiche, DB, Sync-Basis, Backup), Ergebnisse und Entscheidungen aus Phase 0 (DECISIONS, PROTOTYPE-RESULTS, SYNC „Stand nach Phase 0“).
+Status: **Freigegeben (D1, D2, D4, D5 entschieden 2026-12-08; D3, D6, D7 als Vorschlag umgesetzt).** Erstellt 2026-12-08 nach Freigabe der Produktentwicklung. Mit **[E]** markierte Punkte brauchen eine Entscheidung des Auftraggebers. Grundlage: ROADMAP (0.1 = App-Shell, Branding, Sprache, lokale Arbeitsbereiche, DB, Sync-Basis, Backup), Ergebnisse und Entscheidungen aus Phase 0 (DECISIONS, PROTOTYPE-RESULTS, SYNC „Stand nach Phase 0“).
 
 ## 1. Ziel und Abgrenzung
 **Ziel:** Ein installierbares Fundament, auf dem ab 0.2 die Fachmodule entstehen: Seedly startet offline, verwaltet lokale Arbeitsbereiche ohne Konto, gleicht sie optional über Dropbox zwischen Geräten ab und lässt sich vollständig sichern und wiederherstellen. Qualität von Anfang an: DE/EN, Light/Dark, Tastatur, Kontrast, Datenschutz.
@@ -28,6 +28,8 @@ Jeder Schritt: Akzeptanzkriterien vorab, Unit-/Integrationstests, E2E wo Browser
 - Vite, React, TypeScript strict (Einstellungen wie Prototyp), ESLint, Prettier, Vitest, Playwright; CI baut und testet `app/` (und weiter `prototype/`), Pages liefert nach D2 das Produkt.
 - Branding-Assets aus `assets/branding` (Pfade prüfen), `theme.css`, Light/Dark, Hash-Routing, DE/EN-Modul, CSP per Meta-Tag, Bundle-Prüfung auf Geheimnisse, PWA mit Update-Hinweis.
 - **Akzeptanz:** Build unter `/Seedly/`, Reload und Deep-Link, Offline-Start nach erstem Laden, Sprache/Darstellung bleiben erhalten, keine Konsolenfehler, CI grün. Gerätetest: Installation auf Handy/Tablet/PC ersetzt die Prototyp-Installation sauber (Hinweis zum Neuinstallieren falls nötig).
+
+- **Umsetzung (2026-12-08):** `app/` angelegt, CI veröffentlicht das Produkt; Details in DECISIONS.
 
 ### Schritt 2 – App-Shell, Einstellungen, Diagnose
 - Kopfzeile mit Arbeitsbereichswechsel, Navigation (Desktop seitlich, mobil unten) nur mit vorhandenen Bereichen, Startseite „Übersicht“ mit Sync- und Speicherstatus.

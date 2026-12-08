@@ -1,7 +1,7 @@
 # Seedly – Phase-0-Prototyp
 
 Technischer Machbarkeitsnachweis gemäß `docs/SEEDLY-PROTOTYPE.md` und `docs/SEEDLY-PHASE0-PLAN.md`.
-**Wegwerf-Prototyp** (Entscheidung 2026-12-07): In 0.1 werden Formate, Konfliktregeln, Testszenarien und Erkenntnisse übernommen, nicht zwingend dieser Code. Nur Testdaten verwenden.
+**Wegwerf-Prototyp** (Entscheidung 2026-12-07): In 0.1 werden Formate, Konfliktregeln, Testszenarien und Erkenntnisse übernommen, nicht zwingend dieser Code. Nur Testdaten verwenden. **Seit Version 0.1 nicht mehr online** (D2); das Produkt liegt unter `../app`.
 
 ## Befehle
 

@@ -1,0 +1,30 @@
+# Seedly
+
+Local-first Garten-PWA auf GitHub Pages (`https://samlbroesel.github.io/Seedly/`). Plan: `docs/SEEDLY-0.1-PLAN.md`, Entscheidungen: `docs/SEEDLY-DECISIONS.md`. Der Phase-0-Prototyp liegt als Referenz unter `../prototype` und ist nicht mehr online.
+
+## Befehle
+
+```sh
+npm ci                # Abhängigkeiten
+npm run dev           # Entwicklung: http://localhost:5173/Seedly/
+npm run lint          # ESLint
+npm run format:check  # Prettier
+npm run typecheck     # TypeScript strict
+npm test              # Unit-Tests (Vitest)
+npm run build         # Build nach dist/ inkl. Geheimnis-Prüfung des Bundles
+npm run test:e2e      # Playwright gegen den Build (vorher npm run build); lokal mit installiertem Chrome
+```
+
+Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scripts/copy-branding.mjs`); die Kopien sind nicht versioniert.
+
+## Konfiguration
+
+- `SEEDLY_BASE`: Unterpfad, Standard `/Seedly/`; in CI aus dem Repository-Namen.
+- `.env.local` nach Vorlage `.env.example` (ab Schritt 5). Werte sind öffentliche Kennungen, trotzdem nicht committen; in GitHub als **Repository-Variable** `VITE_DROPBOX_APP_KEY`.
+- Namen getrennt vom Prototyp (D3): localStorage-Schlüssel mit Präfix `seedly.app.` (`src/storageKeys.ts`).
+
+## Stand
+
+| Schritt | Inhalt                                                                         | Status                               |
+| ------- | ------------------------------------------------------------------------------ | ------------------------------------ |
+| 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, PWA, CI und Deployment | automatisiert grün; Gerätetest offen |

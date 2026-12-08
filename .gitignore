@@ -16,6 +16,8 @@ blob-report/
 # Aus assets/branding kopierte Dateien (scripts/copy-branding.mjs)
 prototype/public/branding/
 prototype/src/branding/
+app/public/branding/
+app/src/branding/
 
 # Lokale Hilfsdateien
 Claude.bat
