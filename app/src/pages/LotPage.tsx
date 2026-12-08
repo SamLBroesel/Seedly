@@ -36,6 +36,7 @@ import { hrefFor, hrefForPlant } from '../router';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
 import { LocationSelect, PlantSelect, ShelfInfo } from './InventoryFields';
+import { LotCultivation } from './LotCultivation';
 import { PhotoSection } from './PhotoSection';
 import { useAction } from './useAction';
 
@@ -64,6 +65,7 @@ export function LotPage({ lotId }: { lotId: string }) {
       <LotSummary entry={entry} state={state} />
       {!deleted && <BookForm key={`book-${entry.lot.id}`} entry={entry} state={state} />}
       <PhotoSection workspaceId={state.workspaceId} lotId={entry.lot.id} readOnly={deleted} />
+      <LotCultivation lotId={entry.lot.id} readOnly={deleted} name={entry.name} />
       <History entry={entry} state={state} readOnly={deleted} />
       {!deleted && <Relocate key={`move-${entry.lot.id}`} entry={entry} state={state} />}
       {!deleted && entry.lot.unit !== 'unknown' && (
@@ -290,6 +292,9 @@ function History(props: { entry: LotView; state: Ready; readOnly: boolean }) {
               <span>
                 <span className="muted">{formatGardenDate(movement.occurredOn, locale)}</span>{' '}
                 {movementLabel(movement, t)}
+                {movement.eventId && (
+                  <span className="badge">{t('stock.history.fromCultivation')}</span>
+                )}
                 {movement.kind === 'relocate' && (
                   <span>
                     {' '}
@@ -323,12 +328,7 @@ function History(props: { entry: LotView; state: Ready; readOnly: boolean }) {
                       })}
                       onClick={() =>
                         void action.run(async () => {
-                          await reverseMovement(
-                            getRepository(),
-                            state.workspaceId,
-                            movement.id,
-                            gardenDate(),
-                          );
+                          await reverseMovement(getRepository(), state.workspaceId, movement.id);
                           return t('stock.history.reverseDone');
                         })
                       }

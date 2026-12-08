@@ -113,6 +113,11 @@ export const movementSchema = z.object({
   toLocationId: idSchema.nullable(),
   /** Korrekturbezug (DOMAIN): Gegenbuchung zu dieser Bewegung. */
   correctsId: idSchema.nullable(),
+  /**
+   * Ereignisbezug (0.3, DOMAIN): Buchung aus einer Aussaat. Operationen aus 0.2 kennen das Feld
+   * nicht; beim Anwenden gilt null (Nutzlast-Schema 2).
+   */
+  eventId: idSchema.nullable().default(null),
   note: optionalText(500),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,

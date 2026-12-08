@@ -83,10 +83,10 @@ describe('Schreibaktionen', () => {
       occurredOn: day,
     });
     expect(await stockOf(db, lot.id)).toMatchObject({ quantity: 160, approximate: true });
-    const reversal = await reverseMovement(repo, garden.id, out.id, day);
+    const reversal = await reverseMovement(repo, garden.id, out.id);
     expect(reversal).toMatchObject({ kind: 'correction', amount: 40, correctsId: out.id });
     expect(await stockOf(db, lot.id)).toMatchObject({ quantity: 200 });
-    expect(await fail(reverseMovement(repo, garden.id, out.id, day))).toBe('invalid');
+    expect(await fail(reverseMovement(repo, garden.id, out.id))).toBe('invalid');
     // Bewegungen sind unveränderlich, auch über den allgemeinen Schreibpfad.
     expect(
       await fail(repo.mutate((ctx) => ctx.update('movement', garden.id, out.id, { amount: 1 }))),

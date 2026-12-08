@@ -7,6 +7,7 @@ import type {
   StockRule,
   StorageLocation,
 } from '../inventory/model';
+import type { CultivationEvent, CultivationGroup } from '../cultivation/model';
 import type { GardenArea } from '../garden/model';
 import type { Plant, PlantCategory, PlantOverride } from '../library/model';
 import type { Attachment, StoredBlob, Transfer } from '../photos/model';
@@ -112,6 +113,8 @@ export type SeedlyDatabase = Dexie & {
    */
   transfers: Table<Transfer, [string, string]>;
   gardenAreas: EntityTable<GardenArea, 'id'>;
+  cultivationGroups: EntityTable<CultivationGroup, 'id'>;
+  cultivationEvents: EntityTable<CultivationEvent, 'id'>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -184,6 +187,26 @@ export const schemaVersions: readonly SchemaVersion[] = [
     version: 6,
     stores: {
       gardenAreas: 'id, workspaceId',
+    },
+  },
+  /**
+   * Schema v7 (0.3): Anbaugruppen und Ereignisse; Bewegungen erhalten den Ereignisbezug
+   * (bestehende Bewegungen: null, damit gelesene Zeilen dem Schema entsprechen).
+   */
+  {
+    version: 7,
+    stores: {
+      cultivationGroups: 'id, workspaceId, originLotId',
+      cultivationEvents: 'id, workspaceId, groupId',
+      movements: 'id, workspaceId, lotId, eventId',
+    },
+    upgrade: async (tx) => {
+      await tx
+        .table('movements')
+        .toCollection()
+        .modify((movement: { eventId?: string | null }) => {
+          if (movement.eventId === undefined) movement.eventId = null;
+        });
     },
   },
 ];

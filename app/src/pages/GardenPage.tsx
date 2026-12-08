@@ -9,6 +9,7 @@ import { formatNumber } from '../library/format';
 import { lightLevels } from '../library/model';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
+import { GardenTabs } from './GardenTabs';
 import { LocationSelect } from './InventoryFields';
 import { useAction } from './useAction';
 
@@ -20,6 +21,7 @@ export function GardenPage() {
   const state = useGarden();
   return (
     <>
+      <GardenTabs current="areas" />
       <section className="card">
         <Heading>{t('garden.heading')}</Heading>
         <p className="muted">{t('garden.intro')}</p>

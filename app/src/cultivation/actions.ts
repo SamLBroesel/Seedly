@@ -1,0 +1,413 @@
+import { DomainError, type MutationContext, type Repository } from '../data/repository';
+import { bookMovement, createLot, reversalId, reverseMovement } from '../inventory/actions';
+import { gardenDateSchema, type Lot, type Unit } from '../inventory/model';
+import { summarizeGroups } from './lifecycle';
+import {
+  cultivationEventSchema,
+  cultivationGroupSchema,
+  type CultivationEvent,
+  type CultivationGroup,
+  type HarvestUnit,
+  type SimpleEventKind,
+} from './model';
+
+// Schreibaktionen des Anbaus (0.3 Schritt 2). Alles über den allgemeinen Schreibpfad; eine
+// Aussaat mit Charge bucht in derselben Transaktion ab (C7), Löschen bucht zurück.
+
+export interface StartInput {
+  plantRef: string | null;
+  label: string | null;
+  areaId: string | null;
+  /** Wie der Anbau beginnt: Vorkultur, Direktsaat, Jungpflanzen setzen oder nur geplant. */
+  start: 'sow-indoor' | 'sow-direct' | 'plant-out' | 'planned';
+  occurredOn: string;
+  count: number | null;
+  approximate: boolean;
+  /** Charge, aus der gesät bzw. gepflanzt wird (optional). */
+  lotId: string | null;
+  /** Entnahme in der Einheit der Charge; bei Stück standardmäßig die Anzahl. */
+  lotAmount: number | null;
+  note: string | null;
+}
+
+export interface EventInput {
+  kind: SimpleEventKind;
+  occurredOn: string;
+  count?: number | null;
+  approximate?: boolean;
+  amount?: number | null;
+  unit?: HarvestUnit | null;
+  areaId?: string | null;
+  lotId?: string | null;
+  lotAmount?: number | null;
+  note?: string | null;
+}
+
+const text = (value: string | null | undefined) =>
+  value === null || value === undefined || value.trim() === '' ? null : value.trim();
+
+/** Legt eine Anbaugruppe an, mit erstem Ereignis und gegebenenfalls Buchung aus der Charge. */
+export async function startCultivation(
+  repository: Repository,
+  workspaceId: string,
+  input: StartInput,
+): Promise<CultivationGroup> {
+  const label = text(input.label);
+  return repository.mutate(async (ctx) => {
+    if (input.areaId !== null) await activeArea(repository, workspaceId, input.areaId);
+    const lot = input.lotId ? await activeLot(repository, workspaceId, input.lotId) : null;
+    // Ohne eigene Angabe gilt die Pflanze (oder Bezeichnung) der Charge.
+    const plantRef = input.plantRef ?? lot?.plantRef ?? null;
+    const name = label ?? (plantRef === null ? (lot?.label ?? null) : null);
+    if (plantRef === null && name === null) {
+      throw new DomainError('invalid', 'Pflanze oder Bezeichnung fehlt');
+    }
+    const group = await ctx.create('cultivationGroup', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      plantRef,
+      label: name,
+      areaId: input.areaId,
+      originLotId: lot?.id ?? null,
+      parentGroupId: null,
+      note: text(input.note),
+      deletedAt: null,
+    });
+    checkGroup(group);
+    if (input.start !== 'planned') {
+      await addEventIn(ctx, repository, workspaceId, group, {
+        kind: input.start,
+        occurredOn: input.occurredOn,
+        count: input.count,
+        approximate: input.approximate,
+        areaId: input.start === 'plant-out' ? input.areaId : null,
+        lotId: lot?.id ?? null,
+        lotAmount: input.lotAmount,
+      });
+    }
+    return group;
+  });
+}
+
+export async function updateGroup(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+  changes: Partial<Pick<CultivationGroup, 'label' | 'areaId' | 'note' | 'plantRef'>>,
+): Promise<void> {
+  await repository.mutate(async (ctx) => {
+    const group = await activeGroup(repository, workspaceId, id);
+    const next = { ...group, ...changes };
+    if (changes.label !== undefined) next.label = text(changes.label);
+    if (changes.note !== undefined) next.note = text(changes.note);
+    if (next.plantRef === null && next.label === null) {
+      throw new DomainError('invalid', 'Pflanze oder Bezeichnung fehlt');
+    }
+    if (changes.areaId) await activeArea(repository, workspaceId, changes.areaId);
+    checkGroup(next);
+    const { label, areaId, note, plantRef } = next;
+    await ctx.update('cultivationGroup', workspaceId, id, { label, areaId, note, plantRef });
+  });
+}
+
+/**
+ * Löscht eine Gruppe (Löschmarkierung). Ereignisse bleiben als Historie; Buchungen aus Aussaaten
+ * bleiben bestehen (das Saatgut ist verbraucht). Eine durch Aufteilen entstandene Gruppe gibt
+ * ihre Pflanzen an die Herkunftsgruppe zurück (das Aufteilen-Ereignis wird mit gelöscht).
+ */
+export async function deleteGroup(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+): Promise<void> {
+  await repository.mutate(async (ctx) => {
+    await activeGroup(repository, workspaceId, id);
+    const splits = (
+      await repository.db.cultivationEvents.where('workspaceId').equals(workspaceId).toArray()
+    ).filter(
+      (event) => event.kind === 'split' && event.targetGroupId === id && event.deletedAt === null,
+    );
+    for (const split of splits) await ctx.remove('cultivationEvent', workspaceId, split.id);
+    await ctx.remove('cultivationGroup', workspaceId, id);
+  });
+}
+
+/** Erfasst ein Ereignis an einer Gruppe (C6); Auspflanzen setzt die Fläche der Gruppe. */
+export async function addEvent(
+  repository: Repository,
+  workspaceId: string,
+  groupId: string,
+  input: EventInput,
+): Promise<CultivationEvent> {
+  return repository.mutate(async (ctx) => {
+    const group = await activeGroup(repository, workspaceId, groupId);
+    return addEventIn(ctx, repository, workspaceId, group, input);
+  });
+}
+
+async function addEventIn(
+  ctx: MutationContext,
+  repository: Repository,
+  workspaceId: string,
+  group: CultivationGroup,
+  input: EventInput,
+): Promise<CultivationEvent> {
+  const { kind } = input;
+  const counted = ['sow-indoor', 'sow-direct', 'germination', 'prick-out', 'plant-out', 'loss'];
+  const count = counted.includes(kind) ? (input.count ?? null) : null;
+  if (kind === 'loss' && (count === null || count <= 0)) {
+    throw new DomainError('invalid', 'Verlust ohne Anzahl');
+  }
+  if (kind === 'germination' && count === null) {
+    throw new DomainError('invalid', 'Keimung ohne Anzahl');
+  }
+  const harvest = kind === 'harvest';
+  const areaId = kind === 'prick-out' || kind === 'plant-out' ? (input.areaId ?? null) : null;
+  if (areaId !== null) await activeArea(repository, workspaceId, areaId);
+  const booking =
+    (kind === 'sow-indoor' || kind === 'sow-direct' || kind === 'plant-out') && input.lotId;
+  const lot = booking ? await activeLot(repository, workspaceId, input.lotId as string) : null;
+  const event = await ctx.create('cultivationEvent', workspaceId, {
+    id: ctx.newId(),
+    workspaceId,
+    groupId: group.id,
+    kind,
+    occurredOn: checkDate(input.occurredOn),
+    count,
+    approximate: count !== null && (input.approximate ?? false),
+    amount: harvest ? (input.amount ?? null) : null,
+    unit: harvest && input.amount ? (input.unit ?? 'piece') : null,
+    areaId,
+    lotId: lot?.id ?? null,
+    targetGroupId: null,
+    note: text(input.note),
+    deletedAt: null,
+  });
+  checkEvent(event);
+  if (lot) {
+    await bookMovement(repository, workspaceId, lot.id, {
+      kind: 'out',
+      amount: bookingAmount(lot, count, input.lotAmount ?? null),
+      approximate: input.approximate ?? false,
+      occurredOn: event.occurredOn,
+      eventId: event.id,
+    });
+  }
+  if (areaId !== null && areaId !== group.areaId) {
+    await ctx.update('cultivationGroup', workspaceId, group.id, { areaId });
+  }
+  return event;
+}
+
+/** Entnahme aus der Charge: eigene Angabe, sonst bei Stück die Anzahl; unbekannt bleibt unbekannt. */
+function bookingAmount(lot: Lot, count: number | null, amount: number | null): number | null {
+  const unit: Unit = lot.unit;
+  if (unit === 'unknown') return null;
+  if (amount !== null) return amount;
+  if (unit === 'piece' && count !== null && count > 0) return count;
+  throw new DomainError('invalid', 'Entnahme aus der Charge fehlt');
+}
+
+/** Ändert Datum oder Notiz eines Ereignisses (Mengen: löschen und neu erfassen). */
+export async function updateEvent(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+  changes: Partial<Pick<CultivationEvent, 'occurredOn' | 'note'>>,
+): Promise<void> {
+  await repository.mutate(async (ctx) => {
+    await activeEvent(repository, workspaceId, id);
+    const checked: Partial<Pick<CultivationEvent, 'occurredOn' | 'note'>> = {};
+    if (changes.occurredOn !== undefined) checked.occurredOn = checkDate(changes.occurredOn);
+    if (changes.note !== undefined) checked.note = text(changes.note);
+    await ctx.update('cultivationEvent', workspaceId, id, checked);
+  });
+}
+
+/**
+ * Löscht ein Ereignis. Eine Buchung aus diesem Ereignis wird per Gegenbuchung zurückgenommen;
+ * die ID der Gegenbuchung ist abgeleitet, damit zwei Geräte nicht doppelt zurückbuchen.
+ * Aufteilen nimmt man zurück, indem man die neue Gruppe löscht.
+ */
+export async function deleteEvent(
+  repository: Repository,
+  workspaceId: string,
+  id: string,
+): Promise<void> {
+  const movements = await repository.db.movements.where('eventId').equals(id).toArray();
+  const reversals = await Promise.all(
+    movements.map(async (movement) => ({ movement, id: await reversalId(movement.id) })),
+  );
+  await repository.mutate(async (ctx) => {
+    const event = await activeEvent(repository, workspaceId, id);
+    if (event.kind === 'split') {
+      throw new DomainError('invalid', 'Aufteilen: die neue Gruppe löschen');
+    }
+    for (const reversal of reversals) {
+      if (reversal.movement.amount === null || (await repository.db.movements.get(reversal.id))) {
+        continue;
+      }
+      const lot = await repository.db.lots.get(reversal.movement.lotId);
+      if (!lot || lot.deletedAt !== null) continue;
+      await reverseMovement(repository, workspaceId, reversal.movement.id, reversal.id);
+    }
+    await ctx.remove('cultivationEvent', workspaceId, id);
+  });
+}
+
+/** Teilt Pflanzen in eine neue Gruppe ab (C8), z. B. beim Auspflanzen in ein zweites Beet. */
+export async function splitGroup(
+  repository: Repository,
+  workspaceId: string,
+  groupId: string,
+  input: { count: number; areaId: string | null; occurredOn: string; label?: string | null },
+): Promise<CultivationGroup> {
+  if (!Number.isInteger(input.count) || input.count <= 0) {
+    throw new DomainError('invalid', 'Anzahl fehlt');
+  }
+  return repository.mutate(async (ctx) => {
+    const source = await activeGroup(repository, workspaceId, groupId);
+    const [groups, events] = await Promise.all([
+      repository.db.cultivationGroups.where('workspaceId').equals(workspaceId).toArray(),
+      repository.db.cultivationEvents.where('workspaceId').equals(workspaceId).toArray(),
+    ]);
+    const available = summarizeGroups(groups, events).get(groupId)?.count ?? null;
+    if (available !== null && input.count > available) {
+      throw new DomainError('invalid', 'Mehr als vorhanden');
+    }
+    if (input.areaId !== null) await activeArea(repository, workspaceId, input.areaId);
+    const target = await ctx.create('cultivationGroup', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      plantRef: source.plantRef,
+      label: input.label === undefined ? source.label : text(input.label),
+      areaId: input.areaId,
+      originLotId: source.originLotId,
+      parentGroupId: source.id,
+      note: null,
+      deletedAt: null,
+    });
+    checkGroup(target);
+    await ctx.create('cultivationEvent', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      groupId: source.id,
+      kind: 'split',
+      occurredOn: checkDate(input.occurredOn),
+      count: input.count,
+      approximate: false,
+      amount: null,
+      unit: null,
+      areaId: input.areaId,
+      lotId: null,
+      targetGroupId: target.id,
+      note: null,
+      deletedAt: null,
+    });
+    return target;
+  });
+}
+
+/** Saatgut gewonnen (F04): legt eine neue Charge an und vermerkt sie als Ereignis. */
+export async function collectSeed(
+  repository: Repository,
+  workspaceId: string,
+  groupId: string,
+  input: { occurredOn: string; amount: number | null; unit: Unit; note?: string | null },
+): Promise<Lot> {
+  return repository.mutate(async (ctx) => {
+    const group = await activeGroup(repository, workspaceId, groupId);
+    const year = Number(checkDate(input.occurredOn).slice(0, 4));
+    const lot = await createLot(
+      repository,
+      workspaceId,
+      {
+        plantRef: group.plantRef,
+        label: group.label,
+        materialType: 'seed',
+        unit: input.unit,
+        harvestYear: year,
+        supplier: null,
+        note: null,
+      },
+      input.unit === 'unknown'
+        ? null
+        : { amount: input.amount, approximate: true, occurredOn: input.occurredOn },
+    );
+    const event = await ctx.create('cultivationEvent', workspaceId, {
+      id: ctx.newId(),
+      workspaceId,
+      groupId,
+      kind: 'seed-collect',
+      occurredOn: input.occurredOn,
+      count: null,
+      approximate: false,
+      amount: null,
+      unit: null,
+      areaId: null,
+      lotId: lot.id,
+      targetGroupId: null,
+      note: text(input.note),
+      deletedAt: null,
+    });
+    checkEvent(event);
+    return lot;
+  });
+}
+
+// ---------- Hilfen ----------
+
+function checkDate(value: string): string {
+  if (!gardenDateSchema.safeParse(value).success) {
+    throw new DomainError('invalid', 'Ungültiges Datum');
+  }
+  return value;
+}
+
+function checkGroup(group: Omit<CultivationGroup, 'createdAt' | 'updatedAt'>): void {
+  if (!cultivationGroupSchema.omit({ createdAt: true, updatedAt: true }).safeParse(group).success) {
+    throw new DomainError('invalid', 'Ungültige Angaben zum Anbau');
+  }
+}
+
+function checkEvent(event: Omit<CultivationEvent, 'createdAt' | 'updatedAt'>): void {
+  if (!cultivationEventSchema.omit({ createdAt: true, updatedAt: true }).safeParse(event).success) {
+    throw new DomainError('invalid', 'Ungültige Angaben zum Ereignis');
+  }
+}
+
+async function activeGroup(repository: Repository, workspaceId: string, id: string) {
+  const group = await repository.db.cultivationGroups.get(id);
+  if (!group || group.workspaceId !== workspaceId) {
+    throw new DomainError('not-found', 'Anbau nicht gefunden');
+  }
+  if (group.deletedAt !== null) throw new DomainError('deleted', 'Anbau ist gelöscht');
+  return group;
+}
+
+async function activeEvent(repository: Repository, workspaceId: string, id: string) {
+  const event = await repository.db.cultivationEvents.get(id);
+  if (!event || event.workspaceId !== workspaceId) {
+    throw new DomainError('not-found', 'Ereignis nicht gefunden');
+  }
+  if (event.deletedAt !== null) throw new DomainError('deleted', 'Ereignis ist gelöscht');
+  return event;
+}
+
+async function activeLot(repository: Repository, workspaceId: string, id: string) {
+  const lot = await repository.db.lots.get(id);
+  if (!lot || lot.workspaceId !== workspaceId) {
+    throw new DomainError('not-found', 'Charge nicht gefunden');
+  }
+  if (lot.deletedAt !== null) throw new DomainError('deleted', 'Charge ist gelöscht');
+  return lot;
+}
+
+async function activeArea(repository: Repository, workspaceId: string, id: string) {
+  const area = await repository.db.gardenAreas.get(id);
+  if (!area || area.workspaceId !== workspaceId) {
+    throw new DomainError('not-found', 'Fläche nicht gefunden');
+  }
+  if (area.deletedAt !== null) throw new DomainError('deleted', 'Fläche ist gelöscht');
+  return area;
+}

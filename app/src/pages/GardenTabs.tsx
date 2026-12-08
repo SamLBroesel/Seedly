@@ -1,0 +1,29 @@
+import type { MessageKey } from '../i18n';
+import { hrefFor, type PageName } from '../router';
+import { useT } from '../ui';
+
+// Bereich „Garten“ (0.3): Anbau und Flächen als Reiter (wie „Bestand“, C1).
+const tabs: { target: PageName; label: MessageKey }[] = [
+  { target: 'garden', label: 'gardenTabs.cultivation' },
+  { target: 'areas', label: 'gardenTabs.areas' },
+];
+
+export function GardenTabs({ current }: { current: PageName }) {
+  const t = useT();
+  return (
+    <nav className="tabs" aria-label={t('gardenTabs.label')}>
+      <ul>
+        {tabs.map((tab) => (
+          <li key={tab.target}>
+            <a
+              href={hrefFor(tab.target)}
+              aria-current={tab.target === current ? 'page' : undefined}
+            >
+              {t(tab.label)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

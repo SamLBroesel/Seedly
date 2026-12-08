@@ -4,7 +4,9 @@ import { buildInfo } from './buildInfo';
 import { useFocusHeadingOnRouteChange, useMediaQuery, useOnline, useRoute } from './hooks';
 import { translate, type MessageKey } from './i18n';
 import { DatabaseNotice } from './pages/DatabaseNotice';
+import { CultivationPage } from './pages/CultivationPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
+import { GroupPage } from './pages/GroupPage';
 import { GardenPage } from './pages/GardenPage';
 import { HomePage } from './pages/HomePage';
 import { InventoryPage } from './pages/InventoryPage';
@@ -37,9 +39,11 @@ const navigation: { target: PageName; label: MessageKey; icon: string }[] = [
 ];
 
 /** Seiten, die in der Navigation unter einem Hauptbereich hervorgehoben werden. */
-const sectionOf: Record<PageName | 'plant' | 'lot', PageName> = {
+const sectionOf: Record<PageName | 'plant' | 'lot' | 'group', PageName> = {
   home: 'home',
   garden: 'garden',
+  areas: 'garden',
+  group: 'garden',
   plants: 'inventory',
   plant: 'inventory',
   inventory: 'inventory',
@@ -226,7 +230,11 @@ function Page({ route }: { route: Route }) {
     case 'search':
       return <SearchPage />;
     case 'garden':
+      return <CultivationPage />;
+    case 'areas':
       return <GardenPage />;
+    case 'group':
+      return <GroupPage groupId={route.id} />;
     case 'shopping':
       return <ShoppingPage />;
     case 'lot':

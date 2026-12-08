@@ -22,6 +22,15 @@ const copies = [
   ['icons/storage.svg', 'public/branding/icons/storage.svg'],
   ['icons/search.svg', 'public/branding/icons/search.svg'],
   ['icons/bed.svg', 'public/branding/icons/bed.svg'],
+  ['icons/pre-grow.svg', 'public/branding/icons/pre-grow.svg'],
+  ['icons/direct-sow.svg', 'public/branding/icons/direct-sow.svg'],
+  ['icons/prick-out.svg', 'public/branding/icons/prick-out.svg'],
+  ['icons/plant-out.svg', 'public/branding/icons/plant-out.svg'],
+  ['icons/water.svg', 'public/branding/icons/water.svg'],
+  ['icons/fertilize.svg', 'public/branding/icons/fertilize.svg'],
+  ['icons/prune.svg', 'public/branding/icons/prune.svg'],
+  ['icons/harvest.svg', 'public/branding/icons/harvest.svg'],
+  ['icons/seed-collect.svg', 'public/branding/icons/seed-collect.svg'],
   ['theme.css', 'src/branding/theme.css'],
 ];
 

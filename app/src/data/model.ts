@@ -3,8 +3,12 @@ import { z } from 'zod';
 // Kernmodell des Produkts (0.1). Operationsformat aus Phase 0 übernommen (SEEDLY-SYNC „Stand nach
 // Phase 0“); Fachentitäten kommen ab 0.2 über die Registrierung in entities.ts hinzu.
 
-/** Schema der Nutzlasten neuer Operationen. Ältere Operationen werden beim Anwenden angehoben. */
-export const payloadSchemaVersion = 1 as const;
+/**
+ * Schema der Nutzlasten neuer Operationen. Ältere Operationen werden beim Anwenden angehoben.
+ * 2 (0.3): Bewegungen mit Ereignisbezug; ältere Geräte stellen solche Operationen in Quarantäne,
+ * statt das Feld beim Anwenden stillschweigend zu verlieren.
+ */
+export const payloadSchemaVersion = 2 as const;
 
 export const idSchema = z.uuid();
 export const timestampSchema = z.number().int().nonnegative();

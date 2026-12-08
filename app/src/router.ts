@@ -13,11 +13,14 @@ export type Route =
   | { name: 'shopping' }
   | { name: 'search' }
   | { name: 'garden' }
+  | { name: 'areas' }
+  /** Anbaugruppe (ID). */
+  | { name: 'group'; id: string }
   /** Charge des Bestands (ID). */
   | { name: 'lot'; id: string }
   | { name: 'not-found'; path: string };
 
-export type PageName = Exclude<Route['name'], 'not-found' | 'plant' | 'lot'>;
+export type PageName = Exclude<Route['name'], 'not-found' | 'plant' | 'lot' | 'group'>;
 
 const paths: Record<PageName, string> = {
   home: '/',
@@ -31,10 +34,12 @@ const paths: Record<PageName, string> = {
   shopping: '/bestand/einkauf',
   search: '/suche',
   garden: '/garten',
+  areas: '/garten/flaechen',
 };
 
 const plantPrefix = '/pflanzen/';
 const lotPrefix = '/bestand/charge/';
+const groupPrefix = '/garten/anbau/';
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function parseHash(hash: string): Route {
@@ -47,6 +52,10 @@ export function parseHash(hash: string): Route {
   if (normalized.startsWith(lotPrefix)) {
     const id = normalized.slice(lotPrefix.length);
     if (idPattern.test(id)) return { name: 'lot', id };
+  }
+  if (normalized.startsWith(groupPrefix)) {
+    const id = normalized.slice(groupPrefix.length);
+    if (idPattern.test(id)) return { name: 'group', id };
   }
   const match = (Object.keys(paths) as PageName[]).find((name) => paths[name] === normalized);
   return match ? { name: match } : { name: 'not-found', path: normalized };
@@ -62,6 +71,20 @@ export function hrefForPlant(ref: string): string {
 
 export function hrefForLot(id: string): string {
   return `#${lotPrefix}${id}`;
+}
+
+export function hrefForGroup(id: string): string {
+  return `#${groupPrefix}${id}`;
+}
+
+/** Anbau beginnen mit vorgewählter Charge (Hash-Parameter, die Route bleibt „garden“). */
+export function hrefForSowing(lotId: string): string {
+  return `#${paths.garden}?charge=${lotId}`;
+}
+
+/** Parameter hinter „?“ in der Hash-Adresse. */
+export function hashParams(hash: string = window.location.hash): URLSearchParams {
+  return new URLSearchParams(hash.split('?')[1] ?? '');
 }
 
 function safeDecode(text: string): string | null {

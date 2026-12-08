@@ -44,6 +44,8 @@ Status: **Freigegeben (C1–C3 entschieden 2026-12-08, jeweils wie vorgeschlagen
 - Seiten: Anbau (Liste nach Garten/Fläche/Status), Detail einer Gruppe mit Zeitleiste der Ereignisse; „Aussäen“ direkt von der Charge und von der Pflanze aus.
 - **Akzeptanz:** Unit-Tests: Aussaat + Buchung atomar, Löschen bucht zurück, keine Doppelbuchung, Aufteilen erhält Summen, gleichzeitige Ereignisse auf zwei Geräten, gleichzeitiges Löschen von Gruppe und Ereignis; Sicherung enthält alles; E2E offline.
 
+- **Umsetzung (2026-12-08):** Schema v7 (Anbaugruppen, Ereignisse, Ereignisbezug an Bewegungen), Nutzlast-Schema 2; Seiten „Anbau“ `#/garten` (Flächen jetzt `#/garten/flaechen`) und Anbaugruppe; „Aus dieser Charge aussäen“ an der Charge. Details in DECISIONS.
+
 ### Schritt 3 – Aufgaben, Kalender, Übersicht
 
 - Schema v8: Aufgabe (C9) mit eindeutigem Ausführungsschlüssel für automatisch angelegte Aufgaben (abgeleitete ID: zwei Geräte legen dieselbe Folgeaufgabe nicht doppelt an).

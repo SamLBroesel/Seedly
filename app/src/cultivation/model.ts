@@ -1,0 +1,111 @@
+import { z } from 'zod';
+import { idSchema, timestampSchema } from '../data/model';
+import { gardenDateSchema, plantRefSchema } from '../inventory/model';
+
+// Anbau (0.3 Schritt 2, F03, Vorschläge C5–C8). Eine Anbaugruppe ist eine Menge gleicher Pflanzen
+// mit gemeinsamem Lebenslauf; was mit ihr geschieht, steht in Ereignissen. Anzahl und Status
+// werden nie gespeichert, sondern aus den Ereignissen berechnet (additiv, abgleichsicher).
+// Keine Zod-Refinements auf Objektebene (der Abgleich leitet Teilschemas ab).
+
+const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable();
+
+export const cultivationGroupSchema = z.object({
+  id: idSchema,
+  workspaceId: idSchema,
+  /** Pflanze der Bibliothek; ohne Verweis zählt die eigene Bezeichnung. */
+  plantRef: plantRefSchema.nullable(),
+  label: optionalText(200),
+  /** Aktuelle Fläche (Auspflanzen setzt sie mit); null = ohne Fläche. */
+  areaId: idSchema.nullable(),
+  /** Charge, aus der gesät wurde (Herkunft, tatsächliche Keimquote). */
+  originLotId: idSchema.nullable(),
+  /** Herkunftsgruppe nach dem Aufteilen (C8). */
+  parentGroupId: idSchema.nullable(),
+  note: optionalText(2000),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  deletedAt: timestampSchema.nullable(),
+});
+export type CultivationGroup = z.infer<typeof cultivationGroupSchema>;
+
+/** Ereignisarten (C6); Symbole aus assets/branding/icons, wo vorhanden. */
+export const eventKinds = [
+  'sow-indoor',
+  'sow-direct',
+  'germination',
+  'prick-out',
+  'plant-out',
+  'water',
+  'fertilize',
+  'prune',
+  'loss',
+  'harvest',
+  'seed-collect',
+  'split',
+  'close',
+  'note',
+] as const;
+export type EventKind = (typeof eventKinds)[number];
+
+export const sowKinds = ['sow-indoor', 'sow-direct'] as const satisfies readonly EventKind[];
+/** Ereignisse, die man direkt an einer Gruppe erfasst (Aufteilen und Saatgut haben eigene Wege). */
+export const simpleEventKinds = [
+  'sow-indoor',
+  'sow-direct',
+  'germination',
+  'prick-out',
+  'plant-out',
+  'water',
+  'fertilize',
+  'prune',
+  'loss',
+  'harvest',
+  'close',
+  'note',
+] as const satisfies readonly EventKind[];
+export type SimpleEventKind = (typeof simpleEventKinds)[number];
+
+/** Einheiten einer Ernte (einfach, Statistik folgt mit 0.5). */
+export const harvestUnits = ['piece', 'gram', 'portion'] as const;
+export type HarvestUnit = (typeof harvestUnits)[number];
+
+export const eventIcons: Partial<Record<EventKind, string>> = {
+  'sow-indoor': 'pre-grow',
+  'sow-direct': 'direct-sow',
+  'prick-out': 'prick-out',
+  'plant-out': 'plant-out',
+  water: 'water',
+  fertilize: 'fertilize',
+  prune: 'prune',
+  harvest: 'harvest',
+  'seed-collect': 'seed-collect',
+};
+
+/**
+ * Ereignis an einer Gruppe. `count`: Aussaat = gesät, Keimung = gekeimt, Pikieren/Auspflanzen =
+ * Pflanzen (Angabe), Verlust = verloren, Aufteilen = abgegeben. Bearbeitbar sind nur Datum und
+ * Notiz; Mengen ändert man durch Löschen und neu Erfassen (Buchungen werden zurückgebucht).
+ */
+export const cultivationEventSchema = z.object({
+  id: idSchema,
+  workspaceId: idSchema,
+  groupId: idSchema,
+  kind: z.enum(eventKinds),
+  occurredOn: gardenDateSchema,
+  count: z.number().int().min(0).max(1_000_000).nullable(),
+  approximate: z.boolean(),
+  /** Ernte: Menge und Einheit. */
+  amount: z.number().positive().max(1e7).nullable(),
+  unit: z.enum(harvestUnits).nullable(),
+  /** Pikieren/Auspflanzen: Zielfläche. */
+  areaId: idSchema.nullable(),
+  /** Aussaat: Charge, aus der gebucht wurde; Saatgut gewonnen: angelegte Charge. */
+  lotId: idSchema.nullable(),
+  /** Aufteilen: neue Gruppe. */
+  targetGroupId: idSchema.nullable(),
+  note: optionalText(2000),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  deletedAt: timestampSchema.nullable(),
+});
+export type CultivationEvent = z.infer<typeof cultivationEventSchema>;

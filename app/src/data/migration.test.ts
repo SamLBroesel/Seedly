@@ -197,4 +197,39 @@ describe('Migrationsrahmen', () => {
     const [info] = await listSnapshots(name, dexieOptions);
     expect(info).toMatchObject({ fromVersion: 2, toVersion: current, reason: 'before-migration' });
   });
+
+  it('echte Migration v6 → aktuell (Anbau): Bewegungen aus 0.2 erhalten eventId null', async () => {
+    const name = nextName();
+    const v6 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 6));
+    const repo = new Repository(v6);
+    const workspace = await repo.createWorkspace('Garten');
+    // Zeile wie aus 0.2: ohne Ereignisbezug.
+    const movement = {
+      id: '019b0000-0000-7000-8000-000000000001',
+      workspaceId: workspace.id,
+      lotId: '019b0000-0000-7000-8000-000000000002',
+      kind: 'in',
+      amount: 5,
+      unit: 'piece',
+      approximate: false,
+      occurredOn: '2026-12-08',
+      fromLocationId: null,
+      toLocationId: null,
+      correctsId: null,
+      note: null,
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    await v6.table('movements').put(movement);
+    v6.close();
+
+    const state = await init(name);
+    expect(state).toMatchObject({ status: 'ready', version: current, migratedFrom: 6 });
+    if (state.status !== 'ready') return;
+    const db = state.repository.db;
+    expect(await db.movements.get(movement.id)).toEqual({ ...movement, eventId: null });
+    expect(await db.cultivationGroups.count()).toBe(0);
+    const [info] = await listSnapshots(name, dexieOptions);
+    expect(info).toMatchObject({ fromVersion: 6, toVersion: current, reason: 'before-migration' });
+  });
 });

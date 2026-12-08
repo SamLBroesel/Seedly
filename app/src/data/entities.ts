@@ -14,6 +14,7 @@ import {
   stockRuleSchema,
   storageLocationSchema,
 } from '../inventory/model';
+import { cultivationEventSchema, cultivationGroupSchema } from '../cultivation/model';
 import { gardenAreaSchema } from '../garden/model';
 import { attachmentSchema } from '../photos/model';
 import { workspaceSchema } from './model';
@@ -152,6 +153,25 @@ export const entityDefinitions = {
     table: 'gardenAreas',
     schema: gardenAreaSchema,
     conflictFields: ['name', 'parentId', 'kind'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // 0.3 Anbau (Schema v7): Anzahl und Status werden aus den Ereignissen berechnet.
+  cultivationGroup: {
+    type: 'cultivationGroup',
+    table: 'cultivationGroups',
+    schema: cultivationGroupSchema,
+    conflictFields: ['plantRef', 'label', 'areaId'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  cultivationEvent: {
+    type: 'cultivationEvent',
+    table: 'cultivationEvents',
+    schema: cultivationEventSchema,
+    conflictFields: ['occurredOn', 'note'],
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

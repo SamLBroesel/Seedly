@@ -24,7 +24,12 @@ test('Garten offline: anlegen, Maße, bearbeiten, löschen, Neuladen', async ({ 
   await goOffline(page, context);
   const main = page.getByRole('navigation', { name: 'Hauptnavigation' });
   await main.getByRole('link', { name: 'Garten' }).click();
-  await expect(page.locator('main h1')).toHaveText('Garten');
+  await expect(page.locator('main h1')).toHaveText('Anbau');
+  await page
+    .getByRole('navigation', { name: 'Bereiche des Gartens' })
+    .getByRole('link', { name: 'Flächen' })
+    .click();
+  await expect(page.locator('main h1')).toHaveText('Flächen');
   await expect(main.getByRole('link', { name: 'Garten' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Noch kein Garten angelegt.')).toBeVisible();
 

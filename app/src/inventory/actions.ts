@@ -171,6 +171,7 @@ export async function createLot(
         fromLocationId: null,
         toLocationId: null,
         correctsId: null,
+        eventId: null,
         note: null,
       });
     }
@@ -224,6 +225,8 @@ export interface BookingInput {
   approximate: boolean;
   occurredOn: string;
   note?: string | null;
+  /** Buchung aus einem Anbauereignis (Aussaat, 0.3). */
+  eventId?: string | null;
 }
 
 export async function bookMovement(
@@ -246,6 +249,7 @@ export async function bookMovement(
       fromLocationId: null,
       toLocationId: null,
       correctsId: null,
+      eventId: input.eventId ?? null,
       note: checkNote(input.note ?? null),
     });
   });
@@ -275,22 +279,33 @@ export async function relocateLot(
       fromLocationId: lot.locationId,
       toLocationId,
       correctsId: null,
+      eventId: null,
       note: null,
     });
     await ctx.update('lot', workspaceId, lotId, { locationId: toLocationId });
   });
 }
 
+/** ID der Gegenbuchung: abgeleitet, damit zwei Geräte dieselbe Buchung nur einmal stornieren. */
+export function reversalId(movementId: string): Promise<string> {
+  return derivedId(`seedly-reversal:${movementId}`);
+}
+
 /**
  * Storniert eine Buchung per Gegenbuchung mit Korrekturbezug (DOMAIN). Die ursprüngliche
- * Bewegung bleibt unverändert im Verlauf.
+ * Bewegung bleibt unverändert im Verlauf. Die Gegenbuchung ist vollständig aus der Buchung
+ * abgeleitet (ID, Gartendatum, Zeitstempel): Stornieren zwei Geräte gleichzeitig, entsteht genau
+ * eine, inhaltsgleiche Bewegung (unveränderliche Entitäten mit gleicher ID sind immer gleich).
+ * `id` (aus `reversalId`) muss vorab berechnet sein, wenn der Aufruf in einer bestehenden
+ * Transaktion läuft (WebCrypto beendet sie sonst).
  */
 export async function reverseMovement(
   repository: Repository,
   workspaceId: string,
   movementId: string,
-  occurredOn: string,
+  id?: string,
 ): Promise<Movement> {
+  const reversal = id ?? (await reversalId(movementId));
   return repository.mutate(async (ctx) => {
     const original = await repository.db.movements.get(movementId);
     if (!original || original.workspaceId !== workspaceId) {
@@ -307,18 +322,21 @@ export async function reverseMovement(
     if (reversed > 0) throw new DomainError('invalid', 'Buchung ist bereits storniert');
     await activeLot(repository, workspaceId, original.lotId);
     return ctx.create('movement', workspaceId, {
-      id: ctx.newId(),
+      id: reversal,
       workspaceId,
       lotId: original.lotId,
       kind: 'correction',
       amount: -signedAmount(original),
       unit: original.unit,
       approximate: original.approximate,
-      occurredOn: checkDate(occurredOn),
+      occurredOn: original.occurredOn,
       fromLocationId: null,
       toLocationId: null,
       correctsId: movementId,
+      eventId: null,
       note: null,
+      createdAt: original.createdAt,
+      updatedAt: original.createdAt,
     });
   });
 }

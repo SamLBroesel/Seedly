@@ -833,3 +833,9 @@ button:disabled {
   border-bottom-color: var(--primary);
   font-weight: 600;
 }
+
+/* Anbau (0.3 Schritt 2): Symbole der Ereignisse aus dem Branding, dekorativ. */
+.event-icon {
+  margin-inline-end: 6px;
+  vertical-align: middle;
+}

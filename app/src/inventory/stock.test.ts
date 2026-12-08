@@ -32,6 +32,7 @@ function movement(input: Partial<Movement> & Pick<Movement, 'kind'>): Movement {
     fromLocationId: null,
     toLocationId: null,
     correctsId: null,
+    eventId: null,
     note: null,
     createdAt: now + counter,
     updatedAt: now + counter,
