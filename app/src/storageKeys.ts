@@ -8,4 +8,13 @@ export const storageKeys = {
   theme: `${storageKeyPrefix}theme`,
   deviceLog: `${storageKeyPrefix}devicelog`,
   activeWorkspace: `${storageKeyPrefix}workspace.active`,
+  /** Refresh-Token und Konto (Dropbox); das Access-Token liegt nur im Arbeitsspeicher. */
+  dropboxAuth: `${storageKeyPrefix}dropbox.auth`,
+} as const;
+
+/** sessionStorage: nur für die Dauer der Anmeldung (PKCE-Verifier, Rücksprung). */
+export const sessionKeys = {
+  dropboxPending: `${storageKeyPrefix}dropbox.pending`,
+  dropboxRedirect: `${storageKeyPrefix}dropbox.redirect`,
+  dropboxReturn: `${storageKeyPrefix}dropbox.return`,
 } as const;

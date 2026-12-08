@@ -213,9 +213,12 @@ describe('Arbeitsbereiche: erster Start und lokales Löschen', () => {
     const linked = await repo.createWorkspace('Verknüpft');
     await db.syncState.put({
       workspaceId: linked.id,
+      account: 'dbid:test',
+      linkedAt: 1,
       cursors: {},
       lastSyncAt: null,
       lastError: null,
+      lastSnapshotAt: null,
     });
     await expect(repo.deleteLocalWorkspace(linked.id)).rejects.toMatchObject({
       code: 'workspace-linked',

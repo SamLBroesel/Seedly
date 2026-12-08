@@ -32,12 +32,19 @@ export interface AppliedOperation {
   appliedAt: number;
 }
 
-/** Sync-Zustand je Arbeitsbereich: Cursor = höchste lückenlos angewandte Sequenz je Gerät. */
+/**
+ * Verknüpfung eines Arbeitsbereichs mit der Cloud und Sync-Zustand (ab Schritt 5). Eine Zeile =
+ * verknüpft. Cursor = höchste lückenlos angewandte Sequenz je fremdem Gerät.
+ */
 export interface SyncState {
   workspaceId: string;
+  /** Cloud-Konto der Verknüpfung (Dropbox-Kontokennung); anderes Konto = nicht abgleichen. */
+  account: string;
+  linkedAt: number;
   cursors: Record<string, number>;
   lastSyncAt: number | null;
   lastError: string | null;
+  lastSnapshotAt: number | null;
 }
 
 /** Lokal sichtbarer Konflikt; jedes Gerät führt seine eigene Liste. */

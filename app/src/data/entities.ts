@@ -18,7 +18,12 @@ export interface EntityDefinition {
   immutable: boolean;
   /** Löschen per Markierung `deletedAt` (verhindert Wiederauferstehung beim Abgleich). */
   softDelete: boolean;
+  /** Feld mit dem Arbeitsbereich der Entität (`id` beim Arbeitsbereich selbst). */
+  workspaceField: 'id' | 'workspaceId';
 }
+
+/** Alle Entitätsarten; Tests ergänzen eigene Arten, ohne das Produkt zu verändern. */
+export type EntityRegistry = Readonly<Record<string, EntityDefinition>>;
 
 export const entityDefinitions = {
   workspace: {
@@ -28,6 +33,7 @@ export const entityDefinitions = {
     conflictFields: ['name'],
     immutable: false,
     softDelete: false,
+    workspaceField: 'id',
   },
 } as const satisfies Record<string, EntityDefinition>;
 
@@ -39,6 +45,12 @@ export function isEntityType(value: string): value is EntityType {
 
 export function entityDefinition(type: EntityType): EntityDefinition {
   return entityDefinitions[type];
+}
+
+/** Arbeitsbereich einer Entität laut Registrierung; null, wenn das Feld fehlt. */
+export function workspaceOf(definition: EntityDefinition, entity: Record<string, unknown>) {
+  const value = entity[definition.workspaceField];
+  return typeof value === 'string' ? value : null;
 }
 
 export type EntityOf<T extends EntityType> = z.infer<(typeof entityDefinitions)[T]['schema']>;

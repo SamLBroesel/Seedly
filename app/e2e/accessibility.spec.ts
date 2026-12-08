@@ -10,6 +10,7 @@ const pages = [
   './#/einstellungen',
   './#/arbeitsbereiche',
   './#/diagnose',
+  './#/abgleich',
   './#/gibt-es-nicht',
 ];
 
@@ -75,7 +76,7 @@ test('Diagnose ist unter „Einstellungen“ eingeordnet; Geräteprotokoll zähl
   const log = page.getByTestId('device-log');
   await expect(log).toContainText('start');
   await page.reload();
-  await expect(log.getByText('start')).toHaveCount(2);
+  await expect(log.getByText('start', { exact: true })).toHaveCount(2);
 });
 
 test('Übersicht zeigt den Speicherstatus', async ({ page }) => {

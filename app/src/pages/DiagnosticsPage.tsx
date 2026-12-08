@@ -9,6 +9,7 @@ import { useDeviceSettings } from '../settings';
 import { formatBytes } from '../storage';
 import { useStorageInfo } from '../storageHooks';
 import { Heading, useT, type Translate } from '../ui';
+import { SyncDiagnostics } from './SyncDiagnostics';
 
 export function DiagnosticsPage() {
   const t = useT();
@@ -56,6 +57,7 @@ export function DiagnosticsPage() {
           </div>
         ))}
       </dl>
+      <SyncDiagnostics />
       <DeviceLogSection facts={rows.map(([label, value]) => [t(label), value])} locale={locale} />
     </section>
   );

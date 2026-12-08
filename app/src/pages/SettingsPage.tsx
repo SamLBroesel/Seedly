@@ -15,9 +15,14 @@ export function SettingsPage() {
       <section className="card">
         <Heading>{t('settings.heading')}</Heading>
         <p className="muted">{t('settings.intro')}</p>
-        <p>
-          <a href={hrefFor('workspaces')}>{t('settings.workspacesLink')}</a>
-        </p>
+        <ul className="plain-list link-list">
+          <li>
+            <a href={hrefFor('workspaces')}>{t('settings.workspacesLink')}</a>
+          </li>
+          <li>
+            <a href={hrefFor('sync')}>{t('settings.syncLink')}</a>
+          </li>
+        </ul>
         <fieldset className="choice">
           <legend>{t('settings.language')}</legend>
           {supportedLocales.map((locale) => (

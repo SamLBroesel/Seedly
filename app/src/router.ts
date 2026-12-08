@@ -4,6 +4,7 @@ export type Route =
   | { name: 'settings' }
   | { name: 'workspaces' }
   | { name: 'diagnostics' }
+  | { name: 'sync' }
   | { name: 'not-found'; path: string };
 
 export type PageName = Exclude<Route['name'], 'not-found'>;
@@ -13,6 +14,7 @@ const paths: Record<PageName, string> = {
   settings: '/einstellungen',
   workspaces: '/arbeitsbereiche',
   diagnostics: '/diagnose',
+  sync: '/abgleich',
 };
 
 export function parseHash(hash: string): Route {

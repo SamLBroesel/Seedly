@@ -1,6 +1,12 @@
 import { Dexie, type Table } from 'dexie';
-import { allTables, versionKey, type DeviceMeta, type SeedlyDatabase } from './db';
-import { entityDefinition, type EntityOf, type EntityType } from './entities';
+import { allTables, versionKey, type Conflict, type DeviceMeta, type SeedlyDatabase } from './db';
+import {
+  entityDefinitions,
+  type EntityDefinition,
+  type EntityOf,
+  type EntityRegistry,
+  type EntityType,
+} from './entities';
 import { formatHlc, nextHlc } from './hlc';
 import { uuidv7 } from './ids';
 import {
@@ -30,6 +36,8 @@ export interface RepositoryOptions {
    * Ein Fehler hier muss die gesamte Transaktion zurückrollen.
    */
   beforeCommit?: (operations: readonly OutboxEntry[]) => void;
+  /** Testnaht: zusätzliche Entitätsarten (Szenario-Tests des Abgleichs). */
+  entities?: EntityRegistry;
 }
 
 interface OperationDraft {
@@ -72,11 +80,19 @@ export class Repository {
   readonly db: SeedlyDatabase;
   private readonly now: () => number;
   private readonly beforeCommit: ((operations: readonly OutboxEntry[]) => void) | undefined;
+  readonly entities: EntityRegistry;
 
   constructor(db: SeedlyDatabase, options: RepositoryOptions = {}) {
     this.db = db;
     this.now = options.now ?? Date.now;
     this.beforeCommit = options.beforeCommit;
+    this.entities = options.entities ?? entityDefinitions;
+  }
+
+  private definition(type: string): EntityDefinition {
+    const definition = this.entities[type];
+    if (!definition) throw new DomainError('invalid', `Unbekannte Entitätsart ${type}`);
+    return definition;
   }
 
   // ---------- Arbeitsbereiche (Grundlage für Schritt 4) ----------
@@ -150,6 +166,21 @@ export class Repository {
       : pending.count();
   }
 
+  // ---------- Konflikte (lokale Liste dieses Geräts) ----------
+
+  /** Noch nicht quittierte Konflikte, neueste zuerst. */
+  async openConflicts(): Promise<Conflict[]> {
+    const all = await this.db.conflicts
+      .filter((conflict) => conflict.acknowledgedAt === null)
+      .toArray();
+    return all.sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+  }
+
+  /** Quittieren blendet den Konflikt aus; er bleibt für die Diagnose gespeichert. */
+  async acknowledgeConflict(id: string): Promise<void> {
+    await this.db.conflicts.update(id, { acknowledgedAt: this.now() });
+  }
+
   // ---------- Schreibpfad ----------
 
   /**
@@ -165,7 +196,7 @@ export class Repository {
         now,
         newId: () => uuidv7(now),
         create: async (type, workspaceId, input) => {
-          const definition = entityDefinition(type);
+          const definition = this.definition(type);
           const entity = definition.schema.parse({
             createdAt: now,
             updatedAt: now,
@@ -182,7 +213,7 @@ export class Repository {
           return entity;
         },
         update: async (type, workspaceId, id, changes) => {
-          const definition = entityDefinition(type);
+          const definition = this.definition(type);
           if (definition.immutable)
             throw new DomainError('immutable', `${type} ist unveränderlich`);
           const current = await this.requireActive(type, id);
@@ -200,7 +231,7 @@ export class Repository {
           return next as EntityOf<typeof type>;
         },
         remove: async (type, workspaceId, id) => {
-          const definition = entityDefinition(type);
+          const definition = this.definition(type);
           if (!definition.softDelete) {
             throw new DomainError('invalid', `${type} wird nicht per Markierung gelöscht`);
           }
@@ -264,7 +295,7 @@ export class Repository {
     draft: OperationDraft,
     hlc: string,
   ): Promise<Record<string, string> | null> {
-    if (entityDefinition(draft.entityType).immutable) return null;
+    if (this.definition(draft.entityType).immutable) return null;
     const key = versionKey(draft.entityType, draft.entityId);
     const current = (await this.db.versions.get(key))?.fields ?? {};
     const changed = Object.keys(draft.payload);
@@ -289,7 +320,7 @@ export class Repository {
   }
 
   private async requireActive(type: EntityType, id: string): Promise<Record<string, unknown>> {
-    const definition = entityDefinition(type);
+    const definition = this.definition(type);
     const current = (await this.db.table(definition.table).get(id)) as
       Record<string, unknown> | undefined;
     if (!current) throw new DomainError('not-found', `${type} ${id} nicht gefunden`);
@@ -319,6 +350,7 @@ function workspaceRows(table: Table, workspaceId: string) {
   return table.filter((row: { workspaceId?: unknown }) => row.workspaceId === workspaceId);
 }
 
-function newDevice(now: number): DeviceMeta {
+/** Neuer Gerätezustand (erste Änderung oder erster Abgleich auf diesem Gerät). */
+export function newDevice(now: number): DeviceMeta {
   return { key: 'device', deviceId: uuidv7(now), hlc: null, workspaceSeqs: {}, createdAt: now };
 }

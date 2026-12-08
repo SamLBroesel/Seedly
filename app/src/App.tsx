@@ -8,6 +8,7 @@ import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SyncPage } from './pages/SyncPage';
 import { WorkspacesPage } from './pages/WorkspacesPage';
 import { applyUpdate, dismissOfflineReady, dismissUpdate, pwaStore } from './pwa';
 import { hrefFor, type PageName, type Route } from './router';
@@ -31,6 +32,7 @@ const sectionOf: Record<PageName, PageName> = {
   settings: 'settings',
   diagnostics: 'settings',
   workspaces: 'settings',
+  sync: 'settings',
 };
 
 export function App() {
@@ -175,6 +177,8 @@ function Page({ route }: { route: Route }) {
       return <DiagnosticsPage />;
     case 'workspaces':
       return <WorkspacesPage />;
+    case 'sync':
+      return <SyncPage />;
     case 'not-found':
       return <NotFoundPage />;
   }

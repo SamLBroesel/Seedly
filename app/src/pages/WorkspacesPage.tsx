@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react';
+import { useRepositoryQuery } from '../data/useRepositoryQuery';
 import { buildInfo } from '../buildInfo';
 import { createSnapshot } from '../data/backup';
 import { currentDatabaseVersion, defaultDatabaseName } from '../data/db';
 import { getRepository } from '../data/instance';
 import type { Workspace } from '../data/model';
+import { hrefFor } from '../router';
 import { describeError } from '../errors';
 import { fill } from '../i18n';
 import { Heading, useT } from '../ui';
@@ -17,6 +19,11 @@ export function WorkspacesPage() {
   const state = useWorkspaces();
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);
+  const links = useRepositoryQuery(
+    async (repository) =>
+      new Set((await repository.db.syncState.toArray()).map((l) => l.workspaceId)),
+    'workspace-links',
+  );
 
   const run = async (action: () => Promise<string>) => {
     if (busy) return false;
@@ -71,6 +78,7 @@ export function WorkspacesPage() {
                 workspace={workspace}
                 active={workspace.id === state.active?.id}
                 last={state.workspaces.length === 1}
+                linked={links.status === 'ready' && links.value.has(workspace.id)}
                 busy={busy}
                 run={run}
               />
@@ -108,11 +116,13 @@ function WorkspaceItem(props: {
   workspace: Workspace;
   active: boolean;
   last: boolean;
+  linked: boolean;
   busy: boolean;
   run: (action: () => Promise<string>) => Promise<boolean>;
 }) {
   const t = useT();
-  const { workspace, active, last, busy, run } = props;
+  const { workspace, active, last, linked, busy, run } = props;
+  const blocked = last || linked;
   const [mode, setMode] = useState<'view' | 'rename' | 'delete'>('view');
   const [name, setName] = useState(workspace.name);
 
@@ -159,6 +169,7 @@ function WorkspaceItem(props: {
           <span>
             <strong>{workspace.name}</strong>
             {active && <span className="badge">{t('workspaces.active')}</span>}
+            {linked && <span className="badge">{t('sync.status.linked')}</span>}
           </span>
           <span className="actions">
             {!active && (
@@ -177,8 +188,8 @@ function WorkspaceItem(props: {
             </button>
             <button
               type="button"
-              disabled={last}
-              aria-describedby={last ? `last-${workspace.id}` : undefined}
+              disabled={blocked}
+              aria-describedby={blocked ? `last-${workspace.id}` : undefined}
               onClick={() => setMode('delete')}
             >
               {t('workspaces.delete')}
@@ -186,9 +197,10 @@ function WorkspaceItem(props: {
           </span>
         </div>
       )}
-      {last && (
+      {blocked && (
         <p className="muted" id={`last-${workspace.id}`}>
-          {t('workspaces.lastHint')}
+          {last ? t('workspaces.lastHint') : t('workspaces.linkedHint')}{' '}
+          {!last && <a href={hrefFor('sync')}>{t('settings.syncLink')}</a>}
         </p>
       )}
       {mode === 'delete' && (
