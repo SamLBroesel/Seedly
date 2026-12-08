@@ -39,7 +39,7 @@ Die Freigabe der Produktentwicklung setzt diese Entscheidungen nicht voraus; sie
 
 | # | Thema | Optionen / Vorschlag |
 |---|---|---|
-| E1 | Eigener Origin (R1) | Umzug auf eigenes GitHub-Konto vor echten Daten (bereits entschieden); Zeitpunkt festlegen. Datenübernahme über Sicherung (P14). |
+| E1 | Eigener Origin (R1) | **Entschieden 2026-12-08:** bleibt auf `samlbroesel.github.io` (alle Pages-Projekte unter Kontrolle des Auftraggebers); bei Wachstum zuerst eigene Domain, später eigener Host. |
 | E2 | Abgleich beim App-Start | Vorschlag: Abgleich startet mit der App, nicht erst auf der Bestandsseite (Befund P16/G1). |
 | E3 | Geteilte Arbeitsbereiche | Dropbox-Freigaben (App-Ordner prüfen), Postfach-Datei je Konto, Sync-Dienst. Eigener Spike nötig. |
 | E4 | Kompaktierung des Operationslogs | Erst nach Nachweis sicherer Wiederanbindung lange offline befindlicher Geräte. |
