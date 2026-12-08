@@ -1,7 +1,7 @@
 {
   "name": "seedly",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Seedly – local-first Garten-PWA",
   "license": "UNLICENSED",
   "type": "module",

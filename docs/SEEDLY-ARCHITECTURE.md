@@ -17,6 +17,14 @@ SyncProvider zuerst für Dropbox, dann Google Drive, Dateiimport/export, später
 - Bewährte Bausteine des Prototyps (Wegwerf-Code, Formate übernehmbar): React/TypeScript/Vite, Dexie, Zod, vite-plugin-pwa, Vitest mit Fake-Provider und fake-indexeddb, Playwright. Für den Prototyp nicht genutzt: Tailwind/shadcn, i18next und die übrigen Baseline-Bibliotheken. **Entschieden 2026-12-08 (E8):** 0.1 bleibt ebenso schlank; weitere Bibliotheken erst bei konkretem Bedarf und nach Lizenzprüfung.
 - Grenzen der Plattform (P16, Matrix G1–G9): kein Abgleich bei geschlossener oder verborgener App, kein Hintergrundsync, Speicher ohne „dauerhaft“ löschbar, iOS ungetestet. Abgleich nur im sichtbaren Fenster, weil Android Hintergrundfenster einfriert.
 - Vorschläge für 0.1 (nicht entschieden, außer wo vermerkt): Abgleich beim App-Start statt erst auf der Bestandsseite; Origin bleibt `samlbroesel.github.io` (entschieden 2026-12-08, bei Wachstum eigene Domain, später eigener Host); Sicherung streamen statt ganz im Speicher.
+## Stand nach 0.2 (2026-12-08; Ergebnisse in RESULTS-0.2.md)
+
+- Datenbank `seedly` Schema v5 (v2 Bibliothek, v3 Bestand, v4 Mindestbestand/Einkauf, v5 Fotos), jede Stufe mit Migration und vorheriger lokaler Sicherung. Neue Arten tragen sich in die Registrierung ein (Pflanze, Überschreibung, Kategorie, Lagerort, Charge, Bewegung, Keimtest, Mindestbestand, Einkaufseintrag, Foto); Bewegungen sind unveränderlich, Mindestbestände haben abgeleitete IDs (UUID v8), damit gleichzeitiges Anlegen eine Regel ergibt.
+- Fachlogik als reine Funktionen (`src/inventory/stock.ts`, `supply.ts`, `search.ts`, `src/library/resolve.ts`), Seiten lesen live über `useRepositoryQuery`. Systembibliothek als versionierte Datei im Build.
+- Fotos: Metadaten als Entität, Inhalte lokal in `blobs` (Schlüssel SHA-256), Übertragungszustand in `transfers` je Arbeitsbereich; Inhalte sind nicht Teil von Operationen und Snapshots.
+- Leistung mit 500 Chargen/5 000 Bewegungen/200 Fotos gemessen (RESULTS-0.2.md); Messläufe auf Anforderung (`src/perf`, `e2e/performance.spec.ts`).
+- Offen für später: Liste schrittweise zeichnen, Code-Splitting, Sicherung streamen, Kompaktierung, Aufräumen von Outbox und lokalen Sicherungen.
+
 ## Stand nach 0.1 (2026-12-08, Projekt `app/`; Ergebnisse in RESULTS-0.1.md)
 
 - Stack wie entschieden (E8): React 19, TypeScript strict, Vite, Dexie, Zod, vite-plugin-pwa; Tests mit Vitest, fake-indexeddb, Playwright, axe. Eigenes Übersetzungsmodul statt i18next, kein Tailwind/shadcn.

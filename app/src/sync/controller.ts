@@ -539,12 +539,13 @@ export class SyncController {
 
   private async wasUploaded(workspaceId: string): Promise<boolean> {
     const db = this.repository.db;
+    // Bricht beim ersten Treffer ab, statt alle hochgeladenen Einträge zu zählen.
     const uploaded = await db.outbox
-      .where('[workspaceId+deviceSeq]')
-      .between([workspaceId, 0], [workspaceId, Infinity])
-      .filter((entry) => entry.status === 'uploaded')
-      .count();
-    if (uploaded > 0) return true;
+      .where('status')
+      .equals('uploaded')
+      .and((entry) => entry.workspaceId === workspaceId)
+      .first();
+    if (uploaded) return true;
     return (await db.appliedOps.where('workspaceId').equals(workspaceId).count()) > 0;
   }
 

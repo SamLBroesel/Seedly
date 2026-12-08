@@ -62,6 +62,8 @@ Status: **Freigegeben (B1–B4 entschieden 2026-12-08, jeweils wie vorgeschlagen
 - Leistung mit realistischen Datenmengen (z. B. 500 Chargen, 5 000 Bewegungen, 200 Fotos) messen und dokumentieren; `RESULTS-0.2.md`; Doku nachführen; Version 0.2.0.
 - **Gerätetest B (Meilenstein):** gesamter Ablauf inklusive Fotos und Wiederherstellen; danach Freigabe.
 
+- **Umsetzung (2026-12-08):** Leistungsmessung mit dem Datenbestand des Plans, ein Befund im Abgleich behoben; Ergebnisse und Checkliste für Gerätetest B in [RESULTS-0.2.md](RESULTS-0.2.md); ARCHITECTURE, SYNC und SECURITY um „Stand nach 0.2“ ergänzt; Version `0.2.0`. **Gerätetest B offen.**
+
 ## 4. Risiken
 
 | #   | Risiko                                                                  | Gegenmaßnahme                                                                                                                 |

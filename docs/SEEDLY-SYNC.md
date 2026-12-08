@@ -19,6 +19,13 @@ Geprüft 2026-12-07 (P06): `drive.file` erlaubt keinen Zugriff eines zweiten Kon
 - Wiederholung bei 429/5xx/Netz mit Backoff und Jitter; Sperre über Web Locks; Abgleich nur im sichtbaren Fenster.
 - Sicherung: Datei `.seedly` (eigenes Containerformat), Wiederherstellung als neues Gerät (neue `deviceId`, Cursor für das alte Gerät, nicht übertragene Operationen neu gesendet).
 - Offen: Kompaktierung alter Pakete, Sperre für gleichzeitige Erstanlage, Shared Mode, zweiter Provider (Google Drive) über dieselbe Schnittstelle.
+## Stand nach 0.2 (2026-12-08, Produkt)
+
+- Neue Arten laufen ohne Änderung am Verfahren über die Registrierung. Bewegungen sind unveränderlich und additiv: gleichzeitige Entnahmen bleiben beide erhalten (negativer Bestand sichtbar), Storno ist eine Gegenbuchung. Zyklen im Lagerortbaum durch gleichzeitiges Verschieben werden deterministisch an der kleinsten ID aufgelöst; Chargen gelöschter Lagerorte erscheinen beim nächsten aktiven Vorfahren.
+- **Fotos** (aus Phase 0, P12): Inhalte unter `Workspaces/<ws>/Attachments/<sha256>` nach jedem erfolgreichen Abgleich der Metadaten; Upload in Teilen zu 256 KiB über Upload-Sitzungen mit Fortsetzen, Download nur fehlender Inhalte mit Prüfung von SHA-256 und Größe (Abweichung → Quarantäne). Übertragungszustand je [Arbeitsbereich, SHA-256].
+- Leistung: erster Upload von 5 931 Operationen 1,7 s, Beitritt über Snapshot unter 1 s, ohne Snapshot 3,8 s (ohne Netzlaufzeit, RESULTS-0.2.md). Eigene Operationen werden per `getAll` gelesen (vorher Cursor, 74 s).
+- Offen: Kompaktierung (noch nicht nötig), Aufräumen hochgeladener Outbox-Einträge, Shared Mode, zweiter Provider.
+
 ## Stand nach 0.1 (2026-12-08, Produkt)
 
 - Ablage im Dropbox-App-Ordner unter Wurzel `/Seedly-App` (D3, getrennt vom Prototyp): `Workspaces/<ws>/Operations/<deviceId>/<von10>-<bis10>.json` und `Workspaces/<ws>/snapshot.json`; Format und Regeln aus Phase 0 unverändert, Anhänge erst ab 0.2.

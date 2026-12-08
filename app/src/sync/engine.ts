@@ -170,12 +170,15 @@ export class SyncEngine {
 
   // ---------- Upload ----------
 
-  private ownOperations(deviceId: string): Promise<OutboxEntry[]> {
-    return this.db.outbox
+  private async ownOperations(deviceId: string): Promise<OutboxEntry[]> {
+    // Bereich per getAll laden und in JavaScript filtern: Dexie-`filter()` liefe über einen
+    // Cursor, Eintrag für Eintrag (gemessen 0.2 Schritt 4: bei ~6 000 Einträgen um ein Vielfaches
+    // langsamer).
+    const entries = await this.db.outbox
       .where('[workspaceId+deviceSeq]')
       .between([this.workspaceId, 0], [this.workspaceId, Infinity])
-      .filter((entry) => entry.deviceId === deviceId)
       .toArray();
+    return entries.filter((entry) => entry.deviceId === deviceId);
   }
 
   private async upload(deviceId: string): Promise<number> {
