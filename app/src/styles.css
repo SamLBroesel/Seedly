@@ -746,3 +746,18 @@ button:disabled {
 .done-item {
   text-decoration: line-through;
 }
+
+/* Suche in der Kopfzeile (0.2 Schritt 3b): nur Symbol, Name für Screenreader. */
+.header-search {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
+}
+
+.header-search[aria-current='page'] {
+  outline: 2px solid var(--primary);
+}

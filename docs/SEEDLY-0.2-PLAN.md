@@ -54,6 +54,7 @@ Status: **Freigegeben (B1–B4 entschieden 2026-12-08, jeweils wie vorgeschlagen
 - **Akzeptanz:** Tests für Upload-Abbruch und Wiederaufnahme, Integrität (Hash), Sicherung mit Fotos im Rundlauf, Suche mit Umlauten/Synonymen, E2E.
 
 - **Umsetzung 3a (2026-12-08):** Haltbarkeit, Mindestbestand je Charge oder Pflanze, Einkaufsliste, Übersicht „Bestand im Blick“ (Schema v4). Details in DECISIONS.
+- **Umsetzung 3b (2026-12-08):** Globale Suche `#/suche` über Pflanzen, Chargen und Lagerorte, Lupe in der Kopfzeile.
 
 ### Schritt 4 – Abschluss 0.2
 

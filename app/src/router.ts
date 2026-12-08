@@ -11,6 +11,7 @@ export type Route =
   | { name: 'inventory' }
   | { name: 'locations' }
   | { name: 'shopping' }
+  | { name: 'search' }
   /** Charge des Bestands (ID). */
   | { name: 'lot'; id: string }
   | { name: 'not-found'; path: string };
@@ -27,6 +28,7 @@ const paths: Record<PageName, string> = {
   inventory: '/bestand',
   locations: '/bestand/lagerorte',
   shopping: '/bestand/einkauf',
+  search: '/suche',
 };
 
 const plantPrefix = '/pflanzen/';

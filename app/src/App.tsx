@@ -12,6 +12,7 @@ import { LotPage } from './pages/LotPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlantPage } from './pages/PlantPage';
 import { PlantsPage } from './pages/PlantsPage';
+import { SearchPage } from './pages/SearchPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ShoppingPage } from './pages/ShoppingPage';
 import { SyncPage } from './pages/SyncPage';
@@ -42,6 +43,7 @@ const sectionOf: Record<PageName | 'plant' | 'lot', PageName> = {
   inventory: 'inventory',
   locations: 'inventory',
   shopping: 'inventory',
+  search: 'home',
   lot: 'inventory',
   settings: 'settings',
   diagnostics: 'settings',
@@ -81,6 +83,14 @@ export function App() {
         </a>
         <WorkspaceLink />
         <ConnectionStatus />
+        <a
+          href={hrefFor('search')}
+          className="header-search"
+          aria-current={route.name === 'search' ? 'page' : undefined}
+        >
+          <img src="branding/icons/search.svg" alt="" width="24" height="24" />
+          <span className="visually-hidden">{t('search.heading')}</span>
+        </a>
       </header>
       <nav className="app-nav" aria-label={t('nav.label')}>
         <ul>
@@ -201,6 +211,8 @@ function Page({ route }: { route: Route }) {
       return <InventoryPage />;
     case 'locations':
       return <LocationsPage />;
+    case 'search':
+      return <SearchPage />;
     case 'shopping':
       return <ShoppingPage />;
     case 'lot':

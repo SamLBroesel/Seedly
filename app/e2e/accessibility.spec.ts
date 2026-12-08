@@ -16,6 +16,7 @@ const pages = [
   './#/bestand',
   './#/bestand/lagerorte',
   './#/bestand/einkauf',
+  './#/suche',
   './#/gibt-es-nicht',
 ];
 
