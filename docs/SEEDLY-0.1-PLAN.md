@@ -73,6 +73,8 @@ Jeder Schritt: Akzeptanzkriterien vorab, Unit-/Integrationstests, E2E wo Browser
 - `.seedly` für das Produkt (Format aus Phase 0, `format: seedly-backup`, eigene Formatversion), ganzes Gerät, Prüfung, Vorschau, lokale Sicherung vor dem Ersetzen, atomares Ersetzen, neues Gerät; Hinweis auf regelmäßige Sicherung, solange keine Cloud verbunden ist.
 - **Akzeptanz:** Rundlauf-, Manipulations- und Rollback-Tests, E2E Export → Datenbank löschen → Import; Gerätetest Rundlauf.
 
+- **Umsetzung (2026-12-08):** Formatversion 2, Prüfung mit Vorschau, lokale Sicherung, Ersetzen in einer Transaktion, Wiederherstellen als neues Gerät, Hinweis auf der Übersicht. Vorschläge zur Bestätigung (Ablehnung von Prototyp-Sicherungen, 7-Tage-Hinweis) in DECISIONS.
+
 ### Schritt 7 – Abschluss 0.1
 
 - Gerätetests gesammelt, Ergebnisse in `RESULTS-0.1.md`, offene P16-Zeitspannen bei Gelegenheit nachholen, DECISIONS/ARCHITECTURE/SYNC nachführen, Versionsnummer 0.1.0, Freigabe durch den Auftraggeber.

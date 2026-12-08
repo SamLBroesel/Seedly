@@ -4,6 +4,7 @@ import { useDeviceSettings } from '../settings';
 import { isThemePreference, themePreferences } from '../theme';
 import { Heading, useT } from '../ui';
 import { LeftoversNotice } from './LeftoversNotice';
+import { BackupPanel } from './BackupPanel';
 import { LocalBackups } from './LocalBackups';
 import { StorageNotice } from './StorageNotice';
 
@@ -60,6 +61,9 @@ export function SettingsPage() {
         <h2 id="settings-storage">{t('settings.storage')}</h2>
         <StorageNotice />
         <LeftoversNotice />
+      </section>
+      <section className="card" aria-labelledby="settings-backup">
+        <BackupPanel />
       </section>
       <section className="card">
         <LocalBackups />

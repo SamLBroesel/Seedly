@@ -31,4 +31,5 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | 2       | App-Shell, Navigation (mobil unten), Einstellungen, Diagnose mit Geräteprotokoll, Barrierefreiheit (axe)       | Gerätetest bestanden (Radio-Befund behoben) |
 | 3       | Lokale Datenbank `seedly` v1, atomarer Schreibpfad über Entitäts-Registrierung, Migrationsrahmen mit Sicherung | Gerätetest bestanden                        |
 | 4       | Arbeitsbereiche anlegen, umbenennen, wechseln, lokal löschen (mit Sicherung); Prototyp-Reste entfernen         | Gerätetest bestanden (Kopfzeile korrigiert) |
-| 5       | Abgleich mit Dropbox: Verknüpfung je Arbeitsbereich, Beitritt, Konflikte, Fehlersimulation unter Diagnose      | automatisiert grün                          |
+| 5       | Abgleich mit Dropbox: Verknüpfung je Arbeitsbereich, Beitritt, Konflikte, Fehlersimulation unter Diagnose      | Gerätetest bestanden                        |
+| 6       | Sicherung `.seedly` (Format 2): Prüfung, Vorschau, Wiederherstellen als neues Gerät; Hinweis auf Sicherung     | automatisiert grün                          |

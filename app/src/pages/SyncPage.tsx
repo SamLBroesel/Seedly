@@ -1,13 +1,13 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useRepositoryQuery } from '../data/useRepositoryQuery';
 import type { Conflict, SyncState } from '../data/db';
-import { getRepository } from '../data/instance';
+import { databaseStore, getRepository } from '../data/instance';
 import type { Workspace } from '../data/model';
 import { useOnline } from '../hooks';
 import { fill, type MessageKey } from '../i18n';
 import { useDeviceSettings } from '../settings';
 import type { SyncControllerState, SyncIssue } from '../sync/controller';
-import { useSync, type SyncServices } from '../sync/instance';
+import { syncConfigured, useSync, type SyncServices } from '../sync/instance';
 import { Heading, useT, type Translate } from '../ui';
 import { useWorkspaces } from '../workspace';
 
@@ -15,6 +15,10 @@ import { useWorkspaces } from '../workspace';
 export function SyncPage() {
   const t = useT();
   const { services, state } = useSync();
+  const database = useSyncExternalStore(databaseStore.subscribe, databaseStore.getState);
+  // Die Dienste starten erst mit der Datenbank; bis dahin nicht „nicht eingerichtet“ melden.
+  const preparing =
+    syncConfigured() && (database.status === 'opening' || database.status === 'ready');
   return (
     <>
       <section className="card">
@@ -22,6 +26,8 @@ export function SyncPage() {
         <p className="muted">{t('sync.intro')}</p>
         {services && state ? (
           <Connection services={services} state={state} />
+        ) : preparing ? (
+          <p data-testid="sync-preparing">{t('sync.preparing')}</p>
         ) : (
           <p>{t('sync.unavailable')}</p>
         )}

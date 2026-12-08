@@ -19,7 +19,8 @@ export type DeviceLogKind =
   | 'sync'
   | 'sync-error'
   | 'auth'
-  | 'storage';
+  | 'storage'
+  | 'backup';
 
 export interface DeviceLogEntry {
   at: number;

@@ -75,7 +75,7 @@ function logAuthEvent(event: DropboxAuthEvent): void {
 /** Einmal je Fenster, sobald die Datenbank bereit ist. */
 export function startSync(repository: Repository): SyncServices {
   if (services) return services;
-  const appKey = import.meta.env.VITE_DROPBOX_APP_KEY?.trim() ?? '';
+  const appKey = dropboxAppKey();
   const session = appKey
     ? new DropboxSession(appKey, `${window.location.origin}${import.meta.env.BASE_URL}`)
     : null;
@@ -138,4 +138,13 @@ export function useSync(): { services: SyncServices | null; state: SyncControlle
 
 function noopSubscribe() {
   return () => undefined;
+}
+
+function dropboxAppKey(): string {
+  return import.meta.env.VITE_DROPBOX_APP_KEY?.trim() ?? '';
+}
+
+/** Enthält dieser Build einen App-Key? Vor dem Start der Dienste (Datenbank öffnet noch) wichtig. */
+export function syncConfigured(): boolean {
+  return dropboxAppKey() !== '';
 }

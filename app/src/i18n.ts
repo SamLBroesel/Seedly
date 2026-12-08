@@ -149,6 +149,7 @@ const de = {
     'Seedly kann Arbeitsbereiche über deine eigene Dropbox zwischen deinen Geräten abgleichen. Seedly sieht dort nur seinen eigenen App-Ordner. Ohne Verbindung bleibt alles nur auf diesem Gerät.',
   'sync.unavailable':
     'In dieser Version ist kein Abgleich eingerichtet. Deine Daten bleiben auf diesem Gerät.',
+  'sync.preparing': 'Abgleich wird vorbereitet …',
   'sync.disconnected': 'Nicht mit Dropbox verbunden.',
   'sync.connect': 'Mit Dropbox verbinden',
   'sync.connectOffline': 'Zum Verbinden wird eine Internetverbindung gebraucht.',
@@ -252,6 +253,45 @@ const de = {
   'diagnostics.faults.expire': 'Ablauf des Access-Tokens simulieren',
   'diagnostics.faults.snapshot': 'Snapshot des aktiven Arbeitsbereichs schreiben',
   'diagnostics.faults.notConnected': 'Erst mit Dropbox verbinden.',
+  'backupFile.heading': 'Sicherung und Wiederherstellung',
+  'backupFile.intro':
+    'Sichert alle Arbeitsbereiche dieses Geräts in eine .seedly-Datei. Bewahre sie außerhalb des Browsers auf, z. B. in deinen Dateien. Beim Wiederherstellen werden alle Daten dieses Geräts ersetzt; der bisherige Stand wird vorher als lokale Sicherung abgelegt.',
+  'backupFile.export': 'Sicherung herunterladen',
+  'backupFile.import': 'Sicherung wiederherstellen …',
+  'backupFile.exporting': 'Sicherung wird erstellt …',
+  'backupFile.checking': 'Datei wird geprüft …',
+  'backupFile.restoring': 'Wird wiederhergestellt …',
+  'backupFile.exported': 'Sicherung erstellt: {name} ({size}).',
+  'backupFile.restored':
+    'Sicherung wiederhergestellt. Dieses Gerät gilt nun als neues Gerät; Arbeitsbereiche in Dropbox werden beim nächsten Abgleich ergänzt.',
+  'backupFile.preview.heading': 'Inhalt der Sicherung',
+  'backupFile.preview.meta': 'Erstellt am {date} mit Seedly {app}.',
+  'backupFile.preview.workspace': '{name}: {items} Einträge',
+  'backupFile.preview.linked': '(in Dropbox)',
+  'backupFile.preview.pending': '({count} Änderungen noch nicht übertragen)',
+  'backupFile.preview.warning':
+    'Wiederherstellen ersetzt alle Daten auf diesem Gerät. Der bisherige Stand wird vorher lokal gesichert.',
+  'backupFile.restore': 'Ersetzen und wiederherstellen',
+  'backupFile.cancel': 'Abbrechen',
+  'backupFile.error.not-seedly':
+    'Diese Datei ist keine Seedly-Sicherung. Es wurde nichts geändert.',
+  'backupFile.error.prototype':
+    'Diese Sicherung stammt aus dem Seedly-Prototyp und kann nicht übernommen werden. Es wurde nichts geändert.',
+  'backupFile.error.unsupported-version':
+    'Diese Sicherung hat ein Format, das diese Version nicht kennt. Es wurde nichts geändert.',
+  'backupFile.error.newer-version':
+    'Diese Sicherung stammt aus einer neueren Seedly-Version. Bitte Seedly aktualisieren. Es wurde nichts geändert.',
+  'backupFile.error.truncated':
+    'Die Datei ist unvollständig und kann nicht wiederhergestellt werden. Es wurde nichts geändert.',
+  'backupFile.error.damaged':
+    'Die Datei ist beschädigt oder verändert und kann nicht wiederhergestellt werden. Es wurde nichts geändert.',
+  'backupFile.error.too-large': 'Die Datei ist zu groß. Es wurde nichts geändert.',
+  'backupFile.error.other': 'Das hat nicht geklappt: {detail}. Es wurde nichts geändert.',
+  'backupFile.reminder.never':
+    'Deine Daten liegen nur auf diesem Gerät, und es gibt noch keine Sicherung. Lade regelmäßig eine Sicherung herunter oder lege Arbeitsbereiche in Dropbox ab.',
+  'backupFile.reminder.old':
+    'Deine Daten liegen nur auf diesem Gerät. Die letzte Sicherung ist vom {date}. Lade regelmäßig eine Sicherung herunter oder lege Arbeitsbereiche in Dropbox ab.',
+  'backupFile.reminder.link': 'Zur Sicherung',
   'notFound.heading': 'Seite nicht gefunden',
   'notFound.text': 'Diese Adresse gibt es in Seedly nicht (mehr).',
   'notFound.back': 'Zur Übersicht',
@@ -400,6 +440,7 @@ const en: Record<MessageKey, string> = {
   'sync.intro':
     'Seedly can sync workspaces between your devices through your own Dropbox. Seedly only sees its own app folder there. Without a connection everything stays on this device.',
   'sync.unavailable': 'Sync is not set up in this version. Your data stays on this device.',
+  'sync.preparing': 'Preparing sync …',
   'sync.disconnected': 'Not connected to Dropbox.',
   'sync.connect': 'Connect to Dropbox',
   'sync.connectOffline': 'Connecting requires an internet connection.',
@@ -499,6 +540,44 @@ const en: Record<MessageKey, string> = {
   'diagnostics.faults.expire': 'Simulate access token expiry',
   'diagnostics.faults.snapshot': 'Write snapshot of the active workspace',
   'diagnostics.faults.notConnected': 'Connect to Dropbox first.',
+  'backupFile.heading': 'Backup and restore',
+  'backupFile.intro':
+    'Saves all workspaces of this device to a .seedly file. Keep it outside the browser, e.g. in your files. Restoring replaces all data on this device; the current state is kept as a local backup first.',
+  'backupFile.export': 'Download backup',
+  'backupFile.import': 'Restore backup …',
+  'backupFile.exporting': 'Creating backup …',
+  'backupFile.checking': 'Checking file …',
+  'backupFile.restoring': 'Restoring …',
+  'backupFile.exported': 'Backup created: {name} ({size}).',
+  'backupFile.restored':
+    'Backup restored. This device now counts as a new device; workspaces in Dropbox are brought up to date with the next sync.',
+  'backupFile.preview.heading': 'Backup contents',
+  'backupFile.preview.meta': 'Created on {date} with Seedly {app}.',
+  'backupFile.preview.workspace': '{name}: {items} entries',
+  'backupFile.preview.linked': '(in Dropbox)',
+  'backupFile.preview.pending': '({count} changes not yet sent)',
+  'backupFile.preview.warning':
+    'Restoring replaces all data on this device. The current state is backed up locally first.',
+  'backupFile.restore': 'Replace and restore',
+  'backupFile.cancel': 'Cancel',
+  'backupFile.error.not-seedly': 'This file is not a Seedly backup. Nothing was changed.',
+  'backupFile.error.prototype':
+    'This backup comes from the Seedly prototype and cannot be taken over. Nothing was changed.',
+  'backupFile.error.unsupported-version':
+    'This backup uses a format this version does not know. Nothing was changed.',
+  'backupFile.error.newer-version':
+    'This backup comes from a newer Seedly version. Please update Seedly. Nothing was changed.',
+  'backupFile.error.truncated':
+    'The file is incomplete and cannot be restored. Nothing was changed.',
+  'backupFile.error.damaged':
+    'The file is damaged or was modified and cannot be restored. Nothing was changed.',
+  'backupFile.error.too-large': 'The file is too large. Nothing was changed.',
+  'backupFile.error.other': 'That did not work: {detail}. Nothing was changed.',
+  'backupFile.reminder.never':
+    'Your data is only on this device and there is no backup yet. Download a backup regularly or put workspaces in Dropbox.',
+  'backupFile.reminder.old':
+    'Your data is only on this device. The last backup is from {date}. Download a backup regularly or put workspaces in Dropbox.',
+  'backupFile.reminder.link': 'Go to backup',
   'notFound.heading': 'Page not found',
   'notFound.text': 'This address does not exist in Seedly (anymore).',
   'notFound.back': 'Back to overview',

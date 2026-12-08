@@ -2,6 +2,7 @@ import { hrefFor } from '../router';
 import { fill } from '../i18n';
 import { Heading, useT } from '../ui';
 import { useWorkspaces } from '../workspace';
+import { BackupReminder } from './BackupReminder';
 import { StorageNotice } from './StorageNotice';
 
 export function HomePage() {
@@ -23,6 +24,7 @@ export function HomePage() {
         <h2 id="home-data">{t('home.data.heading')}</h2>
         <p>{t('home.data.local')}</p>
         <StorageNotice />
+        <BackupReminder />
         <p>
           <a href={hrefFor('settings')}>{t('home.data.settingsLink')}</a>
         </p>

@@ -10,11 +10,15 @@ export const storageKeys = {
   activeWorkspace: `${storageKeyPrefix}workspace.active`,
   /** Refresh-Token und Konto (Dropbox); das Access-Token liegt nur im Arbeitsspeicher. */
   dropboxAuth: `${storageKeyPrefix}dropbox.auth`,
+  /** Zeitpunkt der letzten .seedly-Sicherung auf diesem Gerät (Hinweis auf regelmäßige Sicherung). */
+  lastBackupExport: `${storageKeyPrefix}backup.lastExport`,
 } as const;
 
-/** sessionStorage: nur für die Dauer der Anmeldung (PKCE-Verifier, Rücksprung). */
+/** sessionStorage: nur für die Dauer eines Ablaufs (Anmeldung, Wiederherstellen). */
 export const sessionKeys = {
   dropboxPending: `${storageKeyPrefix}dropbox.pending`,
   dropboxRedirect: `${storageKeyPrefix}dropbox.redirect`,
   dropboxReturn: `${storageKeyPrefix}dropbox.return`,
+  /** Nach dem Wiederherstellen und Neuladen einmal Erfolg anzeigen. */
+  backupRestored: `${storageKeyPrefix}backup.restored`,
 } as const;
