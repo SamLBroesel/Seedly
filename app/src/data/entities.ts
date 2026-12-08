@@ -1,0 +1,44 @@
+import type { z } from 'zod';
+import { workspaceSchema } from './model';
+
+// Registrierung der synchronisierten Entitätsarten. Neue Fachmodule tragen sich hier ein (plus
+// Tabelle in einer neuen Schema-Version); Schreibpfad, Feldversionen und später Anwenden und
+// Sicherung arbeiten nur über diese Beschreibung (Risiko U2: keine Sonderfälle je Art).
+
+export interface EntityDefinition {
+  /** Name in Operationen; nie ändern, sonst verstehen Geräte einander nicht mehr. */
+  type: string;
+  /** Dexie-Tabelle mit Primärschlüssel `id`. */
+  table: string;
+  /** Vollständige Entität; jede Änderung wird vor dem Schreiben damit geprüft. */
+  schema: z.ZodType<{ id: string; updatedAt?: number }>;
+  /** Felder, deren gleichzeitige Änderung als Konflikt angezeigt wird (übrige: still zusammengeführt). */
+  conflictFields: readonly string[];
+  /** Unveränderlich (z. B. Buchungen): keine Updates, keine Feldversionen. */
+  immutable: boolean;
+  /** Löschen per Markierung `deletedAt` (verhindert Wiederauferstehung beim Abgleich). */
+  softDelete: boolean;
+}
+
+export const entityDefinitions = {
+  workspace: {
+    type: 'workspace',
+    table: 'workspaces',
+    schema: workspaceSchema,
+    conflictFields: ['name'],
+    immutable: false,
+    softDelete: false,
+  },
+} as const satisfies Record<string, EntityDefinition>;
+
+export type EntityType = keyof typeof entityDefinitions;
+
+export function isEntityType(value: string): value is EntityType {
+  return Object.hasOwn(entityDefinitions, value);
+}
+
+export function entityDefinition(type: EntityType): EntityDefinition {
+  return entityDefinitions[type];
+}
+
+export type EntityOf<T extends EntityType> = z.infer<(typeof entityDefinitions)[T]['schema']>;

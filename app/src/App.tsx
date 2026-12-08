@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { buildInfo } from './buildInfo';
 import { useFocusHeadingOnRouteChange, useMediaQuery, useOnline, useRoute } from './hooks';
 import { translate, type MessageKey } from './i18n';
+import { DatabaseNotice } from './pages/DatabaseNotice';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -79,6 +80,7 @@ export function App() {
         </ul>
       </nav>
       <PwaNotices />
+      <DatabaseNotice />
       <main id="main" tabIndex={-1}>
         <Page route={route} />
       </main>

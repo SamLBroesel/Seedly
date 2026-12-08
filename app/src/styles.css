@@ -386,3 +386,25 @@ textarea {
   border-radius: 8px;
   padding: 8px 12px;
 }
+
+.notice--block {
+  display: block;
+}
+
+.notice--block p {
+  margin: 0 0 8px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+code {
+  overflow-wrap: anywhere;
+}

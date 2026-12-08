@@ -44,6 +44,8 @@ Jeder Schritt: Akzeptanzkriterien vorab, Unit-/Integrationstests, E2E wo Browser
 - Migrationsrahmen: Sicherung vor jeder Versionsänderung, Abbruch rollt zurück, neuere Datenbank wird nicht geöffnet, andere Tabs werden zum Neuladen aufgefordert.
 - **Akzeptanz:** Atomaritätstest mit erzwungenem Fehler, Neustart-Test, Migrationstest mit einer künstlichen v2 (Erfolg, Abbruch, Sicherungsfehler).
 
+- **Umsetzung (2026-12-08):** Datenbank `seedly` v1, Registrierung der Entitätsarten, allgemeiner atomarer Schreibpfad, Migrationsrahmen mit Versionsliste; Details in DECISIONS.
+
 ### Schritt 4 – Arbeitsbereiche (Local Mode)
 - Erster Start ohne Konto: Arbeitsbereich mit vorgeschlagenem Namen anlegen; mehrere Arbeitsbereiche anlegen, umbenennen, wechseln, löschen (vorher lokale Sicherung, verknüpfte nicht ohne Trennen).
 - Hinweis auf Prototyp-Reste im Browser mit Angebot zum Löschen (D3).

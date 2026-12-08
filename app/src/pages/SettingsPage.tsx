@@ -3,6 +3,7 @@ import { hrefFor } from '../router';
 import { useDeviceSettings } from '../settings';
 import { isThemePreference, themePreferences } from '../theme';
 import { Heading, useT } from '../ui';
+import { LocalBackups } from './LocalBackups';
 import { StorageNotice } from './StorageNotice';
 
 export function SettingsPage() {
@@ -49,6 +50,9 @@ export function SettingsPage() {
       <section className="card" aria-labelledby="settings-storage">
         <h2 id="settings-storage">{t('settings.storage')}</h2>
         <StorageNotice />
+      </section>
+      <section className="card">
+        <LocalBackups />
       </section>
       <section className="card" aria-labelledby="settings-help">
         <h2 id="settings-help">{t('settings.help')}</h2>

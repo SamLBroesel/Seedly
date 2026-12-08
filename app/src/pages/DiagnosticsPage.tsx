@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { buildInfo } from '../buildInfo';
+import { databaseStore, type DatabaseState } from '../data/instance';
 import { formatDeviceReport, getDeviceLog } from '../deviceLog';
 import { useMediaQuery } from '../hooks';
 import { fill, type MessageKey } from '../i18n';
@@ -7,7 +8,7 @@ import { pwaStore } from '../pwa';
 import { useDeviceSettings } from '../settings';
 import { formatBytes } from '../storage';
 import { useStorageInfo } from '../storageHooks';
-import { Heading, useT } from '../ui';
+import { Heading, useT, type Translate } from '../ui';
 
 export function DiagnosticsPage() {
   const t = useT();
@@ -15,6 +16,8 @@ export function DiagnosticsPage() {
   const standalone = useMediaQuery('(display-mode: standalone)');
   const serviceWorker = useServiceWorkerStatus();
   const { info: storage } = useStorageInfo();
+  const database = useSyncExternalStore(databaseStore.subscribe, databaseStore.getState);
+  const local = useLocalFacts(database);
   const persisted =
     storage?.persisted === true
       ? t('diagnostics.storagePersisted.yes')
@@ -31,6 +34,9 @@ export function DiagnosticsPage() {
       t(standalone ? 'diagnostics.displayMode.standalone' : 'diagnostics.displayMode.browser'),
     ],
     ['diagnostics.serviceWorker', t(serviceWorker)],
+    ['diagnostics.database', describeDatabase(database, t)],
+    ['diagnostics.device', local?.deviceId ?? '–'],
+    ['diagnostics.pending', local ? String(local.pending) : '–'],
     ['diagnostics.storagePersisted', persisted],
     [
       'diagnostics.storageUsage',
@@ -120,6 +126,46 @@ function DeviceLogSection({ facts, locale }: { facts: [string, string][]; locale
       )}
     </>
   );
+}
+
+/** Gerätekennung (pseudonym, für Testprotokolle) und ausstehende Änderungen. */
+function useLocalFacts(database: DatabaseState) {
+  const [facts, setFacts] = useState<{ deviceId: string; pending: number } | null>(null);
+  useEffect(() => {
+    if (database.status !== 'ready') return;
+    let cancelled = false;
+    const repository = database.repository;
+    void Promise.all([repository.getDevice(), repository.pendingOperations()]).then(
+      ([device, pending]) => {
+        if (!cancelled) setFacts({ deviceId: device?.deviceId ?? '–', pending });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [database]);
+  return facts;
+}
+
+function describeDatabase(state: DatabaseState, t: Translate): string {
+  switch (state.status) {
+    case 'opening':
+      return t('diagnostics.database.opening');
+    case 'outdated':
+      return t('diagnostics.database.outdated');
+    case 'failed':
+      return fill(t('diagnostics.database.failed'), {
+        reason: state.reason,
+        stored: state.storedVersion ?? '–',
+      });
+    case 'ready':
+      return state.migratedFrom === null
+        ? fill(t('diagnostics.database.ready'), { version: state.version })
+        : fill(t('diagnostics.database.migrated'), {
+            version: state.version,
+            from: state.migratedFrom,
+          });
+  }
 }
 
 function useServiceWorkerStatus(): MessageKey {

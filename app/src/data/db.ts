@@ -1,0 +1,140 @@
+import { Dexie, type DexieOptions, type EntityTable, type Table, type Transaction } from 'dexie';
+import type { OutboxEntry, Workspace } from './model';
+import type { HlcState } from './hlc';
+
+/** Gerätezustand je Installation; liegt in derselben Datenbank wie die Outbox. */
+export interface DeviceMeta {
+  key: 'device';
+  deviceId: string;
+  hlc: HlcState | null;
+  /** Höchste vergebene Sequenznummer je Arbeitsbereich (lückenlos). */
+  workspaceSeqs: Record<string, number>;
+  createdAt: number;
+}
+
+/** HLC der letzten wirksamen Änderung je Feld einer Entität (Grundlage der Konflikterkennung). */
+export interface FieldVersions {
+  /** `<entityType>:<entityId>` */
+  key: string;
+  workspaceId: string;
+  entityType: string;
+  entityId: string;
+  fields: Record<string, string>;
+}
+
+/** Angewandte fremde Operation (Idempotenz, Cursor). Ab Schritt 5 genutzt. */
+export interface AppliedOperation {
+  operationId: string;
+  workspaceId: string;
+  deviceId: string;
+  deviceSeq: number;
+  hlc: string;
+  appliedAt: number;
+}
+
+/** Sync-Zustand je Arbeitsbereich: Cursor = höchste lückenlos angewandte Sequenz je Gerät. */
+export interface SyncState {
+  workspaceId: string;
+  cursors: Record<string, number>;
+  lastSyncAt: number | null;
+  lastError: string | null;
+}
+
+/** Lokal sichtbarer Konflikt; jedes Gerät führt seine eigene Liste. */
+export interface Conflict {
+  id: string;
+  workspaceId: string;
+  entityType: string;
+  entityId: string;
+  kind: string;
+  field: string | null;
+  localValue: unknown;
+  remoteValue: unknown;
+  outcome: 'remote' | 'local' | 'deleted' | 'kept';
+  operationId: string;
+  createdAt: number;
+  acknowledgedAt: number | null;
+}
+
+/** Nicht verwendbare entfernte Datei; wird angezeigt statt die App abstürzen zu lassen. */
+export interface QuarantineEntry {
+  id: string;
+  workspaceId: string;
+  path: string;
+  reason: string;
+  detectedAt: number;
+  /** Datenbankversion beim Erkennen; eine neuere App prüft erneut. */
+  dbVersion: number;
+}
+
+export type SeedlyDatabase = Dexie & {
+  workspaces: EntityTable<Workspace, 'id'>;
+  outbox: EntityTable<OutboxEntry, 'operationId'>;
+  meta: EntityTable<DeviceMeta, 'key'>;
+  versions: EntityTable<FieldVersions, 'key'>;
+  appliedOps: EntityTable<AppliedOperation, 'operationId'>;
+  syncState: EntityTable<SyncState, 'workspaceId'>;
+  conflicts: EntityTable<Conflict, 'id'>;
+  quarantine: EntityTable<QuarantineEntry, 'id'>;
+};
+
+/** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
+export const defaultDatabaseName = 'seedly';
+
+/**
+ * Eine Schema-Version. Neue Versionen nur anhängen, bestehende nie ändern. `upgrade` läuft in
+ * der Versionswechsel-Transaktion: Wirft sie, rollt IndexedDB zurück und die Daten bleiben in
+ * der alten Version vollständig erhalten.
+ */
+export interface SchemaVersion {
+  version: number;
+  stores: Record<string, string | null>;
+  upgrade?: (tx: Transaction) => Promise<void>;
+}
+
+/** Schema v1 (0.1) – nach der ersten Veröffentlichung eingefroren. */
+export const schemaVersions: readonly SchemaVersion[] = [
+  {
+    version: 1,
+    stores: {
+      workspaces: 'id',
+      outbox: 'operationId, [workspaceId+deviceSeq], status',
+      meta: 'key',
+      versions: 'key, workspaceId',
+      appliedOps: 'operationId, [deviceId+deviceSeq], workspaceId',
+      syncState: 'workspaceId',
+      conflicts: 'id, workspaceId',
+      quarantine: 'id, workspaceId',
+    },
+  },
+];
+
+export function latestVersion(versions: readonly SchemaVersion[] = schemaVersions): number {
+  const last = versions.at(-1);
+  if (!last) throw new Error('Keine Schema-Version definiert');
+  return last.version;
+}
+
+export const currentDatabaseVersion = latestVersion();
+
+export function openDatabase(
+  name: string = defaultDatabaseName,
+  options?: DexieOptions,
+  versions: readonly SchemaVersion[] = schemaVersions,
+): SeedlyDatabase {
+  const db = new Dexie(name, options) as SeedlyDatabase;
+  for (const { version, stores, upgrade } of versions) {
+    const declared = db.version(version).stores(stores);
+    if (upgrade) declared.upgrade(upgrade);
+  }
+  return db;
+}
+
+/** Alle Tabellen der Datenbank (für Transaktionen über alles, Sicherung, Ersetzen). */
+export function allTables(db: SeedlyDatabase): Table[] {
+  return db.tables;
+}
+
+export function versionKey(entityType: string, entityId: string): string {
+  return `${entityType}:${entityId}`;
+}

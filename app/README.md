@@ -25,7 +25,8 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 
 ## Stand
 
-| Schritt | Inhalt                                                                                                   | Status                            |
-| ------- | -------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, PWA, CI und Deployment                           | Gerätetest bestanden (2026-12-08) |
-| 2       | App-Shell, Navigation (mobil unten), Einstellungen, Diagnose mit Geräteprotokoll, Barrierefreiheit (axe) | automatisiert grün                |
+| Schritt | Inhalt                                                                                                         | Status                                      |
+| ------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 1       | Gerüst, Branding, Hash-Routing, DE/EN, Light/Dark, CSP, PWA, CI und Deployment                                 | Gerätetest bestanden (2026-12-08)           |
+| 2       | App-Shell, Navigation (mobil unten), Einstellungen, Diagnose mit Geräteprotokoll, Barrierefreiheit (axe)       | Gerätetest bestanden (Radio-Befund behoben) |
+| 3       | Lokale Datenbank `seedly` v1, atomarer Schreibpfad über Entitäts-Registrierung, Migrationsrahmen mit Sicherung | automatisiert grün                          |
