@@ -1,6 +1,6 @@
 # Version 0.3 – Umsetzungsplan (Entwurf)
 
-Status: **Entwurf, Entscheidungen C1–C3 offen.** Erstellt 2026-12-08. Der Auftraggeber hat den Start von 0.3 freigegeben und Gerätetest B von 0.2 auf das Ende von 0.3 verschoben („ich möchte erst gegen Ende testen“). Grundlage: ROADMAP (0.3 = Gartenhierarchie, Anbaugruppen, Ereignisse, grundlegende Aufgaben und Kalender), FEATURES F02/F03/F05, DOMAIN, CALENDAR, UI, Ergebnisse 0.2. Mit **[E]** markierte Punkte brauchen eine Entscheidung des Auftraggebers; alles andere ist Vorschlag.
+Status: **Freigegeben (C1–C3 entschieden 2026-12-08, jeweils wie vorgeschlagen; C4–C9 als Vorschlag).** Erstellt 2026-12-08. Der Auftraggeber hat den Start von 0.3 freigegeben und Gerätetest B von 0.2 auf das Ende von 0.3 verschoben („ich möchte erst gegen Ende testen“). Grundlage: ROADMAP (0.3 = Gartenhierarchie, Anbaugruppen, Ereignisse, grundlegende Aufgaben und Kalender), FEATURES F02/F03/F05, DOMAIN, CALENDAR, UI, Ergebnisse 0.2. Mit **[E]** markierte Punkte brauchen eine Entscheidung des Auftraggebers; alles andere ist Vorschlag.
 
 **Arbeitsweise (Wunsch Auftraggeber):** große Schritte, **ein** Gerätetest am Ende (zusammen mit Gerätetest B aus 0.2). Innerhalb eines Schritts weiterhin Commits mit Tests, Migration und Doku; CI bei jedem Commit grün.
 
