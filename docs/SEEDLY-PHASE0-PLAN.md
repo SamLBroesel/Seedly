@@ -1,6 +1,6 @@
 # Phase 0 – Dokumentenprüfung und Implementierungsplan (Entwurf)
 
-Status: **Entwurf, nicht freigegeben.** Erstellt 2026-12-07. Es wurde noch kein Code geschrieben. Alle mit **[E]** markierten Punkte sind Vorschläge, die eine Entscheidung des Auftraggebers brauchen.
+Status: **Umgesetzt; Phase 0 abgeschlossen und Produktentwicklung freigegeben (Auftraggeber, 2026-12-08).** Erstellt 2026-12-07. Mit **[E]** markierte Punkte waren Vorschläge; die Entscheidungen dazu stehen in SEEDLY-DECISIONS.md.
 
 ---
 

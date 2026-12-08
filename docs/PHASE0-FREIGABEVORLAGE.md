@@ -1,6 +1,6 @@
 # Phase 0 – Freigabevorlage
 
-Stand: 2026-12-08. **Entwurf; Freigabe durch den Auftraggeber steht aus.** P16-Zeitspannen werden später auf den Geräten gemessen. Nachweise im Einzelnen: [PROTOTYPE-RESULTS.md](PROTOTYPE-RESULTS.md), Entscheidungen: [SEEDLY-DECISIONS.md](SEEDLY-DECISIONS.md).
+Stand: 2026-12-08. **Freigegeben durch den Auftraggeber am 2026-12-08.** P16-Zeitspannen werden später auf den Geräten gemessen. Nachweise im Einzelnen: [PROTOTYPE-RESULTS.md](PROTOTYPE-RESULTS.md), Entscheidungen: [SEEDLY-DECISIONS.md](SEEDLY-DECISIONS.md).
 
 ## 1. Freigabekriterium (SEEDLY-PROTOTYPE)
 „P01–P15 bestanden oder ausdrücklich akzeptierte Abweichung; P16 dokumentiert. Auftraggeber gibt Produktentwicklung ausdrücklich frei.“
@@ -51,5 +51,5 @@ Die Freigabe der Produktentwicklung setzt diese Entscheidungen nicht voraus; sie
 
 ## 5. Freigabe
 - [x] P16 dokumentiert (Erwartung; Messung der Zeitspannen später)
-- [ ] Abweichungen in Abschnitt 2 akzeptiert
-- [ ] **Produktentwicklung freigegeben** – Datum, Auftraggeber: ______________________
+- [x] Abweichungen in Abschnitt 2 akzeptiert (Auftraggeber, 2026-12-08)
+- [x] **Produktentwicklung freigegeben** – 2026-12-08, Auftraggeber: „Damit gebe ich die Entwicklung frei.“
