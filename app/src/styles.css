@@ -69,11 +69,23 @@ a {
   white-space: nowrap;
 }
 
+/* Statusfarben (Entscheidung Auftraggeber 2026-12-08, keine Markenfarben): Grün = Markenton
+   Garden; Rot je Darstellung, damit Symbole auf --navigation mindestens 3:1 erreichen. */
+:root {
+  --status-online: #588157;
+  --status-offline: #b3261e;
+}
+
+[data-theme='dark'] {
+  --status-offline: #e57373;
+}
+
+/* Eine Zeile auch auf dem Handy: Logo fest, Arbeitsbereich kürzt sich, Status kompakt. */
 .app-header {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 12px 24px;
+  gap: 12px;
   padding: 12px 16px;
   background: var(--navigation);
   border-bottom: 1px solid var(--border);
@@ -81,6 +93,7 @@ a {
 
 .brand {
   display: inline-flex;
+  flex: none;
 }
 
 .logo {
@@ -110,8 +123,36 @@ button {
 
 /* --muted erreicht auf --navigation nur 4,39:1 (unter AA); daher Textfarbe. */
 .connection {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
   margin: 0 0 0 auto;
   color: var(--text);
+}
+
+.connection-icon {
+  color: var(--status-offline);
+}
+
+.connection[data-online='true'] .connection-icon {
+  color: var(--status-online);
+}
+
+@media (max-width: 600px) {
+  .logo {
+    height: 32px;
+  }
+
+  /* Nur das Symbol; der Text bleibt für Screenreader und als Tooltip. */
+  .connection-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 main {
@@ -410,16 +451,17 @@ code {
 }
 
 .workspace-link {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
   min-height: 44px;
-  display: inline-flex;
-  align-items: center;
+  line-height: 26px;
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
   font-weight: 600;
   text-decoration: none;
-  max-width: 50vw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

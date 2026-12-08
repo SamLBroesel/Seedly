@@ -128,3 +128,38 @@ test('Prototyp-Reste werden angezeigt und auf Wunsch entfernt', async ({ page })
   await expect(page.getByTestId('leftovers')).toHaveCount(0);
   await expect(page.getByTestId('active-workspace')).toHaveText(/Mein Garten/);
 });
+
+test('Kopfzeile bleibt einzeilig: langer Name gekürzt, Status kompakt daneben', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('./#/arbeitsbereiche');
+  await page
+    .getByLabel('Name für neuen Arbeitsbereich')
+    .fill('Gemeinschaftsgarten am alten Bahndamm hinter der Kleingartenanlage');
+  await page.getByRole('button', { name: 'Anlegen' }).click();
+  await expect(page.getByTestId('active-workspace')).toHaveText(/Gemeinschaftsgarten/);
+
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error('kein Viewport');
+  const link = await page.getByTestId('active-workspace').boundingBox();
+  const status = await page.locator('.connection').boundingBox();
+  const header = await page.locator('.app-header').boundingBox();
+  if (!link || !status || !header) throw new Error('Kopfzeile nicht gefunden');
+
+  // Nichts ragt über den Rand, Status in derselben Zeile wie der Arbeitsbereich.
+  expect(link.x + link.width).toBeLessThanOrEqual(status.x);
+  expect(status.x + status.width).toBeLessThanOrEqual(viewport.width);
+  expect(Math.abs(link.y + link.height / 2 - (status.y + status.height / 2))).toBeLessThan(4);
+  expect(header.height).toBeLessThan(80);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    viewport.width,
+  );
+
+  // Status nicht nur über Farbe: Text für Screenreader, auf dem Handy nur das Symbol sichtbar.
+  await expect(page.getByRole('status').filter({ hasText: 'Verbindung: Online' })).toBeVisible();
+  await expect(page.locator('.connection-text')).toHaveCSS(
+    'position',
+    isMobile ? 'absolute' : 'static',
+  );
+});

@@ -130,14 +130,37 @@ function WorkspaceLink() {
   );
 }
 
+/**
+ * Verbindungsstatus kompakt: Symbol in Farbe **und** Form (gefüllt = online, Ring mit Strich =
+ * offline), damit er nicht nur über Farbe erkennbar ist (WCAG 1.4.1). Text für Screenreader;
+ * auf breiten Bildschirmen auch sichtbar.
+ */
 function ConnectionStatus() {
   const t = useT();
   const online = useOnline();
+  const label = online ? t('status.online') : t('status.offline');
   return (
-    <p className="connection" role="status" data-online={online}>
-      <span className="visually-hidden">{t('status.connection')}: </span>
-      <span aria-hidden="true">{online ? '●' : '○'} </span>
-      {online ? t('status.online') : t('status.offline')}
+    <p className="connection" role="status" data-online={online} title={label}>
+      <svg
+        className="connection-icon"
+        viewBox="0 0 16 16"
+        width="16"
+        height="16"
+        aria-hidden="true"
+      >
+        {online ? (
+          <circle cx="8" cy="8" r="7" fill="currentColor" />
+        ) : (
+          <>
+            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="2" />
+            <line x1="3" y1="13" x2="13" y2="3" stroke="currentColor" strokeWidth="2" />
+          </>
+        )}
+      </svg>
+      <span className="connection-text">
+        <span className="visually-hidden">{t('status.connection')}: </span>
+        {label}
+      </span>
     </p>
   );
 }
