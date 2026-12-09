@@ -1,5 +1,5 @@
 # Bedienkonzept
-Branding siehe SEEDLY-BRANDING.md. Light/Dark, Deutsch/Englisch, responsive PWA. Einfache Standardabläufe, Details bei Bedarf.
+Branding siehe SEEDLY-BRANDING.md. Hell mit grünen Akzenten (SEEDLY-DESIGN.md), Deutsch/Englisch, responsive PWA. Einfache Standardabläufe, Details bei Bedarf.
 ## Navigation (Entwurf)
 Übersicht: Dashboard, Kalender, Aufgaben. Pflanzen & Bestand: Bibliothek, Pflanzmaterial, Lagerorte, Einkauf. Mein Garten: Gärten/Beete, Planer, Anbau, Tagebuch, Ernte. Werkzeuge: Statistik, Regeln, Wetter, Assistent, Community. Einstellungen, Profil, Arbeitsbereichswechsel. Favoriten, Module ausblendbar, einklappbar.
 ## Dashboard

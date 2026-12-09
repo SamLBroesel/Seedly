@@ -5,7 +5,6 @@ export const storageKeyPrefix = 'seedly.app.';
 
 export const storageKeys = {
   locale: `${storageKeyPrefix}locale`,
-  theme: `${storageKeyPrefix}theme`,
   deviceLog: `${storageKeyPrefix}devicelog`,
   activeWorkspace: `${storageKeyPrefix}workspace.active`,
   /** Refresh-Token und Konto (Dropbox); das Access-Token liegt nur im Arbeitsspeicher. */

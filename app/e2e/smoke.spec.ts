@@ -50,16 +50,13 @@ test('Manifest und Icons sind unter dem Unterpfad erreichbar', async ({ page, re
   }
 });
 
-test('Sprache und Darstellung umschalten bleibt nach Reload erhalten', async ({ page }) => {
+test('Sprache umschalten bleibt nach Reload erhalten', async ({ page }) => {
   await page.goto('./#/einstellungen');
   await page.getByRole('radio', { name: 'English' }).check();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await page.getByRole('radio', { name: 'Dark' }).check();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('img', { name: 'Seedly' }).last()).toBeVisible();
 });
 
@@ -106,7 +103,6 @@ test('Prototyp-Reste auf demselben Origin beeinflussen das Produkt nicht', async
   });
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-  await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
   // Alte Prototyp-Adresse führt zu einer verständlichen Seite statt ins Leere
   // (`#/bestand` ist seit 0.2 die Bestandsseite des Produkts).
   await page.goto('./#/drive-test');
