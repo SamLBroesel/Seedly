@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 
 // 0.1 Schritt 2: Barrierefreiheit der App-Shell. axe prüft WCAG 2.1 A/AA (u. a. Kontrast,
-// Beschriftungen, Rollen) auf jeder Seite in Hell und Dunkel; Tastatur und Layout gezielt.
+// Beschriftungen, Rollen) auf jeder Seite im hellen Design; Tastatur und Layout gezielt.
 test.use({ locale: 'de-DE' });
 
 const pages = [
@@ -25,11 +25,10 @@ const pages = [
   './#/gibt-es-nicht',
 ];
 
-for (const theme of ['light', 'dark'] as const) {
-  test(`keine WCAG-AA-Verstöße (${theme})`, async ({ page }) => {
+{
+  test('keine WCAG-AA-Verstöße', async ({ page }) => {
     // Viele Seiten mit axe: unter Last (zwei Browser parallel) reichen 30 s nicht.
     test.setTimeout(120_000);
-    await page.emulateMedia({ colorScheme: theme });
     for (const path of pages) {
       await page.goto(path);
       await expect(page.locator('main h1')).toBeVisible();

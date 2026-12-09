@@ -19,6 +19,7 @@ Seedly ist eine local-first Garten-PWA. GitHub Pages ist die einzige vorausgeset
 - [ SEEDLY-DOMAIN ](docs/SEEDLY-DOMAIN.md)
 - [ SEEDLY-CALENDAR ](docs/SEEDLY-CALENDAR.md)
 - [ SEEDLY-UI ](docs/SEEDLY-UI.md)
+- [ SEEDLY-DESIGN ](docs/SEEDLY-DESIGN.md)
 - [ SEEDLY-ARCHITECTURE ](docs/SEEDLY-ARCHITECTURE.md)
 - [ SEEDLY-SYNC ](docs/SEEDLY-SYNC.md)
 - [ SEEDLY-SECURITY ](docs/SEEDLY-SECURITY.md)

@@ -15,7 +15,7 @@ const copies = [
   ['web/icon-512.png', 'public/branding/icon-512.png'],
   ['web/icon-maskable.png', 'public/branding/icon-maskable.png'],
   ['logos/primary-light.svg', 'public/branding/logo-light.svg'],
-  ['logos/primary-dark.svg', 'public/branding/logo-dark.svg'],
+  ['background/hills.svg', 'public/branding/hills.svg'],
   ['icons/dashboard.svg', 'public/branding/icons/dashboard.svg'],
   ['icons/settings.svg', 'public/branding/icons/settings.svg'],
   ['icons/plant.svg', 'public/branding/icons/plant.svg'],

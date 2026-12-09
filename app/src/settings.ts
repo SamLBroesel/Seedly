@@ -1,15 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { detectLocale, isLocale, type Locale } from './i18n';
 import { storageKeys } from './storageKeys';
-import { isThemePreference, type ThemePreference } from './theme';
 
-// Geräteeinstellungen (Sprache, Darstellung): gelten für dieses Gerät, nicht je Arbeitsbereich,
+// Geräteeinstellungen (Sprache): gelten für dieses Gerät, nicht je Arbeitsbereich,
 // und werden nicht synchronisiert. Ein gemeinsamer Zustand, damit Kopfzeile und
 // Einstellungsseite immer dasselbe zeigen.
 
 export interface DeviceSettings {
   locale: Locale;
-  theme: ThemePreference;
 }
 
 type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -32,10 +30,8 @@ export function createSettingsStore(
     }
   };
   const storedLocale = read(storageKeys.locale);
-  const storedTheme = read(storageKeys.theme);
   let state: DeviceSettings = {
     locale: isLocale(storedLocale) ? storedLocale : detectLocale(preferredLanguages),
-    theme: isThemePreference(storedTheme) ? storedTheme : 'system',
   };
   const listeners = new Set<() => void>();
   return {
@@ -44,7 +40,6 @@ export function createSettingsStore(
       state = { ...state, ...patch };
       try {
         storage?.setItem(storageKeys.locale, state.locale);
-        storage?.setItem(storageKeys.theme, state.theme);
       } catch {
         // Nicht speicherbar (z. B. privater Modus): gilt bis zum Neuladen.
       }

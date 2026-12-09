@@ -12,16 +12,17 @@ function memory(initial: Record<string, string> = {}) {
 }
 
 describe('Geräteeinstellungen', () => {
-  it('Standard: Sprache aus dem Browser, Darstellung wie System', () => {
-    expect(createSettingsStore(memory(), ['en-US']).get()).toEqual({
-      locale: 'en',
-      theme: 'system',
-    });
+  it('Standard: Sprache aus dem Browser', () => {
+    expect(createSettingsStore(memory(), ['en-US']).get()).toEqual({ locale: 'en' });
   });
 
   it('gespeicherte Werte gelten, ungültige fallen auf den Standard zurück', () => {
-    const storage = memory({ [storageKeys.locale]: 'en', [storageKeys.theme]: 'neon' });
-    expect(createSettingsStore(storage, ['de']).get()).toEqual({ locale: 'en', theme: 'system' });
+    expect(createSettingsStore(memory({ [storageKeys.locale]: 'en' }), ['de']).get()).toEqual({
+      locale: 'en',
+    });
+    expect(createSettingsStore(memory({ [storageKeys.locale]: 'xx' }), ['de']).get()).toEqual({
+      locale: 'de',
+    });
   });
 
   it('Änderung wird gespeichert und gemeldet', () => {
@@ -29,11 +30,11 @@ describe('Geräteeinstellungen', () => {
     const store = createSettingsStore(storage, ['de']);
     let calls = 0;
     store.subscribe(() => (calls += 1));
-    store.set({ theme: 'dark' });
-    expect(store.get().theme).toBe('dark');
-    expect(storage.data.get(storageKeys.theme)).toBe('dark');
+    store.set({ locale: 'en' });
+    expect(store.get().locale).toBe('en');
+    expect(storage.data.get(storageKeys.locale)).toBe('en');
     expect(calls).toBe(1);
-    expect(createSettingsStore(storage, ['en']).get()).toEqual({ locale: 'de', theme: 'dark' });
+    expect(createSettingsStore(storage, ['de']).get()).toEqual({ locale: 'en' });
   });
 
   it('ignoriert Prototyp-Schlüssel und blockierten Speicher', () => {

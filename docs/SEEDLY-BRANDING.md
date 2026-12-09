@@ -11,7 +11,7 @@ Seedly ist eine Anwendung zur Saatgutverwaltung mit Gartenkalender, der anstehen
 - Markenname: **Seedly**; im Fließtext immer Seedly. Für das Logo den freigegebenen Grafikbestand verwenden, nicht den Schriftzug neu setzen.
 - Stil: Natural Modern – natürlich, freundlich, modern, professionell, nicht rustikal oder verspielt.
 - Bildmarke: wachsendes Saatkorn mit zwei Blättern, sichtbarem braunem Saatkorn und goldenen Sonnenstrahlen.
-- Light Mode und Dark Mode unterstützen.
+- Seit Issue #2: nur ein heller Modus mit grünen Akzenten und Hügel-Hintergrund (siehe SEEDLY-DESIGN.md); Dark Mode entfällt in der App.
 - Individuelle farbige Flat-Design-Icons: klare Silhouetten, wenige Farben, keine Verläufe oder ausgeprägten Schatten.
 - Marken- und Domainverfügbarkeit sind noch nicht geprüft.
 
@@ -44,6 +44,8 @@ Splashscreens können pro App-Start einen Claim auswählen. Claims sind optional
 Grün gezielt einsetzen; neutrale Flächen dominieren. Markenfarben nicht mit Statusfarben gleichsetzen.
 
 ## 5. UI-Farbrollen
+
+> Die Dark-Spalte gilt in der App nicht mehr (SEEDLY-DESIGN.md); Karten sind dort mittelgrün.
 
 | Rolle | Light | Dark |
 |---|---|---|

@@ -19,10 +19,6 @@
   color: var(--text);
 }
 
-[data-theme='dark'] {
-  color-scheme: dark;
-}
-
 body {
   margin: 0;
   min-height: 100vh;
@@ -30,7 +26,19 @@ body {
   color: var(--text);
 }
 
+/* Hügel-Hintergrund (Issue #2): fest am unteren Rand, nur der Inhalt scrollt. */
+.app-background {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 0;
+  width: 100%;
+  height: min(47vw, 45vh);
+  pointer-events: none;
+}
+
 #root {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -76,8 +84,37 @@ a {
   --status-offline: #b3261e;
 }
 
-[data-theme='dark'] {
-  --status-offline: #e57373;
+/* Designkonzept „Hell mit grünen Akzenten“ (Issue #2, siehe docs/SEEDLY-DESIGN.md): ein einziger
+   heller Modus, beiger Grund mit festen Hügeln, Textboxen in mittlerem Grün, leicht transparent.
+   Weiß auf Garden Green (#588157) erreicht nur 4,48:1; daher ist die Boxenfarbe etwas dunkler
+   (Auftraggeberwunsch „mittleres Grün“, Kontrast Weiß auf Box mindestens 5,7:1). */
+:root {
+  --panel: rgb(62 98 64 / 92%);
+  --on-panel: #ffffff;
+  --panel-muted: #eaf0e4;
+  --panel-border: rgb(255 255 255 / 35%);
+  --inset: rgb(20 38 26 / 35%);
+  --field: #ffffff;
+  --field-text: #24382b;
+  --field-border: #647268;
+}
+
+/* Innerhalb einer Box gelten helle Texttöne; die Variablen werden lokal überschrieben. */
+.card,
+.notice {
+  --text: var(--on-panel);
+  --muted: var(--panel-muted);
+  --border: var(--panel-border);
+  --hover: rgb(255 255 255 / 15%);
+  color: var(--on-panel);
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+}
+
+.card button.primary,
+.card button.danger,
+.notice button.primary {
+  border-color: var(--on-panel);
 }
 
 /* Eine Zeile auch auf dem Handy: Logo fest, Arbeitsbereich kürzt sich, Status kompakt. */
@@ -101,22 +138,13 @@ a {
   width: auto;
 }
 
-.logo--dark,
-[data-theme='dark'] .logo--light {
-  display: none;
-}
-
-[data-theme='dark'] .logo--dark {
-  display: block;
-}
-
 select,
 button {
   min-height: 44px;
   font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  color: var(--field-text);
+  background: var(--field);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   padding: 8px 12px;
 }
@@ -172,8 +200,6 @@ main:focus {
 }
 
 .card {
-  background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: 16px;
   padding: 24px;
 }
@@ -211,7 +237,8 @@ h1 {
 
 .app-footer {
   padding: 12px 16px;
-  color: var(--muted);
+  color: var(--text);
+  background: var(--navigation);
   font-size: 0.875rem;
   text-align: center;
 }
@@ -262,9 +289,9 @@ input:not([type='radio'], [type='checkbox'], [type='file']) {
   min-height: 44px;
   min-width: min(16rem, 100%);
   font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  color: var(--field-text);
+  background: var(--field);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   padding: 8px 12px;
 }
@@ -274,7 +301,7 @@ input:not([type='radio'], [type='checkbox'], [type='file']) {
   overflow: auto;
   margin: 12px 0 0;
   padding: 12px;
-  background: var(--background);
+  background: var(--inset);
   border: 1px solid var(--border);
   border-radius: 8px;
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -292,8 +319,6 @@ input:not([type='radio'], [type='checkbox'], [type='file']) {
   width: calc(100% - 32px);
   max-width: 928px;
   padding: 8px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
   border-radius: 12px;
 }
 
@@ -421,9 +446,9 @@ button {
 textarea {
   width: 100%;
   font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
+  color: var(--field-text);
+  background: var(--field);
+  border: 1px solid var(--field-border);
   border-radius: 8px;
   padding: 8px 12px;
 }
@@ -459,7 +484,7 @@ code {
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--field);
   font-weight: 600;
   text-decoration: none;
   overflow: hidden;
@@ -539,14 +564,14 @@ button:disabled {
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--background);
+  background: var(--inset);
 }
 
 /* Vorschau einer Sicherung und Hinweis auf regelmäßige Sicherung (0.1 Schritt 6). */
 .preview {
   margin-top: 12px;
   padding: 12px 16px;
-  background: var(--surface);
+  background: var(--inset);
   border: 1px solid var(--border);
   border-radius: 12px;
 }
@@ -678,7 +703,7 @@ button:disabled {
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--text);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -786,7 +811,7 @@ button:disabled {
 }
 
 .photo-placeholder {
-  background: var(--background);
+  background: var(--inset);
 }
 
 .file-button {
@@ -796,7 +821,7 @@ button:disabled {
   padding: 8px 14px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface);
+  background: var(--field);
   cursor: pointer;
 }
 

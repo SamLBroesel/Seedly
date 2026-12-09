@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { databaseStore } from './data/instance';
 import { buildInfo } from './buildInfo';
-import { useFocusHeadingOnRouteChange, useMediaQuery, useOnline, useRoute } from './hooks';
+import { useFocusHeadingOnRouteChange, useOnline, useRoute } from './hooks';
 import { translate, type MessageKey } from './i18n';
 import { DatabaseNotice } from './pages/DatabaseNotice';
 import { CalendarPage } from './pages/CalendarPage';
@@ -26,7 +26,6 @@ import { WorkspacesPage } from './pages/WorkspacesPage';
 import { applyUpdate, dismissOfflineReady, dismissUpdate, pwaStore } from './pwa';
 import { hrefFor, type PageName, type Route } from './router';
 import { useDeviceSettings } from './settings';
-import { resolveTheme } from './theme';
 import { TranslateContext, useT, type Translate } from './ui';
 import { useWorkspaces } from './workspace';
 import { useRuleRunner } from './rules/useRuleRunner';
@@ -67,8 +66,6 @@ const sectionOf: Record<PageName | 'plant' | 'lot' | 'group', PageName> = {
 
 export function App() {
   const [settings] = useDeviceSettings();
-  const systemPrefersDark = useMediaQuery('(prefers-color-scheme: dark)');
-  const theme = resolveTheme(settings.theme, systemPrefersDark);
   const route = useRoute();
   useFocusHeadingOnRouteChange(route);
 
@@ -81,20 +78,15 @@ export function App() {
     document.title = translate(settings.locale, 'app.title');
   }, [settings.locale]);
 
-  useEffect(() => {
-    if (theme === 'dark') document.documentElement.dataset.theme = 'dark';
-    else delete document.documentElement.dataset.theme;
-  }, [theme]);
-
   return (
     <TranslateContext.Provider value={t}>
+      <img className="app-background" src="branding/hills.svg" alt="" aria-hidden="true" />
       <a className="skip-link" href="#main" onClick={focusMain}>
         {t('app.skipToContent')}
       </a>
       <header className="app-header">
         <a href={hrefFor('home')} className="brand">
-          <img className="logo logo--light" src="branding/logo-light.svg" alt="Seedly" />
-          <img className="logo logo--dark" src="branding/logo-dark.svg" alt="Seedly" />
+          <img className="logo" src="branding/logo-light.svg" alt="Seedly" />
         </a>
         <WorkspaceLink />
         <ConnectionStatus />

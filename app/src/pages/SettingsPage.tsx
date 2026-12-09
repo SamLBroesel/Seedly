@@ -1,7 +1,6 @@
 import { supportedLocales } from '../i18n';
 import { hrefFor } from '../router';
 import { useDeviceSettings } from '../settings';
-import { isThemePreference, themePreferences } from '../theme';
 import { Heading, useT } from '../ui';
 import { LeftoversNotice } from './LeftoversNotice';
 import { BackupPanel } from './BackupPanel';
@@ -36,23 +35,6 @@ export function SettingsPage() {
                 onChange={() => update({ locale })}
               />
               <span lang={locale}>{t(`settings.language.${locale}`)}</span>
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="choice">
-          <legend>{t('settings.theme')}</legend>
-          {themePreferences.map((theme) => (
-            <label key={theme}>
-              <input
-                type="radio"
-                name="theme"
-                value={theme}
-                checked={settings.theme === theme}
-                onChange={(event) => {
-                  if (isThemePreference(event.target.value)) update({ theme: event.target.value });
-                }}
-              />
-              <span>{t(`settings.theme.${theme}`)}</span>
             </label>
           ))}
         </fieldset>
