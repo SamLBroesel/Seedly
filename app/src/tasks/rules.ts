@@ -1,7 +1,7 @@
 import type { CultivationEvent, CultivationGroup } from '../cultivation/model';
 import { derivedId } from '../data/hash';
 import type { MutationContext, Repository } from '../data/repository';
-import { followUpOf, type PlantTimes } from './sequences';
+import { followUpOf, type PlantTimes, type SequenceStep } from './sequences';
 import { taskSchema, type Task } from './model';
 
 // Aufgaben am Anbau (C2, C9), aufgerufen innerhalb der Transaktion, die das Ereignis schreibt:
@@ -9,10 +9,14 @@ import { taskSchema, type Task } from './model';
 // - „Abschluss“ überspringt alle offenen Aufgaben der Gruppe,
 // - auf Wunsch legt der feste Ablauf die nächste Tätigkeit als Aufgabe an.
 
-/** Wie Folgeaufgaben entstehen: Gartendatum heute (keine schon abgelaufenen) und Pflanzenwerte. */
+/**
+ * Wie Folgeaufgaben entstehen: Gartendatum heute (keine schon abgelaufenen), Pflanzenwerte und
+ * abgeschaltete Ablaufschritte (0.4, E3).
+ */
 export interface FollowUpOptions {
   today: string;
   times: PlantTimes | null;
+  disabled?: readonly SequenceStep[];
 }
 
 /** Abgeleitete ID der Folgeaufgabe eines Ereignisses (vor der Transaktion berechnen). */
@@ -56,7 +60,12 @@ export async function applyTaskRules(
   for (const task of open) {
     if (event.kind === 'close') {
       await ctx.update('task', workspaceId, task.id, { status: 'skipped' });
-    } else if (task.kind === event.kind) {
+    } else if (
+      task.kind === event.kind &&
+      (task.origin !== 'rule' || task.due <= event.occurredOn)
+    ) {
+      // Regelaufgaben (z. B. Gießen alle 3 Tage) erledigt ein Ereignis nur, wenn sie fällig sind;
+      // sonst würde ein Gießen alle schon angelegten künftigen Termine abhaken.
       await ctx.update('task', workspaceId, task.id, {
         status: 'done',
         eventId: event.id,
@@ -65,12 +74,12 @@ export async function applyTaskRules(
     }
   }
   if (!plan?.followUps) return;
-  const { today, times } = plan.followUps;
+  const { today, times, disabled = [] } = plan.followUps;
   const groupEvents = await repository.db.cultivationEvents
     .where('groupId')
     .equals(group.id)
     .toArray();
-  const next = followUpOf(event, groupEvents, times);
+  const next = followUpOf(event, groupEvents, times, disabled);
   if (!next || (next.latest ?? next.due) < today) return;
   open = await openTasksOfGroup(repository, workspaceId, group.id);
   if (open.some((task) => task.kind === next.kind)) return;

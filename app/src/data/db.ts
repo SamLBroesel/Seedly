@@ -9,6 +9,7 @@ import type {
 } from '../inventory/model';
 import type { CultivationEvent, CultivationGroup } from '../cultivation/model';
 import type { Task } from '../tasks/model';
+import type { Rule } from '../rules/model';
 import type { GardenArea } from '../garden/model';
 import type { Plant, PlantCategory, PlantOverride } from '../library/model';
 import type { Attachment, StoredBlob, Transfer } from '../photos/model';
@@ -117,6 +118,7 @@ export type SeedlyDatabase = Dexie & {
   cultivationGroups: EntityTable<CultivationGroup, 'id'>;
   cultivationEvents: EntityTable<CultivationEvent, 'id'>;
   tasks: EntityTable<Task, 'id'>;
+  rules: EntityTable<Rule, 'id'>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -216,6 +218,16 @@ export const schemaVersions: readonly SchemaVersion[] = [
     version: 8,
     stores: {
       tasks: 'id, workspaceId, groupId, sourceEventId',
+    },
+  },
+  /**
+   * 0.4 Schritt 1: eigene Regeln (E3). Neue Felder an Pflanzen, Arbeitsbereichen und Aufgaben sind
+   * optional und brauchen keine Umschreibung bestehender Zeilen.
+   */
+  {
+    version: 9,
+    stores: {
+      rules: 'id, workspaceId',
     },
   },
 ];

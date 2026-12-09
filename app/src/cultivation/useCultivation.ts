@@ -9,6 +9,7 @@ import { sortEvents, summarizeGroups, type GroupSummary } from './lifecycle';
 import type { CultivationEvent, CultivationGroup } from './model';
 import type { Task } from '../tasks/model';
 import type { FollowUpOptions } from '../tasks/rules';
+import type { SequenceStep } from '../tasks/sequences';
 import { gardenDate } from '../inventory/actions';
 import type { ResolvedLibrary } from '../library/resolve';
 
@@ -22,8 +23,15 @@ export interface TaskView {
   open: boolean;
 }
 
-/** Folgeaufgaben (C2): heute und die Werte der Pflanze aus der Bibliothek. */
-export function followUpsFor(library: ResolvedLibrary, plantRef: string | null): FollowUpOptions {
+/**
+ * Folgeaufgaben (C2): heute, die Werte der Pflanze aus der Bibliothek und die im Arbeitsbereich
+ * abgeschalteten Schritte (0.4, E3).
+ */
+export function followUpsFor(
+  library: ResolvedLibrary,
+  plantRef: string | null,
+  disabled: readonly SequenceStep[] = [],
+): FollowUpOptions {
   const values = plantRef ? library.byRef.get(plantRef)?.values : undefined;
   return {
     today: gardenDate(),
@@ -32,8 +40,12 @@ export function followUpsFor(library: ResolvedLibrary, plantRef: string | null):
           germinationDays: values.germinationDays,
           plantOut: values.plantOut,
           harvest: values.harvest,
+          prickOutDays: values.prickOutDays,
+          plantOutDays: values.plantOutDays,
+          harvestDays: values.harvestDays,
         }
       : null,
+    disabled,
   };
 }
 
@@ -65,6 +77,8 @@ export type CultivationState =
       groupById: ReadonlyMap<string, GroupView>;
       /** Aufgaben ohne gelöschte, nach Termin. */
       tasks: TaskView[];
+      /** Abgeschaltete Schritte der festen Abläufe (0.4, E3). */
+      disabledSequences: readonly SequenceStep[];
     };
 
 /** Anbau des aktiven Arbeitsbereichs, live (auch Änderungen aus dem Abgleich). */
@@ -77,12 +91,13 @@ export function useCultivation(): CultivationState {
     async (repository) => {
       if (!workspaceId) return null;
       const db = repository.db;
-      const [groups, events, tasks] = await Promise.all([
+      const [groups, events, tasks, workspace] = await Promise.all([
         db.cultivationGroups.where('workspaceId').equals(workspaceId).toArray(),
         db.cultivationEvents.where('workspaceId').equals(workspaceId).toArray(),
         db.tasks.where('workspaceId').equals(workspaceId).toArray(),
+        db.workspaces.get(workspaceId),
       ]);
-      return { groups, events, tasks };
+      return { groups, events, tasks, disabledSequences: workspace?.disabledSequences ?? [] };
     },
     `cultivation:${workspaceId ?? 'none'}`,
   );
@@ -90,7 +105,7 @@ export function useCultivation(): CultivationState {
   const view = useMemo(() => {
     if (inventory.status !== 'ready' || garden.status !== 'ready') return null;
     if (data.status !== 'ready' || !data.value) return null;
-    const { groups, events, tasks } = data.value;
+    const { groups, events, tasks, disabledSequences } = data.value;
     const summaries = summarizeGroups(groups, events);
     const active = sortEvents(events.filter((event) => event.deletedAt === null));
     const eventsOf = new Map<string, CultivationEvent[]>();
@@ -133,7 +148,7 @@ export function useCultivation(): CultivationState {
           !group || (group.group.deletedAt === null && group.summary.status !== 'closed');
         return { task, group, area, open: task.status === 'planned' && groupOpen };
       });
-    return { groups: list, groupById, tasks: taskViews };
+    return { groups: list, groupById, tasks: taskViews, disabledSequences };
   }, [inventory, garden, data, locale]);
 
   if (inventory.status === 'error') return inventory;

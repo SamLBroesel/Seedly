@@ -43,6 +43,9 @@ const tomato: PlantTimes = {
   germinationDays: { min: 6, max: 12 },
   plantOut: [5, 6],
   harvest: [7, 8, 9],
+  prickOutDays: null,
+  plantOutDays: null,
+  harvestDays: null,
 };
 const today = '2026-03-01';
 const follow: FollowUpOptions = { today, times: tomato };

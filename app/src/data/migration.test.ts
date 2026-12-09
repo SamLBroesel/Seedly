@@ -6,6 +6,7 @@ import { latestVersion, openDatabase, schemaVersions, type SchemaVersion } from 
 import { initDatabase, type DatabaseState } from './instance';
 import { createCategory } from '../library/actions';
 import { Repository } from './repository';
+import { workspaceSchema } from './model';
 
 // Migrationsrahmen (0.1 Schritt 3) mit einer künstlichen nächsten Version: Sicherung vor jeder
 // Migration, Abbruch rollt zurück, neuere Datenbank wird nicht geöffnet, anderes Fenster lädt neu.
@@ -232,5 +233,22 @@ describe('Migrationsrahmen', () => {
     expect(await db.tasks.count()).toBe(0);
     const [info] = await listSnapshots(name, dexieOptions);
     expect(info).toMatchObject({ fromVersion: 6, toVersion: current, reason: 'before-migration' });
+  });
+
+  it('echte Migration v8 → v9 (Regeln): Pflanzen, Aufgaben und Arbeitsbereiche aus 0.3 bleiben gültig', async () => {
+    const name = nextName();
+    const v8 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 8));
+    const repo = new Repository(v8);
+    const workspace = await repo.createWorkspace('Garten');
+    v8.close();
+
+    const state = await init(name);
+    expect(state).toMatchObject({ status: 'ready', version: current, migratedFrom: 8 });
+    if (state.status !== 'ready') return;
+    const db = state.repository.db;
+    expect(await db.rules.count()).toBe(0);
+    const stored = await db.workspaces.get(workspace.id);
+    expect(stored?.disabledSequences).toBeUndefined();
+    expect(workspaceSchema.parse(stored)).toMatchObject({ name: 'Garten' });
   });
 });

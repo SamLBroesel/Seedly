@@ -77,13 +77,76 @@ function p(
     light: short.l ? [...short.l].map((code) => light[code as keyof typeof light]) : null,
     hardiness: short.hd ? hardiness[short.hd] : null,
     seedViabilityYears: short.v ?? null,
+    prickOutDays: systemTimings[key]?.[0] ?? null,
+    plantOutDays: systemTimings[key]?.[1] ?? null,
+    harvestDays: systemTimings[key]?.[2] ?? null,
   };
 }
+
+/**
+ * Ablaufwerte (0.4, E3) in Tagen: [Pikieren nach der Keimung, Auspflanzen nach dem Pikieren,
+ * erste Ernte bzw. Blüte nach dem Auspflanzen oder – bei Direktsaat – nach der Keimung].
+ * Redaktionelle Richtwerte wie oben; null = keine Angabe (der Ablauf nimmt seine Vorgabe).
+ */
+export const systemTimings: Record<string, [number | null, number | null, number | null]> = {
+  tomato: [14, 35, 60],
+  'sweet-pepper': [21, 42, 70],
+  chili: [21, 42, 80],
+  eggplant: [21, 42, 70],
+  physalis: [14, 35, 90],
+  cucumber: [null, null, 50],
+  zucchini: [null, null, 45],
+  'winter-squash': [null, null, 90],
+  butternut: [null, null, 100],
+  melon: [null, null, 80],
+  'bush-bean': [null, null, 60],
+  'pole-bean': [null, null, 70],
+  'runner-bean': [null, null, 80],
+  'broad-bean': [null, null, 90],
+  pea: [null, null, 70],
+  'white-cabbage': [14, 28, 90],
+  'red-cabbage': [14, 28, 100],
+  'savoy-cabbage': [14, 28, 90],
+  kohlrabi: [14, 21, 50],
+  broccoli: [14, 28, 70],
+  cauliflower: [14, 28, 80],
+  'brussels-sprouts': [14, 28, 120],
+  kale: [null, null, 90],
+  'chinese-cabbage': [null, null, 60],
+  'pak-choi': [null, null, 45],
+  radish: [null, null, 25],
+  'winter-radish': [null, null, 60],
+  turnip: [null, null, 50],
+  rocket: [null, null, 30],
+  carrot: [null, null, 90],
+  beetroot: [null, null, 70],
+  parsnip: [null, null, 120],
+  'root-parsley': [null, null, 110],
+  'black-salsify': [null, null, 150],
+  onion: [null, null, 120],
+  leek: [null, null, 100],
+  lettuce: [10, 21, 45],
+  'lambs-lettuce': [null, null, 60],
+  endive: [null, null, 70],
+  spinach: [null, null, 40],
+  chard: [null, null, 55],
+  'garden-cress': [null, null, 10],
+  'sweet-corn': [null, null, 80],
+  'florence-fennel': [null, null, 70],
+  basil: [14, 28, 40],
+  marjoram: [14, 28, 60],
+  zinnia: [14, 28, 60],
+  cosmos: [14, 28, 70],
+  'french-marigold': [14, 28, 50],
+  snapdragon: [21, 28, 70],
+  'china-aster': [14, 28, 80],
+  sunflower: [null, null, 80],
+};
 
 const veg = 'vegetable';
 
 export const systemLibraryData = {
-  version: '2026.12.1',
+  version: '2026.12.2',
   source: {
     de: 'Seedly-Startbibliothek: redaktionelle Richtwerte für Mitteleuropa',
     en: 'Seedly starter library: editorial guide values for Central Europe',

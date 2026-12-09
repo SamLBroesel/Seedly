@@ -99,6 +99,21 @@ describe('Startbibliothek', () => {
     const names = library.plants.map((plant) => normalizeSearch(plant.names.de));
     expect(new Set(names).size).toBe(names.length);
   });
+
+  it('Ablaufwerte (0.4) nennen nur vorhandene Pflanzen; Pikieren nur bei Vorkultur', async () => {
+    const { systemTimings } = await import('./data');
+    const library = await loadSystemLibrary();
+    const byKey = new Map(library.plants.map((plant) => [plant.key, plant]));
+    for (const [key, [prickOut]] of Object.entries(systemTimings)) {
+      expect(byKey.has(key), key).toBe(true);
+      if (prickOut !== null) expect(byKey.get(key)?.sowIndoors, key).not.toBeNull();
+    }
+    expect(byKey.get('tomato')).toMatchObject({
+      prickOutDays: 14,
+      plantOutDays: 35,
+      harvestDays: 60,
+    });
+  });
 });
 
 describe('Auflösen', () => {

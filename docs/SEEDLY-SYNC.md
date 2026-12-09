@@ -1,16 +1,29 @@
 # Synchronisierung (Entwurf, Phase 0 validiert)
+
 Lokale DB ist Arbeitskopie. Cloud dient Austausch und Sicherung, nicht als transaktionale Datenbank. Keine komplette SQLite-/JSON-Datei bei jeder Änderung überschreiben.
+
 ## Struktur
+
 Seedly/Workspaces/<workspaceId>/workspace.json, Operations/, Snapshots/, Attachments/, Backups/. Normale Drive-Ordner für Freigaben; appDataFolder nicht für gemeinsame Daten. Profil privat getrennt. Ordner-ID statt Name als Identität; Drive erlaubt doppelte Namen.
+
 ## Protokoll
+
 Operation mit operationId, workspaceId, deviceId, actorId, entityType, entityId, action, schemaVersion, timestamp, baseVersion bzw. kausalen Metadaten, payload. Lokale Änderung und Outbox atomar speichern. Unveränderliche Operationspakete hochladen, unbekannte Operationen herunterladen, validieren und idempotent anwenden. Wiederholungen nach Netzfehler dürfen keine Doppelbuchungen erzeugen. Geräteuhren nicht als alleinige Konfliktordnung nutzen. Pagination, Rate Limits, Backoff, abgelaufene Tokens, fehlende Berechtigungen und teilweise Uploads behandeln. Sync bei Start, Rückkehr online, manueller Aktion und aktiver Nutzung; kein garantierter Hintergrundsync.
+
 ## Konflikte
+
 Bestandsbewegungen additiv (100-20+50=130); negativer Bestand bei konkurrierender Entnahme sichtbar klären, keine Buchung verlieren. Tagebuch/Fotos zusammenführen. Verschiedene Felder zusammenführen, gleiches Feld bei konkurrierender Änderung Konflikt anzeigen. Aufgabenabschluss und Folgebuchung deduplizieren. Gartenplan-Geometrie und Löschen-vs-Bearbeiten explizit klären. Persönliche Einstellungen ggf. letzte Änderung nach definierter Ordnung. Berechtigungen durch Drive bestimmt. Löschmarkierungen verhindern Wiederauferstehung.
+
 ## Snapshots und Anhänge
+
 Snapshots enthalten Schema und nachvollziehbaren Operationsstand; neues Gerät lädt Snapshot und fehlende Operationen. Keine automatische Löschung alter Logs bis sichere Kompaktierung und Wiederanbindung lange offline befindlicher Geräte nachgewiesen. Anhänge separat mit Hash/Größe/Typ; fehlende Uploads sichtbar, Wiederaufnahme und Integritätsprüfung. Backup unabhängig von Sync; vollständiger Export mit Manifest, Daten, Anhängen und Version. Import validieren, Vorschau, Konfliktstrategie, atomare Wiederherstellung soweit möglich.
+
 ## Offene Punkte
+
 Geprüft 2026-12-07 (P06): `drive.file` erlaubt keinen Zugriff eines zweiten Kontos auf Dateien in einem freigegebenen Ordner. Drive dient daher zunächst nur dem Personal Cloud Mode (ein Konto, mehrere Geräte); Shared Workspace Mode wird später mit einem anderen Provider (bevorzugt Dropbox) oder Verfahren umgesetzt, kein voller `drive`-Scope. Die Ordnerstruktur oben gilt für den Personal Mode. Entscheidung 2026-12-07: Der Sync-Nachweis in Phase 0 erfolgt zuerst mit Dropbox (App-Ordner); dort sind Konflikterkennung beim Anlegen, bedingtes Überschreiben per Revision und ein Änderungscursor verfügbar (siehe PROTOTYPE-RESULTS.md). Paketgröße, Cursor, Kausalmodell, Snapshot-Koordination, Konflikt-UI und Speichergrenzen im Prototyp bestimmen. Kein Anspruch auf Echtzeit oder starke globale Konsistenz.
+
 ## Stand nach Phase 0 (2026-12-08, im Prototyp umgesetzt und getestet)
+
 - Ablage (Dropbox App-Ordner, Wurzel `/Seedly`): `Workspaces/<ws>/Operations/<deviceId>/<von10>-<bis10>.json` (unveränderliche Pakete, Anlegen ohne Überschreiben, 409 = schon da), `Workspaces/<ws>/snapshot.json` (bedingt per Revision überschrieben), `Workspaces/<ws>/Attachments/<sha256>` (inhaltsadressiert). Kein `workspace.json`, kein `Snapshots/`-Ordner (Abweichung von der Struktur oben).
 - Operation: UUIDv7, `batchId`, `deviceId`, lückenlose `deviceSeq` je Gerät und Arbeitsbereich, HLC, Feld-Basisversionen (`base`), `schemaVersion` mit Anheben alter Nutzlasten. Cursor je fremdem Gerät; Anwenden idempotent (`appliedOps`), in Transaktionen zu 25 Operationen; fehlende Voraussetzungen werden zurückgestellt, ungültige Dateien in Quarantäne (erneute Prüfung nach App-Update).
 - Konfliktregeln (freigegeben): spätere HLC gewinnt je Feld; sichtbare Felder erzeugen Konflikteintrag; Löschen gewinnt gegen Bearbeiten; doppelter Aufgabenabschluss ergibt genau eine Entnahme.
@@ -19,6 +32,11 @@ Geprüft 2026-12-07 (P06): `drive.file` erlaubt keinen Zugriff eines zweiten Kon
 - Wiederholung bei 429/5xx/Netz mit Backoff und Jitter; Sperre über Web Locks; Abgleich nur im sichtbaren Fenster.
 - Sicherung: Datei `.seedly` (eigenes Containerformat), Wiederherstellung als neues Gerät (neue `deviceId`, Cursor für das alte Gerät, nicht übertragene Operationen neu gesendet).
 - Offen: Kompaktierung alter Pakete, Sperre für gleichzeitige Erstanlage, Shared Mode, zweiter Provider (Google Drive) über dieselbe Schnittstelle.
+
+## Stand 0.4 (2026-12-09, Produkt)
+
+Nutzlast-Schema 3. **Regel für neue Felder an bestehenden, änderbaren Entitäten:** optional ohne Standardwert (`.nullable().optional()`), fehlend = nicht angegeben. Kein `.default()`: Der Abgleich leitet für Änderungen ein Teilschema ab (`partial()`), und Zod setzt Standardwerte auch dort ein – eine Teiländerung würde sonst Felder des anderen Geräts überschreiben. Ausnahme: unveränderliche Entitäten (z. B. Bewegungen) und die mitgelieferte Startbibliothek. Automatisch erzeugte Aufgaben (feste Abläufe, Regeln) haben abgeleitete IDs; zwei Geräte erzeugen dieselbe Aufgabe, der Abgleich führt sie zusammen.
+
 ## Stand nach 0.2 (2026-12-08, Produkt)
 
 - Neue Arten laufen ohne Änderung am Verfahren über die Registrierung. Bewegungen sind unveränderlich und additiv: gleichzeitige Entnahmen bleiben beide erhalten (negativer Bestand sichtbar), Storno ist eine Gegenbuchung. Zyklen im Lagerortbaum durch gleichzeitiges Verschieben werden deterministisch an der kleinsten ID aufgelöst; Chargen gelöschter Lagerorte erscheinen beim nächsten aktiven Vorfahren.

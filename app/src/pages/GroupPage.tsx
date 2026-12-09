@@ -347,7 +347,9 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
         state.workspaceId,
         entry.group.id,
         input,
-        followUps ? followUpsFor(state.inventory.library, entry.group.plantRef) : null,
+        followUps
+          ? followUpsFor(state.inventory.library, entry.group.plantRef, state.disabledSequences)
+          : null,
       );
       return fill(t('cultivation.event.added'), { label: t(`event.${kind}`) });
     });
@@ -773,6 +775,7 @@ function GroupTasks({ state, entry }: { state: Ready; entry: GroupView }) {
               view={view}
               workspaceId={state.workspaceId}
               library={state.inventory.library}
+              disabledSequences={state.disabledSequences}
               hideGroup
             />
           ))}
@@ -788,6 +791,7 @@ function GroupTasks({ state, entry }: { state: Ready; entry: GroupView }) {
                 view={view}
                 workspaceId={state.workspaceId}
                 library={state.inventory.library}
+                disabledSequences={state.disabledSequences}
                 hideGroup
               />
             ))}

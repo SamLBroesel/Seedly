@@ -215,7 +215,13 @@ function StartForm({ state }: { state: Ready }) {
           lotAmount: needsAmount ? amount : null,
           note: null,
         },
-        followUps ? followUpsFor(inventory.library, plantRef ?? lot?.lot.plantRef ?? null) : null,
+        followUps
+          ? followUpsFor(
+              inventory.library,
+              plantRef ?? lot?.lot.plantRef ?? null,
+              state.disabledSequences,
+            )
+          : null,
       );
       const name =
         (plantRef && inventory.library.byRef.get(plantRef)?.values.name) ||

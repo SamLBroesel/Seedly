@@ -65,6 +65,10 @@ export function formatField(
       return fill(t('unit.days'), {
         value: formatRange(value as { min: number; max: number }, locale),
       });
+    case 'prickOutDays':
+    case 'plantOutDays':
+    case 'harvestDays':
+      return fill(t('unit.days'), { value: formatNumber(value as number, locale) });
     case 'sowingDepthCm':
       return value === 0
         ? t('field.sowingDepthCm.surface')
@@ -279,8 +283,15 @@ export function FieldInput(props: {
       />
     );
   }
+  const timing = field === 'prickOutDays' || field === 'plantOutDays' || field === 'harvestDays';
   const unit =
-    field === 'sowingDepthCm' ? 'cm' : field === 'seedViabilityYears' ? t('unit.yearsShort') : null;
+    field === 'sowingDepthCm'
+      ? 'cm'
+      : field === 'seedViabilityYears'
+        ? t('unit.yearsShort')
+        : timing
+          ? t('unit.daysShort')
+          : null;
   return (
     <div className="form-field" data-field={field}>
       <label htmlFor={id}>
@@ -290,6 +301,7 @@ export function FieldInput(props: {
       {input}
       {field === 'synonyms' && <span className="muted">{t('field.synonyms.hint')}</span>}
       {field === 'sowingDepthCm' && <span className="muted">{t('field.sowingDepthCm.hint')}</span>}
+      {timing && <span className="muted">{t(`field.${field}.hint`)}</span>}
       {extras}
     </div>
   );

@@ -118,6 +118,12 @@ Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederher
 
 **Teil C – neu in 0.4** (wird je Schritt ergänzt)
 
+21. **Ablaufwerte** (Bestand → Pflanzen → Tomate): Die Pflanze zeigt „Pikieren nach 14 Tage“, „Auspflanzen nach 35 Tage“, „Erste Ernte nach 60 Tage“. „Pikieren nach“ auf 10 ändern. Bei einer neuen Tomaten-Vorkultur steht nach dem Erledigen der Keimkontrolle „Pikieren“ 10 Tage nach der Keimung.
+22. **Feste Abläufe abschalten** (Kalender → Reiter „Regeln“): „Keimkontrolle nach der Aussaat“ abhaken. Eine neue Vorkultur legt dann gleich „Pikieren“ an statt der Keimkontrolle. Wieder einschalten. Das zweite Gerät zeigt nach dem Abgleich dieselbe Einstellung.
+23. **Eigene Regel:** „Neue Regel“: Auspflanzen, alle Anbaugruppen, Aufgabe Gießen, regelmäßig, erstmals nach 0 Tagen, alle 3 Tage, bis Ernte. Eine Gruppe mit „Jungpflanzen setzen“ anlegen: Unter der Gruppe stehen die Gießtermine der nächsten 14 Tage. Heute „Gießen“ erledigen: Nur der heutige Termin ist erledigt, die späteren bleiben offen.
+24. **Testlauf und Ausschalten:** Die Regel bearbeiten, im Testlauf die Gruppe wählen: Er zeigt dieselben Termine und speichert nichts. „Ausschalten“: Die offenen Gießtermine verschwinden; „Einschalten“ legt sie wieder an.
+25. **Zwei Geräte:** Beide Geräte haben die Regel und sind online. Nach dem Abgleich erscheinen die Gießtermine auf beiden genau einmal.
+
 ## Freigabe
 
 Offen. Nach dem Gerätetest am Ende von 0.4: Befunde beheben oder als Vorschlag aufnehmen, dann Freigabe von 0.2, 0.3 und 0.4 durch den Auftraggeber.

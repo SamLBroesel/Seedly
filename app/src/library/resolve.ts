@@ -180,7 +180,7 @@ function fromOwn(plant: Plant, parent: ResolvedPlant | null): ResolvedPlant {
   const origins: ResolvedPlant['origins'] = {};
   for (const field of plantFieldNames) {
     const own = plant[field];
-    if (own !== null) {
+    if (own !== null && own !== undefined) {
       set(values, field, own);
       origins[field] = 'own';
     } else if (parent && !notInherited.includes(field) && parent.values[field] !== null) {

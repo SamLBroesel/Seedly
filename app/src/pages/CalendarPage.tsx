@@ -17,6 +17,7 @@ import {
 import { taskKinds, type TaskKind } from '../tasks/model';
 import { addDays } from '../tasks/sequences';
 import { Heading, useT } from '../ui';
+import { CalendarTabs } from './CalendarTabs';
 import { LocationSelect } from './InventoryFields';
 import { TaskItem } from './TaskItem';
 import { useAction } from './useAction';
@@ -32,6 +33,7 @@ export function CalendarPage() {
   const state = useCultivation();
   return (
     <>
+      <CalendarTabs current="calendar" />
       <section className="card">
         <Heading>{t('calendar.heading')}</Heading>
         <p className="muted">{t('calendar.intro')}</p>
@@ -117,6 +119,7 @@ function TaskList({ state, tasks, testId }: { state: Ready; tasks: TaskView[]; t
           view={view}
           workspaceId={state.workspaceId}
           library={state.inventory.library}
+          disabledSequences={state.disabledSequences}
         />
       ))}
     </ul>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { sequenceSteps } from '../tasks/sequences';
 
 // Kernmodell des Produkts (0.1). Operationsformat aus Phase 0 übernommen (SEEDLY-SYNC „Stand nach
 // Phase 0“); Fachentitäten kommen ab 0.2 über die Registrierung in entities.ts hinzu.
@@ -7,8 +8,11 @@ import { z } from 'zod';
  * Schema der Nutzlasten neuer Operationen. Ältere Operationen werden beim Anwenden angehoben.
  * 2 (0.3): Bewegungen mit Ereignisbezug; ältere Geräte stellen solche Operationen in Quarantäne,
  * statt das Feld beim Anwenden stillschweigend zu verlieren.
+ * 3 (0.4): Ablaufwerte an Pflanzen, abgeschaltete Ablaufschritte am Arbeitsbereich, Aufgaben aus
+ * Regeln (Herkunft „rule“, Regelbezug). Neue Felder sind optional statt mit Standardwert (siehe
+ * library/model.ts, `laterPlantFields`).
  */
-export const payloadSchemaVersion = 2 as const;
+export const payloadSchemaVersion = 3 as const;
 
 export const idSchema = z.uuid();
 export const timestampSchema = z.number().int().nonnegative();
@@ -17,6 +21,8 @@ export const nameSchema = z.string().trim().min(1).max(200);
 export const workspaceSchema = z.object({
   id: idSchema,
   name: nameSchema,
+  /** Abgeschaltete Schritte der festen Abläufe (0.4, E3); fehlt = alle an. */
+  disabledSequences: z.array(z.enum(sequenceSteps)).max(sequenceSteps.length).optional(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });

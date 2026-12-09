@@ -51,6 +51,11 @@ export const plantFieldShapes = {
   harvest: months,
   germinationTempC: range(45),
   germinationDays: range(365),
+  /** Ablaufwerte (0.4, E3): Pikieren nach der Keimung, Auspflanzen nach dem Pikieren, erste Ernte
+   * nach dem Auspflanzen bzw. nach der Keimung bei Direktsaat – jeweils in Tagen. */
+  prickOutDays: z.number().int().min(0).max(120),
+  plantOutDays: z.number().int().min(0).max(365),
+  harvestDays: z.number().int().min(0).max(730),
   sowingDepthCm: z.number().min(0).max(50),
   spacingCm: z.object({
     row: z.number().min(0).max(1000).nullable(),
@@ -68,9 +73,26 @@ export type PlantFieldValues = {
   [K in PlantFieldName]: z.output<(typeof plantFieldShapes)[K]> | null;
 };
 
+/**
+ * Felder, die nach 0.2 hinzukamen (Nutzlast-Schema 3). In gespeicherten eigenen Pflanzen dürfen
+ * sie fehlen (= null). Bewusst ohne `.default(null)`: Der Abgleich leitet aus dem Schema ein
+ * Teilschema für Änderungen ab, und Zod setzt Standardwerte auch dort ein – eine Änderung des
+ * Namens würde sonst die Ablaufwerte des anderen Geräts mit null überschreiben.
+ */
+export const laterPlantFields = ['prickOutDays', 'plantOutDays', 'harvestDays'] as const;
+type LaterPlantField = (typeof laterPlantFields)[number];
+type EarlyPlantField = Exclude<PlantFieldName, LaterPlantField>;
+
 const nullableFields = Object.fromEntries(
-  plantFieldNames.map((name) => [name, plantFieldShapes[name].nullable()]),
-) as { [K in PlantFieldName]: z.ZodNullable<(typeof plantFieldShapes)[K]> };
+  plantFieldNames.map((name) => [
+    name,
+    (laterPlantFields as readonly string[]).includes(name)
+      ? plantFieldShapes[name].nullable().optional()
+      : plantFieldShapes[name].nullable(),
+  ]),
+) as { [K in EarlyPlantField]: z.ZodNullable<(typeof plantFieldShapes)[K]> } & {
+  [K in LaterPlantField]: z.ZodOptional<z.ZodNullable<(typeof plantFieldShapes)[K]>>;
+};
 
 const optionalFields = Object.fromEntries(
   plantFieldNames.map((name) => [name, plantFieldShapes[name].nullable().optional()]),

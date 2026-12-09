@@ -16,6 +16,7 @@ import { LotPage } from './pages/LotPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlantPage } from './pages/PlantPage';
 import { PlantsPage } from './pages/PlantsPage';
+import { RulesPage } from './pages/RulesPage';
 import { SearchPage } from './pages/SearchPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { ShoppingPage } from './pages/ShoppingPage';
@@ -27,6 +28,7 @@ import { useDeviceSettings } from './settings';
 import { resolveTheme } from './theme';
 import { TranslateContext, useT, type Translate } from './ui';
 import { useWorkspaces } from './workspace';
+import { useRuleRunner } from './rules/useRuleRunner';
 
 /**
  * Hauptbereiche (D6: nur vorhandene; 0.3 Entscheidung C1: höchstens vier, Pflanzen und Bestand
@@ -46,6 +48,7 @@ const sectionOf: Record<PageName | 'plant' | 'lot' | 'group', PageName> = {
   garden: 'garden',
   areas: 'garden',
   calendar: 'calendar',
+  rules: 'calendar',
   group: 'garden',
   plants: 'inventory',
   plant: 'inventory',
@@ -69,6 +72,7 @@ export function App() {
 
   const t: Translate = (key) => translate(settings.locale, key);
   useFirstWorkspace(translate(settings.locale, 'workspaces.defaultName'));
+  useRuleRunner();
 
   useEffect(() => {
     document.documentElement.lang = settings.locale;
@@ -238,6 +242,8 @@ function Page({ route }: { route: Route }) {
       return <GardenPage />;
     case 'calendar':
       return <CalendarPage />;
+    case 'rules':
+      return <RulesPage />;
     case 'group':
       return <GroupPage groupId={route.id} />;
     case 'shopping':

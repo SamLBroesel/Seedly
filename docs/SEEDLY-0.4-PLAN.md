@@ -36,6 +36,8 @@ Status: **Freigegeben (E1–E4 entschieden 2026-12-09, jeweils wie vorgeschlagen
 - Seite „Regeln“ (Kalender → Reiter „Regeln“): Liste, Formular, Testlauf an einer Gruppe (zeigt, was entstünde, ohne zu speichern).
 - **Akzeptanz:** Unit-Tests: Vererbung Art → Sorte, Regeln nach Ereignis, Wiederholung bis Ende, Ausführungsschlüssel auf zwei Geräten, Regeländerung wirkt nur künftig, keine Schleifen (Regeln erzeugen Aufgaben, keine Ereignisse); Migration; E2E offline; axe.
 
+- **Umsetzung (2026-12-09):** Schema v9 (`rules`), Nutzlast-Schema 3; Ablaufwerte in der Bibliothek, Regeln als Reiter „Regeln“ im Kalender (`#/kalender/regeln`), Regelausführung beim Start und bei Änderungen. Details in DECISIONS; Gerätetest-Punkte 21–25 in RESULTS-0.3.
+
 ### Schritt 2 – Anbauplanung
 
 - Schema v10: Planeintrag (E1, E6, E7) mit Saison, Pflanze, Zielanzahl, Aussaatart, geplantem Termin, Fläche, gewählter Charge, Faktoren, Status, Verweis auf die gestartete Gruppe.

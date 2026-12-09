@@ -9,6 +9,7 @@ import { hrefForGroup } from '../router';
 import { useDeviceSettings } from '../settings';
 import { completeTask, setTaskSkipped, updateTask } from '../tasks/actions';
 import { timingOf } from '../tasks/calendar';
+import type { SequenceStep } from '../tasks/sequences';
 import { useT } from '../ui';
 import { useAction } from './useAction';
 
@@ -29,10 +30,12 @@ export function TaskItem(props: {
   view: TaskView;
   workspaceId: string;
   library: ResolvedLibrary;
+  /** Abgeschaltete Schritte der festen Abläufe. */
+  disabledSequences: readonly SequenceStep[];
   /** Gruppe nicht verlinken (auf der Seite der Gruppe). */
   hideGroup?: boolean;
 }) {
-  const { view, workspaceId, library } = props;
+  const { view, workspaceId, library, disabledSequences } = props;
   const { task } = view;
   const t = useT();
   const [{ locale }] = useDeviceSettings();
@@ -62,7 +65,7 @@ export function TaskItem(props: {
         workspaceId,
         task.id,
         { occurredOn: date, count: withCount ? parsed : null },
-        followUpsFor(library, view.group?.group.plantRef ?? null),
+        followUpsFor(library, view.group?.group.plantRef ?? null, disabledSequences),
       );
       return fill(t('tasks.completed'), { name });
     });

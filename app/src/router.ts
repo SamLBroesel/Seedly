@@ -15,6 +15,7 @@ export type Route =
   | { name: 'garden' }
   | { name: 'areas' }
   | { name: 'calendar' }
+  | { name: 'rules' }
   /** Anbaugruppe (ID). */
   | { name: 'group'; id: string }
   /** Charge des Bestands (ID). */
@@ -37,6 +38,7 @@ const paths: Record<PageName, string> = {
   garden: '/garten',
   areas: '/garten/flaechen',
   calendar: '/kalender',
+  rules: '/kalender/regeln',
 };
 
 const plantPrefix = '/pflanzen/';

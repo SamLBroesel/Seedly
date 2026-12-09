@@ -20,11 +20,14 @@ const pages = [
   './#/garten',
   './#/garten/flaechen',
   './#/kalender',
+  './#/kalender/regeln',
   './#/gibt-es-nicht',
 ];
 
 for (const theme of ['light', 'dark'] as const) {
   test(`keine WCAG-AA-Verstöße (${theme})`, async ({ page }) => {
+    // Viele Seiten mit axe: unter Last (zwei Browser parallel) reichen 30 s nicht.
+    test.setTimeout(120_000);
     await page.emulateMedia({ colorScheme: theme });
     for (const path of pages) {
       await page.goto(path);
@@ -74,6 +77,7 @@ test('Bedienelemente sind mindestens 44 px hoch (Touch-Ziele)', async ({ page })
     './#/garten',
     './#/garten/flaechen',
     './#/kalender',
+    './#/kalender/regeln',
   ]) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();

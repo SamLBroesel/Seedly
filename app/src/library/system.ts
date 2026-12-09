@@ -4,6 +4,7 @@ import {
   plantFieldShapes,
   systemCategories,
   systemKeySchema,
+  laterPlantFields,
   type PlantFieldName,
   type PlantFieldValues,
 } from './model';
@@ -20,7 +21,14 @@ type NeutralField = Exclude<PlantFieldName, 'name' | 'synonyms' | 'note'>;
 const neutralShapes = Object.fromEntries(
   Object.entries(plantFieldShapes)
     .filter(([name]) => !['name', 'synonyms', 'note'].includes(name))
-    .map(([name, shape]) => [name, shape.nullable()]),
+    .map(([name, shape]) => [
+      name,
+      // Später hinzugekommene Felder dürfen in einer Startliste fehlen (Standard null; hier
+      // unbedenklich, die Startliste wird nie als Teiländerung abgeglichen).
+      (laterPlantFields as readonly string[]).includes(name)
+        ? (shape as z.ZodType).nullable().default(null)
+        : shape.nullable(),
+    ]),
 ) as { [K in NeutralField]: z.ZodNullable<(typeof plantFieldShapes)[K]> };
 
 export const systemPlantSchema = z.object({

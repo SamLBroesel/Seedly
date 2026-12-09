@@ -17,6 +17,7 @@ import {
 import { cultivationEventSchema, cultivationGroupSchema } from '../cultivation/model';
 import { gardenAreaSchema } from '../garden/model';
 import { taskSchema } from '../tasks/model';
+import { ruleFieldNames, ruleSchema } from '../rules/model';
 import { attachmentSchema } from '../photos/model';
 import { workspaceSchema } from './model';
 
@@ -184,6 +185,16 @@ export const entityDefinitions = {
     table: 'tasks',
     schema: taskSchema,
     conflictFields: ['title', 'due', 'status'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // 0.4 Schritt 1: eigene Regeln (Schema v9). Erzeugte Aufgaben tragen Regel und Version.
+  rule: {
+    type: 'rule',
+    table: 'rules',
+    schema: ruleSchema,
+    conflictFields: ruleFieldNames,
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

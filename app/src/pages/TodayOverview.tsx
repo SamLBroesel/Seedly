@@ -62,6 +62,7 @@ export function TodayOverview() {
                 view={view}
                 workspaceId={ready.workspaceId}
                 library={ready.inventory.library}
+                disabledSequences={ready.disabledSequences}
               />
             ))}
           </ul>
