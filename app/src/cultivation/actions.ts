@@ -1,3 +1,4 @@
+import { derivedId } from '../data/hash';
 import { uuidv7 } from '../data/ids';
 import { DomainError, type MutationContext, type Repository } from '../data/repository';
 import {
@@ -57,15 +58,26 @@ const text = (value: string | null | undefined) =>
 
 export interface EventIds {
   eventId: string;
+  /** Buchung aus der Charge, aus dem Ereignis abgeleitet (0.4: keine Doppelbuchung). */
+  movementId: string;
   plan: TaskPlan | null;
 }
 
-/** Vor der Transaktion: ID des Ereignisses und der möglichen Folgeaufgabe (WebCrypto). */
+/** Abgeleitete ID der Buchung eines Ereignisses. */
+export function eventMovementId(eventId: string): Promise<string> {
+  return derivedId(`seedly-event-movement:${eventId}`);
+}
+
+/** Vor der Transaktion: IDs des Ereignisses, seiner Buchung und der Folgeaufgabe (WebCrypto). */
 export async function prepareEvent(
   followUps: FollowUpOptions | null,
   eventId: string = uuidv7(),
 ): Promise<EventIds> {
-  return { eventId, plan: { followUpId: await followUpTaskId(eventId), followUps } };
+  return {
+    eventId,
+    movementId: await eventMovementId(eventId),
+    plan: { followUpId: await followUpTaskId(eventId), followUps },
+  };
 }
 
 /**
@@ -78,49 +90,67 @@ export async function startCultivation(
   input: StartInput,
   followUps: FollowUpOptions | null = null,
 ): Promise<CultivationGroup> {
-  const label = text(input.label);
   const ids = await prepareEvent(followUps);
-  return repository.mutate(async (ctx) => {
-    if (input.areaId !== null) await activeArea(repository, workspaceId, input.areaId);
-    const lot = input.lotId ? await activeLot(repository, workspaceId, input.lotId) : null;
-    // Ohne eigene Angabe gilt die Pflanze (oder Bezeichnung) der Charge.
-    const plantRef = input.plantRef ?? lot?.plantRef ?? null;
-    const name = label ?? (plantRef === null ? (lot?.label ?? null) : null);
-    if (plantRef === null && name === null) {
-      throw new DomainError('invalid', 'Pflanze oder Bezeichnung fehlt');
-    }
-    const group = await ctx.create('cultivationGroup', workspaceId, {
-      id: ctx.newId(),
-      workspaceId,
-      plantRef,
-      label: name,
-      areaId: input.areaId,
-      originLotId: lot?.id ?? null,
-      parentGroupId: null,
-      note: text(input.note),
-      deletedAt: null,
-    });
-    checkGroup(group);
-    if (input.start !== 'planned') {
-      await addEventIn(
-        ctx,
-        repository,
-        workspaceId,
-        group,
-        {
-          kind: input.start,
-          occurredOn: input.occurredOn,
-          count: input.count,
-          approximate: input.approximate,
-          areaId: input.start === 'plant-out' ? input.areaId : null,
-          lotId: lot?.id ?? null,
-          lotAmount: input.lotAmount,
-        },
-        ids,
-      );
-    }
-    return group;
+  return repository.mutate((ctx) =>
+    startCultivationIn(ctx, repository, workspaceId, input, ids, ctx.newId()),
+  );
+}
+
+/**
+ * Innerhalb einer Transaktion: Gruppe mit vorgegebener ID anlegen (0.4: aus einer Planung mit
+ * abgeleiteter ID, damit zwei Geräte dieselbe Gruppe anlegen). Gibt es die Gruppe schon, wird
+ * sie zurückgegeben, ohne etwas zu ändern.
+ */
+export async function startCultivationIn(
+  ctx: MutationContext,
+  repository: Repository,
+  workspaceId: string,
+  input: StartInput,
+  ids: EventIds,
+  groupId: string,
+): Promise<CultivationGroup> {
+  const existing = await repository.db.cultivationGroups.get(groupId);
+  if (existing) return existing;
+  const label = text(input.label);
+  if (input.areaId !== null) await activeArea(repository, workspaceId, input.areaId);
+  const lot = input.lotId ? await activeLot(repository, workspaceId, input.lotId) : null;
+  // Ohne eigene Angabe gilt die Pflanze (oder Bezeichnung) der Charge.
+  const plantRef = input.plantRef ?? lot?.plantRef ?? null;
+  const name = label ?? (plantRef === null ? (lot?.label ?? null) : null);
+  if (plantRef === null && name === null) {
+    throw new DomainError('invalid', 'Pflanze oder Bezeichnung fehlt');
+  }
+  const group = await ctx.create('cultivationGroup', workspaceId, {
+    id: groupId,
+    workspaceId,
+    plantRef,
+    label: name,
+    areaId: input.areaId,
+    originLotId: lot?.id ?? null,
+    parentGroupId: null,
+    note: text(input.note),
+    deletedAt: null,
   });
+  checkGroup(group);
+  if (input.start !== 'planned') {
+    await addEventIn(
+      ctx,
+      repository,
+      workspaceId,
+      group,
+      {
+        kind: input.start,
+        occurredOn: input.occurredOn,
+        count: input.count,
+        approximate: input.approximate,
+        areaId: input.start === 'plant-out' ? input.areaId : null,
+        lotId: lot?.id ?? null,
+        lotAmount: input.lotAmount,
+      },
+      ids,
+    );
+  }
+  return group;
 }
 
 export async function updateGroup(
@@ -232,6 +262,7 @@ async function addEventIn(
       approximate: input.approximate ?? false,
       occurredOn: event.occurredOn,
       eventId: event.id,
+      id: ids.movementId,
     });
   }
   if (areaId !== null && areaId !== group.areaId) {

@@ -35,7 +35,7 @@ Geprüft 2026-12-07 (P06): `drive.file` erlaubt keinen Zugriff eines zweiten Kon
 
 ## Stand 0.4 (2026-12-09, Produkt)
 
-Nutzlast-Schema 3. **Regel für neue Felder an bestehenden, änderbaren Entitäten:** optional ohne Standardwert (`.nullable().optional()`), fehlend = nicht angegeben. Kein `.default()`: Der Abgleich leitet für Änderungen ein Teilschema ab (`partial()`), und Zod setzt Standardwerte auch dort ein – eine Teiländerung würde sonst Felder des anderen Geräts überschreiben. Ausnahme: unveränderliche Entitäten (z. B. Bewegungen) und die mitgelieferte Startbibliothek. Automatisch erzeugte Aufgaben (feste Abläufe, Regeln) haben abgeleitete IDs; zwei Geräte erzeugen dieselbe Aufgabe, der Abgleich führt sie zusammen.
+Nutzlast-Schema 4 (3 mit Schritt 1, 4 mit Schritt 2). **Unveränderliche Entitäten mit derselben ID** (abgeleitete IDs, z. B. die Buchung eines Anbau-Ereignisses): Weichen die Fassungen zweier Geräte ab, gewinnt auf allen Geräten die später angelegte, bei Gleichstand die nach Inhalt größere; gleiche Fassungen bleiben unberührt. **Regel für neue Felder an bestehenden, änderbaren Entitäten:** optional ohne Standardwert (`.nullable().optional()`), fehlend = nicht angegeben. Kein `.default()`: Der Abgleich leitet für Änderungen ein Teilschema ab (`partial()`), und Zod setzt Standardwerte auch dort ein – eine Teiländerung würde sonst Felder des anderen Geräts überschreiben. Ausnahme: unveränderliche Entitäten (z. B. Bewegungen) und die mitgelieferte Startbibliothek. Automatisch erzeugte Aufgaben (feste Abläufe, Regeln) haben abgeleitete IDs; zwei Geräte erzeugen dieselbe Aufgabe, der Abgleich führt sie zusammen.
 
 ## Stand nach 0.2 (2026-12-08, Produkt)
 

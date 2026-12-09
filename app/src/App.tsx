@@ -16,6 +16,7 @@ import { LotPage } from './pages/LotPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlantPage } from './pages/PlantPage';
 import { PlantsPage } from './pages/PlantsPage';
+import { PlanningPage } from './pages/PlanningPage';
 import { RulesPage } from './pages/RulesPage';
 import { SearchPage } from './pages/SearchPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -47,6 +48,7 @@ const sectionOf: Record<PageName | 'plant' | 'lot' | 'group', PageName> = {
   home: 'home',
   garden: 'garden',
   areas: 'garden',
+  planning: 'garden',
   calendar: 'calendar',
   rules: 'calendar',
   group: 'garden',
@@ -240,6 +242,8 @@ function Page({ route }: { route: Route }) {
       return <CultivationPage />;
     case 'areas':
       return <GardenPage />;
+    case 'planning':
+      return <PlanningPage />;
     case 'calendar':
       return <CalendarPage />;
     case 'rules':

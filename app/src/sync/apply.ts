@@ -55,6 +55,26 @@ type EntityRecord = Record<string, unknown> & { id: string };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Inhalt mit sortierten Schlüsseln (gleicher Inhalt = gleicher Text auf allen Geräten). */
+function canonicalJson(value: Record<string, unknown>): string {
+  return JSON.stringify(
+    Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))),
+  );
+}
+
+/** Deterministische Wahl zwischen zwei Fassungen einer unveränderlichen Entität. */
+export function immutableWins(
+  incoming: Record<string, unknown>,
+  existing: Record<string, unknown>,
+): boolean {
+  const a = canonicalJson(incoming);
+  const b = canonicalJson(existing);
+  if (a === b) return false;
+  const timeA = typeof incoming.createdAt === 'number' ? incoming.createdAt : 0;
+  const timeB = typeof existing.createdAt === 'number' ? existing.createdAt : 0;
+  return timeA !== timeB ? timeA > timeB : a > b;
+}
+
 /**
  * Wendet eine normalisierte fremde Operation an. `deferred`, wenn eine Voraussetzung fehlt
  * (Arbeitsbereich oder Anlage der Entität noch nicht angekommen); der nächste Lauf versucht erneut.
@@ -113,8 +133,14 @@ export async function applyOperation(
       await saveVersions();
       return { outcome: 'applied', conflicts };
     }
-    // Unveränderliche Entitäten sind mit derselben ID immer gleich.
-    if (definition.immutable) return { outcome: 'applied', conflicts };
+    // Unveränderliche Entitäten mit derselben ID: in der Regel gleich (z. B. Storno mit
+    // abgeleiteter ID). Legen zwei Geräte dieselbe abgeleitete Buchung mit verschiedenen Angaben
+    // an (0.4: dieselbe Planaufgabe auf zwei Geräten mit anderer Anzahl erledigt), gilt auf allen
+    // Geräten dieselbe Fassung: die später angelegte, bei Gleichstand die nach Inhalt größere.
+    if (definition.immutable) {
+      if (immutableWins(op.payload, existing)) await table.put(op.payload as EntityRecord);
+      return { outcome: 'applied', conflicts };
+    }
     // Bereits vorhanden (z. B. aus Snapshot): wie Änderung ohne Konfliktprüfung behandeln.
   }
 

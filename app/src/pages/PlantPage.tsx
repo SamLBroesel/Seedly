@@ -19,7 +19,7 @@ import {
 import { systemKeyOf, type ResolvedLibrary, type ResolvedPlant } from '../library/resolve';
 import { systemFields, type SystemLibrary } from '../library/system';
 import { useLibrary } from '../library/useLibrary';
-import { hrefFor, hrefForPlant } from '../router';
+import { hrefFor, hrefForPlant, hrefForPlanning, hrefForSowing } from '../router';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
 import { FieldInput, PlantFacts } from './PlantFields';
@@ -165,6 +165,14 @@ function PlantDetail(props: {
                   {t('plant.edit')}
                 </button>
               </div>
+            )}
+            {/* 0.4 (E9): von der Pflanze aus aussäen oder planen */}
+            {!plant.deleted && (
+              <p data-testid="plant-links">
+                <a href={hrefForSowing({ plantRef: plant.ref })}>{t('plant.sow')}</a>
+                {' · '}
+                <a href={hrefForPlanning(plant.ref)}>{t('plant.plan')}</a>
+              </p>
             )}
           </>
         )}

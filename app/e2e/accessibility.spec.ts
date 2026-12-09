@@ -19,6 +19,7 @@ const pages = [
   './#/suche',
   './#/garten',
   './#/garten/flaechen',
+  './#/garten/planung',
   './#/kalender',
   './#/kalender/regeln',
   './#/gibt-es-nicht',
@@ -76,6 +77,7 @@ test('Bedienelemente sind mindestens 44 px hoch (Touch-Ziele)', async ({ page })
     './#/bestand/einkauf',
     './#/garten',
     './#/garten/flaechen',
+    './#/garten/planung',
     './#/kalender',
     './#/kalender/regeln',
   ]) {

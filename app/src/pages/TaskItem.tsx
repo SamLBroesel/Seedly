@@ -17,8 +17,10 @@ type T = ReturnType<typeof useT>;
 
 /** Anzeigename: eigener Titel, sonst Art und Gruppe. */
 export function taskName(view: TaskView, t: T): string {
-  if (view.task.title) return view.task.title;
   const kind = t(`taskKind.${view.task.kind}`);
+  // Planaufgaben tragen den Pflanzennamen als Titel: Art davor („Vorkultur – Tomate“).
+  if (view.task.title && view.task.origin === 'plan') return `${kind} – ${view.task.title}`;
+  if (view.task.title) return view.task.title;
   return view.group ? `${kind} – ${view.group.name}` : kind;
 }
 
@@ -42,13 +44,15 @@ export function TaskItem(props: {
   const ids = { date: useId(), count: useId(), due: useId() };
   const [mode, setMode] = useState<'view' | 'done' | 'move'>('view');
   const [date, setDate] = useState(gardenDate());
-  const [count, setCount] = useState('');
+  // Planaufgabe: Anzahl aus dem Bedarf vorbelegt (E1).
+  const [count, setCount] = useState(() => (view.plan ? String(view.plan.need.needed) : ''));
   const [due, setDue] = useState(task.due);
   const action = useAction();
   const name = taskName(view, t);
   const today = gardenDate();
   const timing = timingOf(task, today);
-  const withCount = view.group !== null && countKinds.has(task.kind);
+  const withCount =
+    (view.group !== null && countKinds.has(task.kind)) || (view.plan !== null && !view.group);
 
   const complete = async (event: FormEvent) => {
     event.preventDefault();
@@ -65,7 +69,11 @@ export function TaskItem(props: {
         workspaceId,
         task.id,
         { occurredOn: date, count: withCount ? parsed : null },
-        followUpsFor(library, view.group?.group.plantRef ?? null, disabledSequences),
+        followUpsFor(
+          library,
+          view.group?.group.plantRef ?? view.plan?.entry.plantRef ?? null,
+          disabledSequences,
+        ),
       );
       return fill(t('tasks.completed'), { name });
     });
@@ -117,7 +125,18 @@ export function TaskItem(props: {
         {window}
         {view.area && ` · ${view.area.path.join(' / ')}`}
         {task.origin === 'sequence' && ` · ${t('tasks.origin.sequence')}`}
+        {task.origin === 'rule' && ` · ${t('tasks.origin.rule')}`}
+        {task.origin === 'plan' && ` · ${t('tasks.origin.plan')}`}
       </span>
+      {view.plan && task.status === 'planned' && (
+        <span className="muted" data-testid="task-plan-need">
+          {fill(t(view.plan.need.unit === 'seed' ? 'plan.need.seeds' : 'plan.need.plants'), {
+            count: String(view.plan.need.needed),
+          })}
+          {view.plan.need.missing > 0 &&
+            ` · ${fill(t('plan.need.missing'), { count: String(view.plan.need.missing) })}`}
+        </span>
+      )}
       {!props.hideGroup && view.group && (
         <span>
           <a href={hrefForGroup(view.group.group.id)}>{view.group.name}</a>

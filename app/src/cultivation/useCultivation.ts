@@ -10,6 +10,9 @@ import type { CultivationEvent, CultivationGroup } from './model';
 import type { Task } from '../tasks/model';
 import type { FollowUpOptions } from '../tasks/rules';
 import type { SequenceStep } from '../tasks/sequences';
+import type { PlanEntry } from '../planning/model';
+import { needOf, type LotInfo, type Need } from '../planning/need';
+import { lotInfosOf } from '../planning/lots';
 import { gardenDate } from '../inventory/actions';
 import type { ResolvedLibrary } from '../library/resolve';
 
@@ -21,6 +24,8 @@ export interface TaskView {
   area: AreaNode | null;
   /** Offen und sichtbar: geplant, Gruppe weder gelöscht noch abgeschlossen. */
   open: boolean;
+  /** Aufgabe aus der Anbauplanung: Eintrag und Bedarf (0.4, E1). */
+  plan: { entry: PlanEntry; need: Need } | null;
 }
 
 /**
@@ -79,6 +84,10 @@ export type CultivationState =
       tasks: TaskView[];
       /** Abgeschaltete Schritte der festen Abläufe (0.4, E3). */
       disabledSequences: readonly SequenceStep[];
+      /** Planeinträge aller Saisons ohne gelöschte (0.4, E1). */
+      plans: PlanEntry[];
+      /** Chargen für die Bedarfsrechnung (auch gelöschte, für Verweise). */
+      lotInfos: LotInfo[];
     };
 
 /** Anbau des aktiven Arbeitsbereichs, live (auch Änderungen aus dem Abgleich). */
@@ -91,13 +100,20 @@ export function useCultivation(): CultivationState {
     async (repository) => {
       if (!workspaceId) return null;
       const db = repository.db;
-      const [groups, events, tasks, workspace] = await Promise.all([
+      const [groups, events, tasks, workspace, plans] = await Promise.all([
         db.cultivationGroups.where('workspaceId').equals(workspaceId).toArray(),
         db.cultivationEvents.where('workspaceId').equals(workspaceId).toArray(),
         db.tasks.where('workspaceId').equals(workspaceId).toArray(),
         db.workspaces.get(workspaceId),
+        db.planEntries.where('workspaceId').equals(workspaceId).toArray(),
       ]);
-      return { groups, events, tasks, disabledSequences: workspace?.disabledSequences ?? [] };
+      return {
+        groups,
+        events,
+        tasks,
+        plans,
+        disabledSequences: workspace?.disabledSequences ?? [],
+      };
     },
     `cultivation:${workspaceId ?? 'none'}`,
   );
@@ -107,6 +123,9 @@ export function useCultivation(): CultivationState {
     if (data.status !== 'ready' || !data.value) return null;
     const { groups, events, tasks, disabledSequences } = data.value;
     const summaries = summarizeGroups(groups, events);
+    const lotInfos = lotInfosOf(inventory.lotById.values(), groups, summaries);
+    const plans = data.value.plans.filter((entry) => entry.deletedAt === null);
+    const planById = new Map(plans.map((entry) => [entry.id, entry]));
     const active = sortEvents(events.filter((event) => event.deletedAt === null));
     const eventsOf = new Map<string, CultivationEvent[]>();
     for (const event of active) {
@@ -146,9 +165,16 @@ export function useCultivation(): CultivationState {
         const area = group ? group.area : effectiveNode(task.areaId, garden.areas, garden.tree);
         const groupOpen =
           !group || (group.group.deletedAt === null && group.summary.status !== 'closed');
-        return { task, group, area, open: task.status === 'planned' && groupOpen };
+        const entry = task.planEntryId ? planById.get(task.planEntryId) : undefined;
+        return {
+          task,
+          group,
+          area,
+          open: task.status === 'planned' && groupOpen,
+          plan: entry ? { entry, need: needOf(entry, lotInfos) } : null,
+        };
       });
-    return { groups: list, groupById, tasks: taskViews, disabledSequences };
+    return { groups: list, groupById, tasks: taskViews, disabledSequences, plans, lotInfos };
   }, [inventory, garden, data, locale]);
 
   if (inventory.status === 'error') return inventory;

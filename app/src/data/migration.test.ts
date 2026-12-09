@@ -251,4 +251,22 @@ describe('Migrationsrahmen', () => {
     expect(stored?.disabledSequences).toBeUndefined();
     expect(workspaceSchema.parse(stored)).toMatchObject({ name: 'Garten' });
   });
+
+  it('echte Migration v9 → v10 (Planung): Aufgaben aus 0.3/0.4 bleiben gültig, keine Planeinträge', async () => {
+    const name = nextName();
+    const v9 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 9));
+    const repo = new Repository(v9);
+    const workspace = await repo.createWorkspace('Garten');
+    v9.close();
+
+    const state = await init(name);
+    expect(state).toMatchObject({ status: 'ready', version: current, migratedFrom: 9 });
+    if (state.status !== 'ready') return;
+    const db = state.repository.db;
+    expect(await db.planEntries.count()).toBe(0);
+    expect(await db.planEntries.where('season').equals(2027).count()).toBe(0);
+    expect(workspaceSchema.parse(await db.workspaces.get(workspace.id))).toMatchObject({
+      name: 'Garten',
+    });
+  });
 });

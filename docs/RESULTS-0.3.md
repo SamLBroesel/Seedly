@@ -123,6 +123,11 @@ Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederher
 23. **Eigene Regel:** „Neue Regel“: Auspflanzen, alle Anbaugruppen, Aufgabe Gießen, regelmäßig, erstmals nach 0 Tagen, alle 3 Tage, bis Ernte. Eine Gruppe mit „Jungpflanzen setzen“ anlegen: Unter der Gruppe stehen die Gießtermine der nächsten 14 Tage. Heute „Gießen“ erledigen: Nur der heutige Termin ist erledigt, die späteren bleiben offen.
 24. **Testlauf und Ausschalten:** Die Regel bearbeiten, im Testlauf die Gruppe wählen: Er zeigt dieselben Termine und speichert nichts. „Ausschalten“: Die offenen Gießtermine verschwinden; „Einschalten“ legt sie wieder an.
 25. **Zwei Geräte:** Beide Geräte haben die Regel und sind online. Nach dem Abgleich erscheinen die Gießtermine auf beiden genau einmal.
+26. **Von der Pflanze aus planen** (Bestand → Pflanzen → Tomate → „Anbau planen“): Die Seite „Planung“ (Garten → Reiter „Planung“) öffnet das Formular mit Tomate. 10 Pflanzen, Vorkultur, Termin heute, Charge mit 10 Korn wählen. Unter dem Formular steht „Saatgut: 22 Korn (Keimquote 70 % angenommen, Anwuchs 80 %, Reserve 20 %) · fehlen 12“. „Planen“.
+27. **Bedarf und Einkaufsliste:** Unter „Bedarf und Bestand“ steht Tomate mit „fehlen 12“. „Auf die Einkaufsliste“: Bestand → Einkauf zeigt Tomate mit „ca. 12 Korn“. Mit einem Keimtest an der Charge (z. B. 9 von 10) sinkt der Bedarf beim nächsten Öffnen auf 17.
+28. **Planaufgabe erledigen:** Kalender → „Heute“ zeigt „Vorkultur – Tomate · aus Planung“ mit dem Bedarf. „Erledigen“: Die Anzahl ist mit 22 vorbelegt; 8 eintragen und speichern. In der Planung steht der Eintrag auf „begonnen“ mit Link zur neuen Anbaugruppe; die Charge hat eine Entnahme von 8; die Keimkontrolle erscheint wie gewohnt.
+29. **Nächstes Jahr:** „In Saison … übernehmen“ → „Ja, übernehmen“. Unter „Nächste Saison“ steht der Eintrag wieder als „geplant“ mit Termin ein Jahr später. Ein zweites Übernehmen meldet 0 Einträge. Einen Eintrag „Verwerfen“: Die Aufgabe ist übersprungen; „Wieder planen“ holt sie zurück.
+30. **Zwei Geräte:** Einen Plan auf Gerät A anlegen, abgleichen; dieselbe Planaufgabe auf beiden Geräten offline mit verschiedener Anzahl erledigen, dann beide online abgleichen. Es gibt genau eine Anbaugruppe, ein Ereignis und eine Entnahme aus der Charge, auf beiden Geräten mit derselben Anzahl.
 
 ## Freigabe
 

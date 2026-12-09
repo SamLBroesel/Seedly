@@ -11,8 +11,9 @@ import { sequenceSteps } from '../tasks/sequences';
  * 3 (0.4): Ablaufwerte an Pflanzen, abgeschaltete Ablaufschritte am Arbeitsbereich, Aufgaben aus
  * Regeln (Herkunft „rule“, Regelbezug). Neue Felder sind optional statt mit Standardwert (siehe
  * library/model.ts, `laterPlantFields`).
+ * 4 (0.4 Schritt 2): Aufgaben aus der Anbauplanung (Herkunft „plan“, Planbezug), Planeinträge.
  */
-export const payloadSchemaVersion = 3 as const;
+export const payloadSchemaVersion = 4 as const;
 
 export const idSchema = z.uuid();
 export const timestampSchema = z.number().int().nonnegative();

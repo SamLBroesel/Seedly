@@ -227,6 +227,12 @@ export interface BookingInput {
   note?: string | null;
   /** Buchung aus einem Anbauereignis (Aussaat, 0.3). */
   eventId?: string | null;
+  /**
+   * Vorgegebene (abgeleitete) ID, z. B. aus dem Ereignis: Erfassen zwei Geräte dasselbe Ereignis,
+   * entsteht genau eine Buchung (Bewegungen sind unveränderlich, eine zweite Anlage wird beim
+   * Abgleich ignoriert). Lokal schon vorhanden: keine zweite Buchung.
+   */
+  id?: string;
 }
 
 export async function bookMovement(
@@ -237,8 +243,12 @@ export async function bookMovement(
 ): Promise<Movement> {
   return repository.mutate(async (ctx) => {
     const lot = await activeLot(repository, workspaceId, lotId);
+    if (input.id) {
+      const existing = await repository.db.movements.get(input.id);
+      if (existing) return existing;
+    }
     return ctx.create('movement', workspaceId, {
-      id: ctx.newId(),
+      id: input.id ?? ctx.newId(),
       workspaceId,
       lotId,
       kind: input.kind,

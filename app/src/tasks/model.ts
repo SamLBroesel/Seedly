@@ -19,10 +19,10 @@ export const taskStatuses = ['planned', 'done', 'skipped'] as const;
 export type TaskStatus = (typeof taskStatuses)[number];
 
 /**
- * Herkunft: von Hand, aus einem festen Ablauf (C2) oder aus einer eigenen Regel (0.4, E3).
- * Empfehlungen (C3) sind keine Aufgaben.
+ * Herkunft: von Hand, aus einem festen Ablauf (C2), aus einer eigenen Regel (0.4, E3) oder aus
+ * der Anbauplanung (0.4, E1). Empfehlungen (C3) sind keine Aufgaben.
  */
-export const taskOrigins = ['manual', 'sequence', 'rule'] as const;
+export const taskOrigins = ['manual', 'sequence', 'rule', 'plan'] as const;
 export type TaskOrigin = (typeof taskOrigins)[number];
 
 const optionalText = (max: number) => z.string().trim().min(1).max(max).nullable();
@@ -49,6 +49,8 @@ export const taskSchema = z.object({
   /** Regel und Regelversion, aus der die Aufgabe entstand (0.4; optional, fehlt bei älteren). */
   ruleId: idSchema.nullable().optional(),
   ruleVersion: z.number().int().min(1).nullable().optional(),
+  /** Planeintrag, aus dem die Aufgabe entstand (0.4 Schritt 2; optional). */
+  planEntryId: idSchema.nullable().optional(),
   note: optionalText(2000),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,

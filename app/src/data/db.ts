@@ -10,6 +10,7 @@ import type {
 import type { CultivationEvent, CultivationGroup } from '../cultivation/model';
 import type { Task } from '../tasks/model';
 import type { Rule } from '../rules/model';
+import type { PlanEntry } from '../planning/model';
 import type { GardenArea } from '../garden/model';
 import type { Plant, PlantCategory, PlantOverride } from '../library/model';
 import type { Attachment, StoredBlob, Transfer } from '../photos/model';
@@ -119,6 +120,7 @@ export type SeedlyDatabase = Dexie & {
   cultivationEvents: EntityTable<CultivationEvent, 'id'>;
   tasks: EntityTable<Task, 'id'>;
   rules: EntityTable<Rule, 'id'>;
+  planEntries: EntityTable<PlanEntry, 'id'>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -228,6 +230,13 @@ export const schemaVersions: readonly SchemaVersion[] = [
     version: 9,
     stores: {
       rules: 'id, workspaceId',
+    },
+  },
+  /** 0.4 Schritt 2: Anbauplanung (E1); Aufgaben erhalten optional den Planbezug. */
+  {
+    version: 10,
+    stores: {
+      planEntries: 'id, workspaceId, season',
     },
   },
 ];

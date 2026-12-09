@@ -44,6 +44,7 @@ Status: **Freigegeben (E1–E4 entschieden 2026-12-09, jeweils wie vorgeschlagen
 - Bedarfsrechnung gegen den Bestand, „Fehlendes auf die Einkaufsliste“; Aufgabe „Aussaat“ (Herkunft Plan, abgeleitete ID); Erledigen startet die Gruppe mit Charge und Anzahl aus dem Plan, Buchung wie in 0.3.
 - Seite „Planung“ (Garten → Reiter „Planung“) je Saison: Einträge nach Monat, Bedarf und Bestand je Pflanze, „in nächstes Jahr übernehmen“; Knöpfe „Aussäen“/„Planen“ auf der Pflanzenseite (E9).
 - **Akzeptanz:** Unit-Tests der Bedarfsrechnung (Keimquote aus Test, tatsächlicher Aussaat, Hersteller, Vorgabe; Einheiten ohne Stück), Plan → Aufgabe → Gruppe einmalig auch auf zwei Geräten, Übernahme ins nächste Jahr; Migration; E2E; axe.
+- **Umsetzung (2026-12-09):** Schema v10 (`planEntries`), Nutzlast-Schema 4; Reiter „Planung“ im Garten (`#/garten/planung`). Abweichung: keine Hersteller-Keimquote (Feld fehlt an der Charge). Abgleich: gleiche abgeleitete ID unveränderlicher Entitäten mit verschiedenem Inhalt führt jetzt auf allen Geräten zur selben Fassung. Details in DECISIONS; Gerätetest-Punkte 26–30 in RESULTS-0.3.
 
 ### Schritt 3 – Einzelpflanzen
 

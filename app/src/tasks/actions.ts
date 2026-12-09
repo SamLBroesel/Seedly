@@ -4,6 +4,7 @@ import { DomainError, type Repository } from '../data/repository';
 import { gardenDateSchema } from '../inventory/model';
 import { taskSchema, type Task, type TaskKind } from './model';
 import { taskEventId, type FollowUpOptions } from './rules';
+import { planGroupId, startFromPlanIn } from '../planning/actions';
 
 // Schreibaktionen der Aufgaben (0.3 Schritt 3, C9).
 
@@ -173,9 +174,35 @@ export async function completeTask(
 ): Promise<Task> {
   const occurredOn = checkDate(input.occurredOn) as string;
   const ids = await prepareEvent(followUps, await taskEventId(id));
+  const pre = await repository.db.tasks.get(id);
+  const groupForPlan = pre?.origin === 'plan' ? await planGroupId(id) : null;
   return repository.mutate(async (ctx) => {
     const task = await activeTask(repository, workspaceId, id);
     if (task.status === 'done') return task;
+    // Planaufgabe (0.4, E1): Erledigen startet die Anbaugruppe aus dem Plan.
+    if (task.origin === 'plan' && task.planEntryId && groupForPlan) {
+      const group = await startFromPlanIn(
+        ctx,
+        repository,
+        workspaceId,
+        task.planEntryId,
+        {
+          occurredOn,
+          count: input.count ?? null,
+          approximate: input.approximate ?? false,
+          note: input.note ?? null,
+        },
+        ids,
+        groupForPlan,
+      );
+      await ctx.update('task', workspaceId, id, {
+        status: 'done',
+        groupId: group?.id ?? null,
+        eventId: group ? ids.eventId : null,
+        completedOn: occurredOn,
+      });
+      return activeTask(repository, workspaceId, id);
+    }
     const group = task.groupId ? await repository.db.cultivationGroups.get(task.groupId) : null;
     const withEvent =
       group &&

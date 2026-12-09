@@ -18,6 +18,7 @@ import { cultivationEventSchema, cultivationGroupSchema } from '../cultivation/m
 import { gardenAreaSchema } from '../garden/model';
 import { taskSchema } from '../tasks/model';
 import { ruleFieldNames, ruleSchema } from '../rules/model';
+import { planEntryConflictFields, planEntrySchema } from '../planning/model';
 import { attachmentSchema } from '../photos/model';
 import { workspaceSchema } from './model';
 
@@ -195,6 +196,16 @@ export const entityDefinitions = {
     table: 'rules',
     schema: ruleSchema,
     conflictFields: ruleFieldNames,
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // 0.4 Schritt 2: Anbauplanung (Schema v10).
+  planEntry: {
+    type: 'planEntry',
+    table: 'planEntries',
+    schema: planEntrySchema,
+    conflictFields: planEntryConflictFields,
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',
