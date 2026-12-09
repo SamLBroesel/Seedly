@@ -2,7 +2,7 @@
 
 Stand: 2026-12-08. Grundlage: [SEEDLY-0.3-PLAN.md](SEEDLY-0.3-PLAN.md). Ergebnis je Schritt: offen / bestanden / fehlgeschlagen. Gerätetests führt der Auftraggeber durch (Android-Smartphone und -Tablet mit Chrome, PC mit Windows/Chrome, GitHub Pages unter `samlbroesel.github.io/Seedly/`). Keine Zugangsdaten in Nachweisen. Einzelheiten zu jeder Umsetzung: [SEEDLY-DECISIONS.md](SEEDLY-DECISIONS.md).
 
-**Freigabe 0.2 und 0.3: offen** (nach dem gemeinsamen Gerätetest unten; er enthält Gerätetest B aus [RESULTS-0.2.md](RESULTS-0.2.md)).
+**Freigabe 0.2 und 0.3: offen** (nach dem gemeinsamen Gerätetest unten; er enthält Gerätetest B aus [RESULTS-0.2.md](RESULTS-0.2.md)). **Der Gerätetest ist auf das Ende von 0.4 verschoben** (Auftraggeber 2026-12-09: „ich möchte am Ende testen“); die Checkliste unten wird mit jedem Schritt von 0.4 um Teil C ergänzt.
 
 ## Schritte
 
@@ -86,9 +86,9 @@ Vorschläge für später (keine Voraussetzung für die Freigabe, **[E]** = brauc
 4. Zusammenführen aufgeteilter Gruppen (F03, „als Entwurf“) und Mehrfachernte mit Summen je Saison.
 5. Seiten nachladen (Code-Splitting): Die Hauptdatei wächst (+90 KB); noch kein Engpass.
 
-## Gemeinsamer Gerätetest (Meilenstein 0.2 + 0.3)
+## Gemeinsamer Gerätetest (Meilenstein 0.2 + 0.3 + 0.4)
 
-Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederherstellen einer Sicherung auf einem weiteren Gerät oder in einem anderen Chrome-Profil. Bitte je Punkt „ok“ oder den Befund melden; bei Fehlern Einstellungen → Diagnose → „Bericht kopieren“ (enthält keine Zugangsdaten). Punkte 1–11 entsprechen Gerätetest B aus 0.2, angepasst an die neue Navigation.
+Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederherstellen einer Sicherung auf einem weiteren Gerät oder in einem anderen Chrome-Profil. Bitte je Punkt „ok“ oder den Befund melden; bei Fehlern Einstellungen → Diagnose → „Bericht kopieren“ (enthält keine Zugangsdaten). Punkte 1–11 entsprechen Gerätetest B aus 0.2, angepasst an die neue Navigation; Teil C (ab Punkt 21) kommt aus 0.4 ([Plan](SEEDLY-0.4-PLAN.md)). Die Versionsangabe in Punkt 1 lautet dann `0.4.0`, die Sicherung „… → v“ nennt das letzte Schema.
 
 **Teil A – aus 0.2**
 
@@ -116,6 +116,8 @@ Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederher
 19. **Zwei Geräte:** Auf beiden Geräten offline dieselbe offene Aufgabe erledigen, dann online. Nach dem Abgleich gibt es genau ein Ereignis und eine Folgeaufgabe, auf beiden Geräten gleich.
 20. **Gefühlte Geschwindigkeit:** Anbau, Gruppe und Kalender auf dem Smartphone flüssig genug? (Bezug zu Vorschlag 1.)
 
+**Teil C – neu in 0.4** (wird je Schritt ergänzt)
+
 ## Freigabe
 
-Offen. Nach dem Gerätetest: Befunde beheben oder als Vorschlag aufnehmen, dann Freigabe von 0.2 und 0.3 durch den Auftraggeber.
+Offen. Nach dem Gerätetest am Ende von 0.4: Befunde beheben oder als Vorschlag aufnehmen, dann Freigabe von 0.2, 0.3 und 0.4 durch den Auftraggeber.

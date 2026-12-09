@@ -46,9 +46,19 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 
 ## Stand 0.3 (Plan: `docs/SEEDLY-0.3-PLAN.md`)
 
-| Schritt | Inhalt                                                                                                              | Status                               |
-| ------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| 1       | Gärten und Flächen (Schema v6), Navigation Übersicht · Garten · Bestand mit Reitern, Einstellungen in der Kopfzeile | automatisiert grün                   |
-| 2       | Anbaugruppen und Ereignisse, Aussaat bucht Bestand (Schema v7)                                                      | automatisiert grün                   |
-| 3       | Aufgaben, Kalender, Aussaatempfehlungen (Schema v8)                                                                 | automatisiert grün                   |
-| 4       | Abschluss 0.3: Leistungsmessung, `docs/RESULTS-0.3.md`, Version 0.3.0; gemeinsamer Gerätetest (inkl. B aus 0.2)     | automatisiert grün, Gerätetest offen |
+| Schritt | Inhalt                                                                                                              | Status                                      |
+| ------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 1       | Gärten und Flächen (Schema v6), Navigation Übersicht · Garten · Bestand mit Reitern, Einstellungen in der Kopfzeile | automatisiert grün                          |
+| 2       | Anbaugruppen und Ereignisse, Aussaat bucht Bestand (Schema v7)                                                      | automatisiert grün                          |
+| 3       | Aufgaben, Kalender, Aussaatempfehlungen (Schema v8)                                                                 | automatisiert grün                          |
+| 4       | Abschluss 0.3: Leistungsmessung, `docs/RESULTS-0.3.md`, Version 0.3.0; gemeinsamer Gerätetest (inkl. B aus 0.2)     | automatisiert grün, Gerätetest mit Ende 0.4 |
+
+## Stand 0.4 (Plan: `docs/SEEDLY-0.4-PLAN.md`)
+
+| Schritt | Inhalt                                            | Status |
+| ------- | ------------------------------------------------- | ------ |
+| 1       | Ablaufwerte je Pflanze, eigene Regeln (Schema v9) | offen  |
+| 2       | Anbauplanung mit Saatgutbedarf (Schema v10)       | offen  |
+| 3       | Einzelpflanzen (Schema v11)                       | offen  |
+| 4       | Etiketten mit QR-Code                             | offen  |
+| 5       | Abschluss 0.4, gemeinsamer Gerätetest 0.2–0.4     | offen  |
