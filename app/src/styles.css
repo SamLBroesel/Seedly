@@ -30,9 +30,9 @@ body {
 .app-background {
   position: fixed;
   inset: auto 0 0;
-  z-index: 0;
+  z-index: -1; /* hinter dem Inhalt (liegt im Stacking-Context von #root) */
   width: 100%;
-  height: min(47vw, 45vh);
+  height: min(47vw, 28vh); /* SVG wird horizontal gestreckt, Hügel werden nie abgeschnitten */
   pointer-events: none;
 }
 
