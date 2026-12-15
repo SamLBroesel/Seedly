@@ -9,7 +9,12 @@ Seedly ist eine local-first Garten-PWA. GitHub Pages ist die einzige vorausgeset
 - Branding-Assets wiederverwenden; tatsächliche Dateipfade prüfen. Keine neuen Markenfarben ohne Abstimmung.
 
 ## Tickets (GitHub-Issues)
-- Ein Issue mit Label `claude` oder `@claude` (`.github/workflows/claude.yml`) ist der Auftrag, die Änderung auf einem eigenen Branch zu committen, zu pushen und einen Pull Request zu öffnen. Niemals direkt auf `main` pushen und nicht selbst mergen – das Mergen (und damit die Veröffentlichung) entscheidet der Auftraggeber.
+- Ein Issue mit Label `claude` oder `@claude` (`.github/workflows/claude.yml`) ist der Auftrag, die Änderung auf einem eigenen Branch zu committen, zu pushen, selbst den Pull Request anzulegen und Auto-Merge einzuschalten.
+- Vor dem Commit `npm --prefix app run typecheck`, `… lint`, `… format:check`, `… test` und `… build`. Nicht grün → nicht committen, sondern im Issue sagen, was fehlt.
+- Nur Fertiges committen. Rückfragen, offene Entscheidungen und Vorschläge gehören als Kommentar ins Issue, nicht als Commit (ein Commit wird nach grüner CI automatisch veröffentlicht).
+- `gh pr create --base main --title "<Titel des Issues>" --body "Closes #<Nummer> …"` (Text: was sich für den Nutzer ändert, was von Hand zu prüfen ist, am Ende „🤖 Generated with [Claude Code](https://claude.com/claude-code)“), danach `gh pr merge <Nummer> --auto --squash --delete-branch`. Gibt es für den Branch schon einen offenen Pull Request (`gh pr list --head <Branch>`), nur weitere Commits pushen.
+- Niemals direkt auf `main` pushen und nie ohne `--auto` mergen. GitHub mergt erst, wenn die Prüfungen aus `.github/workflows/pages.yml` grün sind (inklusive E2E-Tests); der Merge veröffentlicht.
+- Im Abschlusskommentar im Issue kurz sagen, was sich ändert, was von Hand zu prüfen ist, und den Link zum Pull Request nennen.
 - Das Produkt liegt in `app/`. Befehle von der Repository-Wurzel aus mit `npm --prefix app run …` ausführen (typecheck, test, lint, format, build); nur diese sind im Workflow freigegeben.
 
 ## Dokumente

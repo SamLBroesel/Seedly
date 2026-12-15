@@ -1,7 +1,13 @@
-# Änderungswünsche über GitHub-Issues: Claude setzt sie auf einem eigenen Branch um,
-# öffnet einen Pull Request und antwortet im Issue. Nie direkt auf main.
+# Änderungswünsche über GitHub-Issues: Claude setzt sie auf einem eigenen Branch um und antwortet im Issue.
+# Nie direkt auf main.
 # Startet, wenn ein Issue das Label „claude“ bekommt oder ein Issue, Kommentar oder Review „@claude“ enthält.
-# Erst das Mergen des Pull Requests nach main veröffentlicht über pages.yml.
+# Hat Claude Commits für ein Issue gepusht, legt es selbst den Pull Request („Closes #…“) an und schaltet
+# Auto-Merge ein (siehe CLAUDE.md): GitHub mergt, sobald die Prüfungen aus pages.yml grün sind, und der Merge
+# nach main veröffentlicht über pages.yml. Das muss Claude während seines Laufs tun: Nur dort gilt das Token der
+# Claude-App (die Action widerruft es am Ende), und anders als mit dem GITHUB_TOKEN des Workflows startet
+# dessen Pull Request die Prüfungen und dessen Merge die Veröffentlichung.
+# Einmalig in den Repository-Einstellungen nötig: „Allow auto-merge“ und eine Branch-Regel für main, die die
+# Prüfungen „app“ und „prototype“ verlangt (sonst würde Auto-Merge sofort ohne Tests mergen).
 #
 # Wer darf: der Repository-Inhaber und die GitHub-Logins in der Repository-Variable CLAUDE_USERS
 # (Settings → Secrets and variables → Actions → Variables), als JSON-Liste: ["alice","bob"].
@@ -67,10 +73,33 @@ jobs:
       - run: npm ci
         working-directory: app
       - uses: anthropics/claude-code-action@v1
+        id: claude
         with:
           # Eines der beiden Repository-Secrets setzen: CLAUDE_CODE_OAUTH_TOKEN (Claude-Abo,
           # erzeugt mit `claude setup-token`) oder ANTHROPIC_API_KEY (Abrechnung nach Verbrauch).
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           label_trigger: claude
-          claude_args: '--allowedTools "Bash(npm --prefix app run typecheck),Bash(npm --prefix app run test),Bash(npm --prefix app run lint),Bash(npm --prefix app run format),Bash(npm --prefix app run format:check),Bash(npm --prefix app run build)"'
+          claude_args: '--allowedTools "Bash(npm --prefix app run typecheck),Bash(npm --prefix app run test),Bash(npm --prefix app run lint),Bash(npm --prefix app run format),Bash(npm --prefix app run format:check),Bash(npm --prefix app run build),Bash(gh pr create:*),Bash(gh pr merge:*),Bash(gh pr list:*)"'
+
+      # Nur Kontrolle (Lesezugriff genügt): Hat Claude für seine Commits den Pull Request angelegt?
+      - name: Pull Request prüfen
+        if: >-
+          steps.claude.outputs.branch_name != '' &&
+          (github.event_name == 'issues' ||
+            (github.event_name == 'issue_comment' && !github.event.issue.pull_request))
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.claude.outputs.branch_name }}
+        run: |
+          set -euo pipefail
+          if ! git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
+            echo "Branch $BRANCH wurde nicht gepusht (Rückfrage im Issue oder keine Änderung)."
+            exit 0
+          fi
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state all --json url --jq '.[0].url // ""')
+          if [ -z "$pr" ]; then
+            echo "::warning::Claude hat $BRANCH gepusht, aber keinen Pull Request angelegt. Bitte über den Link im Issue öffnen."
+          else
+            echo "Pull Request: $pr"
+          fi
