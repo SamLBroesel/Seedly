@@ -14,7 +14,11 @@ import {
   stockRuleSchema,
   storageLocationSchema,
 } from '../inventory/model';
-import { cultivationEventSchema, cultivationGroupSchema } from '../cultivation/model';
+import {
+  cultivationEventSchema,
+  cultivationGroupSchema,
+  individualPlantSchema,
+} from '../cultivation/model';
 import { gardenAreaSchema } from '../garden/model';
 import { taskSchema } from '../tasks/model';
 import { ruleFieldNames, ruleSchema } from '../rules/model';
@@ -206,6 +210,17 @@ export const entityDefinitions = {
     table: 'planEntries',
     schema: planEntrySchema,
     conflictFields: planEntryConflictFields,
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // 0.4 Schritt 3: Einzelpflanzen (Schema v11). IDs aus Gruppe und Nummer abgeleitet: Legen zwei
+  // Geräte dieselben Pflanzen an, führt der Abgleich sie zusammen.
+  individualPlant: {
+    type: 'individualPlant',
+    table: 'individualPlants',
+    schema: individualPlantSchema,
+    conflictFields: ['name', 'areaId', 'groupId'],
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

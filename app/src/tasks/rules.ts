@@ -1,4 +1,4 @@
-import type { CultivationEvent, CultivationGroup } from '../cultivation/model';
+import { isGroupEvent, type CultivationEvent, type CultivationGroup } from '../cultivation/model';
 import { derivedId } from '../data/hash';
 import type { MutationContext, Repository } from '../data/repository';
 import { followUpOf, type PlantTimes, type SequenceStep } from './sequences';
@@ -75,10 +75,10 @@ export async function applyTaskRules(
   }
   if (!plan?.followUps) return;
   const { today, times, disabled = [] } = plan.followUps;
-  const groupEvents = await repository.db.cultivationEvents
-    .where('groupId')
-    .equals(group.id)
-    .toArray();
+  // Ereignisse einzelner Pflanzen (0.4, E2) bestimmen den Ablauf der Gruppe nicht.
+  const groupEvents = (
+    await repository.db.cultivationEvents.where('groupId').equals(group.id).toArray()
+  ).filter(isGroupEvent);
   const next = followUpOf(event, groupEvents, times, disabled);
   if (!next || (next.latest ?? next.due) < today) return;
   open = await openTasksOfGroup(repository, workspaceId, group.id);

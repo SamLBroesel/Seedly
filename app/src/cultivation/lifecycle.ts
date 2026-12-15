@@ -1,4 +1,10 @@
-import type { CultivationEvent, CultivationGroup, EventKind } from './model';
+import {
+  isGroupEvent,
+  type CultivationEvent,
+  type CultivationGroup,
+  type EventKind,
+  type IndividualPlant,
+} from './model';
 
 // Rechenlogik des Anbaus: Status, Anzahl und tatsächliche Keimquote nur aus Ereignissen.
 // Reihenfolgeunabhängig, damit jedes Gerät nach dem Abgleich dasselbe zeigt.
@@ -46,6 +52,59 @@ export interface GroupSummary {
   /** Erstes Ereignis (Beginn), letztes Ereignis. */
   startedOn: string | null;
   last: CultivationEvent | null;
+  /** Einzeln geführt (0.4, E2): Pflanzen der Gruppe nach Status; null = nicht einzeln geführt. */
+  plants: { alive: number; lost: number; closed: number } | null;
+}
+
+export type PlantStatus = 'alive' | 'lost' | 'closed';
+
+export interface PlantState {
+  status: PlantStatus;
+  /** Datum des Verlusts bzw. Abschlusses. */
+  since: string | null;
+}
+
+/**
+ * Status jeder Einzelpflanze aus Ereignissen: verloren mit einem Verlust, der sie nennt;
+ * abgeschlossen mit einem Abschluss, der sie nennt, oder mit dem Abschluss ihrer Gruppe.
+ * Löscht man das Ereignis, lebt die Pflanze wieder (keine gespeicherten Zustände).
+ */
+export function plantStates(
+  plants: readonly IndividualPlant[],
+  events: readonly CultivationEvent[],
+): Map<string, PlantState> {
+  const lost = new Map<string, string>();
+  const closed = new Map<string, string>();
+  const groupClosed = new Map<string, string>();
+  const first = (map: Map<string, string>, key: string, date: string) => {
+    const current = map.get(key);
+    if (current === undefined || date < current) map.set(key, date);
+  };
+  for (const event of events) {
+    if (event.deletedAt !== null) continue;
+    if (event.kind !== 'loss' && event.kind !== 'close') continue;
+    if (isGroupEvent(event)) {
+      if (event.kind === 'close') first(groupClosed, event.groupId, event.occurredOn);
+      continue;
+    }
+    for (const id of event.plantIds ?? []) {
+      first(event.kind === 'loss' ? lost : closed, id, event.occurredOn);
+    }
+  }
+  const result = new Map<string, PlantState>();
+  for (const plant of plants) {
+    const lostOn = lost.get(plant.id);
+    const closedOn = closed.get(plant.id) ?? groupClosed.get(plant.groupId);
+    result.set(
+      plant.id,
+      lostOn !== undefined
+        ? { status: 'lost', since: lostOn }
+        : closedOn !== undefined
+          ? { status: 'closed', since: closedOn }
+          : { status: 'alive', since: null },
+    );
+  }
+  return result;
 }
 
 const sumOf = (events: readonly CultivationEvent[]) => {
@@ -55,16 +114,30 @@ const sumOf = (events: readonly CultivationEvent[]) => {
 
 /**
  * Zusammenfassung aller Gruppen eines Arbeitsbereichs. Eine aufgeteilte Gruppe ohne eigene
- * Lebenslauf-Ereignisse übernimmt den Status ihrer Herkunftsgruppe.
+ * Lebenslauf-Ereignisse übernimmt den Status ihrer Herkunftsgruppe. Status und Anzahl rechnen nur
+ * mit Ereignissen der ganzen Gruppe; bei einzeln geführten Gruppen (0.4, E2) ist die Anzahl die
+ * der lebenden Pflanzen.
  */
 export function summarizeGroups(
   groups: readonly CultivationGroup[],
   events: readonly CultivationEvent[],
+  individuals: readonly IndividualPlant[] = [],
 ): Map<string, GroupSummary> {
-  const active = events.filter((event) => event.deletedAt === null);
+  const all = sortEvents(events.filter((event) => event.deletedAt === null));
+  const active = all.filter(isGroupEvent);
+  const plants = individuals.filter((plant) => plant.deletedAt === null);
+  const states = plantStates(plants, all);
+  const plantsOf = new Map<string, { alive: number; lost: number; closed: number }>();
+  for (const plant of plants) {
+    const counts = plantsOf.get(plant.groupId) ?? { alive: 0, lost: 0, closed: 0 };
+    counts[states.get(plant.id)?.status ?? 'alive'] += 1;
+    plantsOf.set(plant.groupId, counts);
+  }
+  const anyOf = new Map<string, CultivationEvent[]>();
+  for (const event of all) anyOf.set(event.groupId, [...(anyOf.get(event.groupId) ?? []), event]);
   const own = new Map<string, CultivationEvent[]>();
   const incoming = new Map<string, CultivationEvent[]>();
-  for (const event of sortEvents(active)) {
+  for (const event of active) {
     own.set(event.groupId, [...(own.get(event.groupId) ?? []), event]);
     if (event.kind === 'split' && event.targetGroupId) {
       incoming.set(event.targetGroupId, [...(incoming.get(event.targetGroupId) ?? []), event]);
@@ -104,15 +177,21 @@ export function summarizeGroups(
     const counted = [...list, ...(incoming.get(group.id) ?? [])].filter(
       (event) => event.count !== null,
     );
+    const individual = plantsOf.get(group.id) ?? null;
+    const any = anyOf.get(group.id) ?? [];
     result.set(group.id, {
       status: statusOf(group.id),
-      count:
-        base === null && added === null ? null : Math.max(0, (base ?? 0) + (added ?? 0) - removed),
-      approximate: counted.some((event) => event.approximate),
+      count: individual
+        ? individual.alive
+        : base === null && added === null
+          ? null
+          : Math.max(0, (base ?? 0) + (added ?? 0) - removed),
+      approximate: !individual && counted.some((event) => event.approximate),
       sown,
       germinated,
-      startedOn: list[0]?.occurredOn ?? null,
-      last: list.at(-1) ?? null,
+      startedOn: any[0]?.occurredOn ?? null,
+      last: any.at(-1) ?? null,
+      plants: individual,
     });
   }
   return result;

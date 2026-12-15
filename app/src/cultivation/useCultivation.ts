@@ -5,8 +5,14 @@ import { useGarden, type AreaNode, type AreaTree } from '../garden/useGarden';
 import type { GardenArea } from '../garden/model';
 import { useInventory, type InventoryState } from '../inventory/useInventory';
 import { useDeviceSettings } from '../settings';
-import { sortEvents, summarizeGroups, type GroupSummary } from './lifecycle';
-import type { CultivationEvent, CultivationGroup } from './model';
+import {
+  plantStates,
+  sortEvents,
+  summarizeGroups,
+  type GroupSummary,
+  type PlantState,
+} from './lifecycle';
+import type { CultivationEvent, CultivationGroup, IndividualPlant } from './model';
 import type { Task } from '../tasks/model';
 import type { FollowUpOptions } from '../tasks/rules';
 import type { SequenceStep } from '../tasks/sequences';
@@ -54,6 +60,16 @@ export function followUpsFor(
   };
 }
 
+/** Einzelpflanze (0.4, E2). */
+export interface PlantView {
+  plant: IndividualPlant;
+  state: PlantState;
+  /** Wirksame Fläche: die eigene, sonst die der Gruppe. */
+  area: AreaNode | null;
+  /** Ereignisse mit Bezug auf diese Pflanze (aus allen Gruppen), chronologisch. */
+  events: CultivationEvent[];
+}
+
 export interface GroupView {
   group: CultivationGroup;
   /** Anzeigename: Pflanze und/oder eigene Bezeichnung. */
@@ -63,6 +79,8 @@ export interface GroupView {
   area: AreaNode | null;
   /** Ereignisse chronologisch, ohne gelöschte. */
   events: CultivationEvent[];
+  /** Einzelpflanzen ohne gelöschte, nach Nummer; leer = nicht einzeln geführt. */
+  plants: PlantView[];
 }
 
 type InventoryReady = Extract<InventoryState, { status: 'ready' }>;
@@ -80,6 +98,8 @@ export type CultivationState =
       groups: GroupView[];
       /** Alle Gruppen einschließlich gelöschter. */
       groupById: ReadonlyMap<string, GroupView>;
+      /** Einzelpflanzen einschließlich gelöschter (0.4, E2). */
+      plantById: ReadonlyMap<string, PlantView>;
       /** Aufgaben ohne gelöschte, nach Termin. */
       tasks: TaskView[];
       /** Abgeschaltete Schritte der festen Abläufe (0.4, E3). */
@@ -100,15 +120,17 @@ export function useCultivation(): CultivationState {
     async (repository) => {
       if (!workspaceId) return null;
       const db = repository.db;
-      const [groups, events, tasks, workspace, plans] = await Promise.all([
+      const [groups, events, tasks, workspace, plans, individuals] = await Promise.all([
         db.cultivationGroups.where('workspaceId').equals(workspaceId).toArray(),
         db.cultivationEvents.where('workspaceId').equals(workspaceId).toArray(),
         db.tasks.where('workspaceId').equals(workspaceId).toArray(),
         db.workspaces.get(workspaceId),
         db.planEntries.where('workspaceId').equals(workspaceId).toArray(),
+        db.individualPlants.where('workspaceId').equals(workspaceId).toArray(),
       ]);
       return {
         groups,
+        individuals,
         events,
         tasks,
         plans,
@@ -121,15 +143,36 @@ export function useCultivation(): CultivationState {
   const view = useMemo(() => {
     if (inventory.status !== 'ready' || garden.status !== 'ready') return null;
     if (data.status !== 'ready' || !data.value) return null;
-    const { groups, events, tasks, disabledSequences } = data.value;
-    const summaries = summarizeGroups(groups, events);
+    const { groups, events, tasks, disabledSequences, individuals } = data.value;
+    const summaries = summarizeGroups(groups, events, individuals);
     const lotInfos = lotInfosOf(inventory.lotById.values(), groups, summaries);
     const plans = data.value.plans.filter((entry) => entry.deletedAt === null);
     const planById = new Map(plans.map((entry) => [entry.id, entry]));
     const active = sortEvents(events.filter((event) => event.deletedAt === null));
     const eventsOf = new Map<string, CultivationEvent[]>();
+    const eventsOfPlant = new Map<string, CultivationEvent[]>();
     for (const event of active) {
       eventsOf.set(event.groupId, [...(eventsOf.get(event.groupId) ?? []), event]);
+      for (const id of event.plantIds ?? []) {
+        eventsOfPlant.set(id, [...(eventsOfPlant.get(id) ?? []), event]);
+      }
+    }
+    const states = plantStates(individuals, events);
+    const plantById = new Map<string, PlantView>();
+    const plantsOf = new Map<string, PlantView[]>();
+    const groupAreas = new Map(groups.map((group) => [group.id, group.areaId]));
+    for (const plant of [...individuals].sort((a, b) => a.number - b.number)) {
+      const groupAreaId = groupAreas.get(plant.groupId) ?? null;
+      const view: PlantView = {
+        plant,
+        state: states.get(plant.id) ?? { status: 'alive', since: null },
+        area: effectiveNode(plant.areaId ?? groupAreaId, garden.areas, garden.tree),
+        events: eventsOfPlant.get(plant.id) ?? [],
+      };
+      plantById.set(plant.id, view);
+      if (plant.deletedAt === null) {
+        plantsOf.set(plant.groupId, [...(plantsOf.get(plant.groupId) ?? []), view]);
+      }
     }
     const library = inventory.library;
     const groupById = new Map<string, GroupView>();
@@ -146,6 +189,7 @@ export function useCultivation(): CultivationState {
         summary,
         area: effectiveNode(group.areaId, garden.areas, garden.tree),
         events: eventsOf.get(group.id) ?? [],
+        plants: plantsOf.get(group.id) ?? [],
       });
     }
     const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
@@ -174,7 +218,15 @@ export function useCultivation(): CultivationState {
           plan: entry ? { entry, need: needOf(entry, lotInfos) } : null,
         };
       });
-    return { groups: list, groupById, tasks: taskViews, disabledSequences, plans, lotInfos };
+    return {
+      groups: list,
+      groupById,
+      plantById,
+      tasks: taskViews,
+      disabledSequences,
+      plans,
+      lotInfos,
+    };
   }, [inventory, garden, data, locale]);
 
   if (inventory.status === 'error') return inventory;

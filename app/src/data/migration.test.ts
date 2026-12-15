@@ -7,6 +7,9 @@ import { initDatabase, type DatabaseState } from './instance';
 import { createCategory } from '../library/actions';
 import { Repository } from './repository';
 import { workspaceSchema } from './model';
+import { startCultivation } from '../cultivation/actions';
+import { cultivationEventSchema } from '../cultivation/model';
+import { addPlants } from '../cultivation/plants';
 
 // Migrationsrahmen (0.1 Schritt 3) mit einer künstlichen nächsten Version: Sicherung vor jeder
 // Migration, Abbruch rollt zurück, neuere Datenbank wird nicht geöffnet, anderes Fenster lädt neu.
@@ -268,5 +271,37 @@ describe('Migrationsrahmen', () => {
     expect(workspaceSchema.parse(await db.workspaces.get(workspace.id))).toMatchObject({
       name: 'Garten',
     });
+  });
+
+  it('echte Migration v10 → v11 (Einzelpflanzen): Ereignisse ohne Pflanzenbezug bleiben gültig', async () => {
+    const name = nextName();
+    const v10 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 10));
+    const repo = new Repository(v10);
+    const workspace = await repo.createWorkspace('Garten');
+    const group = await startCultivation(repo, workspace.id, {
+      plantRef: null,
+      label: 'Apfelbaum',
+      areaId: null,
+      start: 'plant-out',
+      occurredOn: '2026-04-01',
+      count: 1,
+      approximate: false,
+      lotId: null,
+      lotAmount: null,
+      note: null,
+    });
+    v10.close();
+
+    const state = await init(name);
+    expect(state).toMatchObject({ status: 'ready', version: current, migratedFrom: 10 });
+    if (state.status !== 'ready') return;
+    const db = state.repository.db;
+    expect(await db.individualPlants.count()).toBe(0);
+    const [event] = await db.cultivationEvents.where('groupId').equals(group.id).toArray();
+    expect(event?.plantIds).toBeUndefined();
+    expect(cultivationEventSchema.parse(event)).toMatchObject({ kind: 'plant-out', count: 1 });
+    // Die Gruppe lässt sich nach der Migration einzeln führen.
+    await addPlants(state.repository, workspace.id, group.id, 1);
+    expect(await db.individualPlants.where('groupId').equals(group.id).count()).toBe(1);
   });
 });

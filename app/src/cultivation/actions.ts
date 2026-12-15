@@ -12,9 +12,11 @@ import {
 import { bookMovement, createLot, reversalId, reverseMovement } from '../inventory/actions';
 import { gardenDateSchema, type Lot, type Unit } from '../inventory/model';
 import { summarizeGroups } from './lifecycle';
+import { activePlant, livingPlantsOf, plantsOfGroup } from './plants';
 import {
   cultivationEventSchema,
   cultivationGroupSchema,
+  isPlantEventKind,
   type CultivationEvent,
   type CultivationGroup,
   type HarvestUnit,
@@ -51,6 +53,11 @@ export interface EventInput {
   lotId?: string | null;
   lotAmount?: number | null;
   note?: string | null;
+  /**
+   * Einzelpflanzen (0.4, E2): Ereignis nur für diese lebenden Pflanzen der Gruppe. Nennt die
+   * Auswahl alle lebenden Pflanzen, gilt es für die Gruppe (außer Verlust, der die Pflanzen nennt).
+   */
+  plantIds?: readonly string[] | null;
 }
 
 const text = (value: string | null | undefined) =>
@@ -192,6 +199,20 @@ export async function deleteGroup(
       (event) => event.kind === 'split' && event.targetGroupId === id && event.deletedAt === null,
     );
     for (const split of splits) await ctx.remove('cultivationEvent', workspaceId, split.id);
+    // Einzelpflanzen: aus einer Aufteilung übernommene gehen an die Herkunftsgruppe zurück, die
+    // übrigen werden mit gelöscht.
+    const returned = new Map(
+      splits.flatMap((split) => (split.plantIds ?? []).map((plantId) => [plantId, split.groupId])),
+    );
+    for (const plant of await plantsOfGroup(repository, workspaceId, id)) {
+      const back = returned.get(plant.id);
+      const parent = back ? await repository.db.cultivationGroups.get(back) : undefined;
+      if (parent && parent.deletedAt === null) {
+        await ctx.update('individualPlant', workspaceId, plant.id, { groupId: parent.id });
+      } else {
+        await ctx.remove('individualPlant', workspaceId, plant.id);
+      }
+    }
     await onGroupDeleted(ctx, repository, workspaceId, id);
     await ctx.remove('cultivationGroup', workspaceId, id);
   });
@@ -224,8 +245,17 @@ async function addEventIn(
   ids: EventIds,
 ): Promise<CultivationEvent> {
   const { kind } = input;
+  const plantIds = await selectPlants(repository, workspaceId, group.id, kind, input.plantIds);
   const counted = ['sow-indoor', 'sow-direct', 'germination', 'prick-out', 'plant-out', 'loss'];
-  const count = counted.includes(kind) ? (input.count ?? null) : null;
+  // Für einzelne Pflanzen zählt die Auswahl (Verlust); andere Anzahlen gelten nur für die Gruppe.
+  const count =
+    plantIds !== null
+      ? kind === 'loss'
+        ? plantIds.length
+        : null
+      : counted.includes(kind)
+        ? (input.count ?? null)
+        : null;
   if (kind === 'loss' && (count === null || count <= 0)) {
     throw new DomainError('invalid', 'Verlust ohne Anzahl');
   }
@@ -236,7 +266,9 @@ async function addEventIn(
   const areaId = kind === 'prick-out' || kind === 'plant-out' ? (input.areaId ?? null) : null;
   if (areaId !== null) await activeArea(repository, workspaceId, areaId);
   const booking =
-    (kind === 'sow-indoor' || kind === 'sow-direct' || kind === 'plant-out') && input.lotId;
+    plantIds === null &&
+    (kind === 'sow-indoor' || kind === 'sow-direct' || kind === 'plant-out') &&
+    input.lotId;
   const lot = booking ? await activeLot(repository, workspaceId, input.lotId as string) : null;
   const event = await ctx.create('cultivationEvent', workspaceId, {
     id: ids.eventId,
@@ -245,12 +277,13 @@ async function addEventIn(
     kind,
     occurredOn: checkDate(input.occurredOn),
     count,
-    approximate: count !== null && (input.approximate ?? false),
+    approximate: plantIds === null && count !== null && (input.approximate ?? false),
     amount: harvest ? (input.amount ?? null) : null,
     unit: harvest && input.amount ? (input.unit ?? 'piece') : null,
     areaId,
     lotId: lot?.id ?? null,
     targetGroupId: null,
+    ...(plantIds !== null ? { plantIds } : {}),
     note: text(input.note),
     deletedAt: null,
   });
@@ -265,12 +298,52 @@ async function addEventIn(
       id: ids.movementId,
     });
   }
+  if (plantIds !== null) {
+    // Einzelne Pflanzen: Fläche nur an ihnen; Aufgaben und Abläufe der Gruppe bleiben unberührt.
+    if (areaId !== null) {
+      for (const id of plantIds) {
+        await ctx.update('individualPlant', workspaceId, id, { areaId });
+      }
+    }
+    return event;
+  }
   if (areaId !== null && areaId !== group.areaId) {
     await ctx.update('cultivationGroup', workspaceId, group.id, { areaId });
   }
   // Aufgabenregeln: offene Aufgaben gleicher Art erledigt, ggf. Folgeaufgabe (C2).
   await applyTaskRules(ctx, repository, workspaceId, group, event, ids.plan);
   return event;
+}
+
+/**
+ * Prüft die Auswahl einzelner Pflanzen für ein Ereignis; null = ganze Gruppe. Bei einzeln
+ * geführten Gruppen braucht ein Verlust die Pflanzen, damit die Anzahl stimmt.
+ */
+async function selectPlants(
+  repository: Repository,
+  workspaceId: string,
+  groupId: string,
+  kind: SimpleEventKind,
+  requested: readonly string[] | null | undefined,
+): Promise<string[] | null> {
+  if (!requested || requested.length === 0) {
+    if (kind === 'loss' && (await plantsOfGroup(repository, workspaceId, groupId)).length > 0) {
+      throw new DomainError('invalid', 'Verlust: Pflanzen wählen');
+    }
+    return null;
+  }
+  if (!isPlantEventKind(kind)) {
+    throw new DomainError('invalid', 'Dieses Ereignis gilt nur für die ganze Gruppe');
+  }
+  const living = await livingPlantsOf(repository, workspaceId, groupId);
+  const unique = new Set(requested);
+  const chosen = living.filter((plant) => unique.has(plant.id));
+  if (chosen.length !== unique.size) {
+    for (const id of unique) await activePlant(repository, workspaceId, id);
+    throw new DomainError('invalid', 'Pflanze lebt nicht mehr oder gehört nicht zur Gruppe');
+  }
+  if (kind !== 'loss' && chosen.length === living.length) return null;
+  return chosen.map((plant) => plant.id);
 }
 
 /** Entnahme aus der Charge: eigene Angabe, sonst bei Stück die Anzahl; unbekannt bleibt unbekannt. */
@@ -335,20 +408,44 @@ export async function splitGroup(
   repository: Repository,
   workspaceId: string,
   groupId: string,
-  input: { count: number; areaId: string | null; occurredOn: string; label?: string | null },
+  input: {
+    count: number;
+    areaId: string | null;
+    occurredOn: string;
+    label?: string | null;
+    /** Einzeln geführte Gruppe (0.4, E2): diese lebenden Pflanzen ziehen mit um. */
+    plantIds?: readonly string[] | null;
+  },
 ): Promise<CultivationGroup> {
-  if (!Number.isInteger(input.count) || input.count <= 0) {
-    throw new DomainError('invalid', 'Anzahl fehlt');
-  }
   return repository.mutate(async (ctx) => {
     const source = await activeGroup(repository, workspaceId, groupId);
-    const [groups, events] = await Promise.all([
-      repository.db.cultivationGroups.where('workspaceId').equals(workspaceId).toArray(),
-      repository.db.cultivationEvents.where('workspaceId').equals(workspaceId).toArray(),
-    ]);
-    const available = summarizeGroups(groups, events).get(groupId)?.count ?? null;
-    if (available !== null && input.count > available) {
-      throw new DomainError('invalid', 'Mehr als vorhanden');
+    const individual = (await plantsOfGroup(repository, workspaceId, groupId)).length > 0;
+    let moving: string[] | null = null;
+    let count = input.count;
+    if (individual) {
+      const living = await livingPlantsOf(repository, workspaceId, groupId);
+      const wanted = new Set(input.plantIds ?? []);
+      moving = living.filter((plant) => wanted.has(plant.id)).map((plant) => plant.id);
+      if (moving.length === 0) throw new DomainError('invalid', 'Pflanzen wählen');
+      if (moving.length !== wanted.size) {
+        throw new DomainError('invalid', 'Pflanze lebt nicht mehr oder gehört nicht zur Gruppe');
+      }
+      count = moving.length;
+    } else {
+      if (input.plantIds && input.plantIds.length > 0) {
+        throw new DomainError('invalid', 'Gruppe wird nicht einzeln geführt');
+      }
+      if (!Number.isInteger(count) || count <= 0) {
+        throw new DomainError('invalid', 'Anzahl fehlt');
+      }
+      const [groups, events] = await Promise.all([
+        repository.db.cultivationGroups.where('workspaceId').equals(workspaceId).toArray(),
+        repository.db.cultivationEvents.where('workspaceId').equals(workspaceId).toArray(),
+      ]);
+      const available = summarizeGroups(groups, events).get(groupId)?.count ?? null;
+      if (available !== null && count > available) {
+        throw new DomainError('invalid', 'Mehr als vorhanden');
+      }
     }
     if (input.areaId !== null) await activeArea(repository, workspaceId, input.areaId);
     const target = await ctx.create('cultivationGroup', workspaceId, {
@@ -369,16 +466,24 @@ export async function splitGroup(
       groupId: source.id,
       kind: 'split',
       occurredOn: checkDate(input.occurredOn),
-      count: input.count,
+      count,
       approximate: false,
       amount: null,
       unit: null,
       areaId: input.areaId,
       lotId: null,
       targetGroupId: target.id,
+      ...(moving !== null ? { plantIds: moving } : {}),
       note: null,
       deletedAt: null,
     });
+    // Umziehende Pflanzen: neue Gruppe; mit Zielfläche gilt die Fläche der neuen Gruppe.
+    for (const id of moving ?? []) {
+      await ctx.update('individualPlant', workspaceId, id, {
+        groupId: target.id,
+        ...(input.areaId !== null ? { areaId: null } : {}),
+      });
+    }
     return target;
   });
 }

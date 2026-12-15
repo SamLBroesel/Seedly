@@ -1,6 +1,6 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useCultivation, type GroupView } from '../cultivation/useCultivation';
-import { eventKinds, type EventKind } from '../cultivation/model';
+import { eventKinds, isGroupEvent, type EventKind } from '../cultivation/model';
 import { getRepository } from '../data/instance';
 import { useRepositoryQuery } from '../data/useRepositoryQuery';
 import { fill } from '../i18n';
@@ -618,7 +618,9 @@ function TestRun({ input, state }: { input: RuleInput; state: Ready }) {
     deletedAt: null,
   };
   const plant = group ? plantInfoOf(library, group.group.plantRef) : null;
-  const tasks = group ? desiredTasksOf(rule, group.group.id, group.events, plant, today) : [];
+  const tasks = group
+    ? desiredTasksOf(rule, group.group.id, group.events.filter(isGroupEvent), plant, today)
+    : [];
   return (
     <div className="stack" data-testid="rule-test">
       <h3>{t('rules.test.heading')}</h3>

@@ -7,7 +7,7 @@ import type {
   StockRule,
   StorageLocation,
 } from '../inventory/model';
-import type { CultivationEvent, CultivationGroup } from '../cultivation/model';
+import type { CultivationEvent, CultivationGroup, IndividualPlant } from '../cultivation/model';
 import type { Task } from '../tasks/model';
 import type { Rule } from '../rules/model';
 import type { PlanEntry } from '../planning/model';
@@ -121,6 +121,7 @@ export type SeedlyDatabase = Dexie & {
   tasks: EntityTable<Task, 'id'>;
   rules: EntityTable<Rule, 'id'>;
   planEntries: EntityTable<PlanEntry, 'id'>;
+  individualPlants: EntityTable<IndividualPlant, 'id'>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -237,6 +238,16 @@ export const schemaVersions: readonly SchemaVersion[] = [
     version: 10,
     stores: {
       planEntries: 'id, workspaceId, season',
+    },
+  },
+  /**
+   * 0.4 Schritt 3: Einzelpflanzen (E2). Ereignisse erhalten optional den Pflanzenbezug; bestehende
+   * Zeilen bleiben unverändert (fehlend = ganze Gruppe).
+   */
+  {
+    version: 11,
+    stores: {
+      individualPlants: 'id, workspaceId, groupId',
     },
   },
 ];

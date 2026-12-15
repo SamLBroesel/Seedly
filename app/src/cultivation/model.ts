@@ -103,9 +103,61 @@ export const cultivationEventSchema = z.object({
   lotId: idSchema.nullable(),
   /** Aufteilen: neue Gruppe. */
   targetGroupId: idSchema.nullable(),
+  /**
+   * Einzelpflanzen, für die das Ereignis gilt (0.4 Schritt 3, E2); fehlt/null = ganze Gruppe.
+   * Optional ohne Standardwert (Nutzlast-Schema 5, SEEDLY-SYNC).
+   */
+  plantIds: z.array(idSchema).min(1).max(100).nullable().optional(),
   note: optionalText(2000),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
   deletedAt: timestampSchema.nullable(),
 });
 export type CultivationEvent = z.infer<typeof cultivationEventSchema>;
+
+/** Höchstens so viele Einzelpflanzen je Gruppe (E2). */
+export const maxPlantsPerGroup = 100;
+
+/** Ereignisse, die man für einzelne Pflanzen erfassen kann (Aussaat und Keimung nur je Gruppe). */
+export const plantEventKinds = [
+  'prick-out',
+  'plant-out',
+  'water',
+  'fertilize',
+  'prune',
+  'loss',
+  'harvest',
+  'close',
+  'note',
+] as const satisfies readonly SimpleEventKind[];
+export type PlantEventKind = (typeof plantEventKinds)[number];
+
+export function isPlantEventKind(kind: EventKind): kind is PlantEventKind {
+  return (plantEventKinds as readonly EventKind[]).includes(kind);
+}
+
+/**
+ * Einzelpflanze (0.4 Schritt 3, E2): gehört zu einer Anbaugruppe, nummeriert, optional mit Namen
+ * und eigener Fläche. Der Status (lebt, verloren, abgeschlossen) wird wie bei der Gruppe nicht
+ * gespeichert, sondern aus Ereignissen mit Pflanzenbezug berechnet. Aufteilen verschiebt die
+ * Pflanze in die neue Gruppe (`groupId`); Nummer und ID bleiben.
+ */
+export const individualPlantSchema = z.object({
+  id: idSchema,
+  workspaceId: idSchema,
+  groupId: idSchema,
+  number: z.number().int().min(1).max(1_000_000),
+  name: optionalText(200),
+  /** Eigene Fläche; null = Fläche der Gruppe. */
+  areaId: idSchema.nullable(),
+  note: optionalText(2000),
+  createdAt: timestampSchema,
+  updatedAt: timestampSchema,
+  deletedAt: timestampSchema.nullable(),
+});
+export type IndividualPlant = z.infer<typeof individualPlantSchema>;
+
+/** Gilt das Ereignis für die ganze Gruppe (nicht nur für einzelne Pflanzen)? */
+export function isGroupEvent(event: Pick<CultivationEvent, 'plantIds'>): boolean {
+  return !event.plantIds || event.plantIds.length === 0;
+}

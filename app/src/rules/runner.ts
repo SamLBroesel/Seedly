@@ -9,6 +9,7 @@ import {
   type PlantInfo,
 } from './engine';
 import type { Rule } from './model';
+import { isGroupEvent } from '../cultivation/model';
 
 // Ausführung eigener Regeln (0.4, E8). Läuft beim Start, nach Änderungen an Regeln, Gruppen oder
 // Ereignissen und beim Tageswechsel (useRuleRunner) – nicht im Hintergrund bei geschlossener App
@@ -42,6 +43,8 @@ export async function desiredRuleTasks(
   if (active.length === 0) return { desired: [], rules };
   const eventsOf = new Map<string, typeof events>();
   for (const event of events) {
+    // Regeln gelten für Gruppen; Ereignisse einzelner Pflanzen (0.4, E2) lösen nichts aus.
+    if (!isGroupEvent(event)) continue;
     const list = eventsOf.get(event.groupId) ?? [];
     list.push(event);
     eventsOf.set(event.groupId, list);
@@ -122,7 +125,7 @@ export async function runRules(
       const rule = repeatRules.get(task.ruleId as string) as Rule;
       const end = repeatEndOf(
         rule,
-        events.filter((event) => event.groupId === task.groupId),
+        events.filter((event) => event.groupId === task.groupId && isGroupEvent(event)),
       );
       if (end !== null && task.due >= end) stale.push(task);
     }

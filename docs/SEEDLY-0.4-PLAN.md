@@ -51,6 +51,7 @@ Status: **Freigegeben (E1–E4 entschieden 2026-12-09, jeweils wie vorgeschlagen
 - Schema v11: Einzelpflanze (E2) mit Gruppe, Nummer, Name, Fläche, Status (lebt / verloren / abgeschlossen); Ereignisse erhalten optional einen Pflanzenbezug (Nutzlast-Schema 4 oder zusammen mit Schritt 1).
 - An der Gruppe „einzeln führen“ (Anzahl Pflanzen anlegen), Seite einer Einzelpflanze mit eigenem Verlauf, Ereignisse für eine oder mehrere Pflanzen; Verlust einer Pflanze verringert die Anzahl der Gruppe; Aufteilen nimmt ausgewählte Pflanzen mit.
 - **Akzeptanz:** Unit-Tests: Anzahl aus Pflanzen, Verlust, Aufteilen mit Pflanzen, gleichzeitiges Anlegen und Löschen auf zwei Geräten; Sicherung; Migration; E2E; axe.
+- **Umsetzung (2026-12-15):** Schema v11 (`individualPlants`), Nutzlast-Schema 5 (`plantIds` an Ereignissen); Karte „Einzelpflanzen“ an der Gruppe, Seite `#/garten/pflanze/<ID>`. Abweichung: Status der Pflanze wird aus Ereignissen berechnet statt gespeichert. Details in DECISIONS; Gerätetest-Punkte 31–35 in RESULTS-0.3.
 
 ### Schritt 4 – Etiketten
 

@@ -12,8 +12,10 @@ import { sequenceSteps } from '../tasks/sequences';
  * Regeln (Herkunft „rule“, Regelbezug). Neue Felder sind optional statt mit Standardwert (siehe
  * library/model.ts, `laterPlantFields`).
  * 4 (0.4 Schritt 2): Aufgaben aus der Anbauplanung (Herkunft „plan“, Planbezug), Planeinträge.
+ * 5 (0.4 Schritt 3): Einzelpflanzen; Ereignisse mit Pflanzenbezug (`plantIds`). Ältere Geräte
+ * würden das Feld beim Anwenden verlieren und stellen solche Operationen in Quarantäne.
  */
-export const payloadSchemaVersion = 4 as const;
+export const payloadSchemaVersion = 5 as const;
 
 export const idSchema = z.uuid();
 export const timestampSchema = z.number().int().nonnegative();

@@ -8,6 +8,7 @@ import { CalendarPage } from './pages/CalendarPage';
 import { CultivationPage } from './pages/CultivationPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { GroupPage } from './pages/GroupPage';
+import { IndividualPlantPage } from './pages/IndividualPlantPage';
 import { GardenPage } from './pages/GardenPage';
 import { HomePage } from './pages/HomePage';
 import { InventoryPage } from './pages/InventoryPage';
@@ -43,7 +44,7 @@ const navigation: { target: PageName; label: MessageKey; icon: string }[] = [
 ];
 
 /** Seiten, die in der Navigation unter einem Hauptbereich hervorgehoben werden. */
-const sectionOf: Record<PageName | 'plant' | 'lot' | 'group', PageName> = {
+const sectionOf: Record<PageName | 'plant' | 'lot' | 'group' | 'individual', PageName> = {
   home: 'home',
   garden: 'garden',
   areas: 'garden',
@@ -51,6 +52,7 @@ const sectionOf: Record<PageName | 'plant' | 'lot' | 'group', PageName> = {
   calendar: 'calendar',
   rules: 'calendar',
   group: 'garden',
+  individual: 'garden',
   plants: 'inventory',
   plant: 'inventory',
   inventory: 'inventory',
@@ -242,6 +244,8 @@ function Page({ route }: { route: Route }) {
       return <RulesPage />;
     case 'group':
       return <GroupPage groupId={route.id} />;
+    case 'individual':
+      return <IndividualPlantPage plantId={route.id} />;
     case 'shopping':
       return <ShoppingPage />;
     case 'lot':

@@ -11,12 +11,20 @@ import {
 import {
   eventIcons,
   harvestUnits,
+  isPlantEventKind,
+  plantEventKinds,
   simpleEventKinds,
   type CultivationEvent,
   type HarvestUnit,
   type SimpleEventKind,
 } from '../cultivation/model';
-import { followUpsFor, useCultivation, type GroupView } from '../cultivation/useCultivation';
+import {
+  followUpsFor,
+  useCultivation,
+  type GroupView,
+  type PlantView,
+} from '../cultivation/useCultivation';
+import { IndividualPlants, PlantChecklist, plantLabel } from './IndividualPlants';
 import { TaskItem } from './TaskItem';
 import { getRepository } from '../data/instance';
 import { fill } from '../i18n';
@@ -99,6 +107,7 @@ function GroupDetail({ state, entry }: { state: Ready; entry: GroupView }) {
         )}
         {group.note && <p className="muted">{group.note}</p>}
       </section>
+      <IndividualPlants state={state} entry={entry} readOnly={deleted} />
       <GroupTasks state={state} entry={entry} />
       <Timeline state={state} entry={entry} readOnly={deleted} />
       {!deleted && (
@@ -113,7 +122,7 @@ function GroupDetail({ state, entry }: { state: Ready; entry: GroupView }) {
   );
 }
 
-function eventDetails(
+export function eventDetails(
   event: CultivationEvent,
   state: Ready,
   t: ReturnType<typeof useT>,
@@ -133,6 +142,13 @@ function eventDetails(
   if (event.areaId) {
     const node = state.tree.byId.get(event.areaId);
     details.push(node ? node.path.join(' / ') : t('cultivation.areaDeleted'));
+  }
+  if (event.plantIds && event.plantIds.length > 0) {
+    const labels = event.plantIds.map((id) => {
+      const plant = state.plantById.get(id);
+      return plant ? plantLabel(t, plant.plant) : '?';
+    });
+    details.push(fill(t('individual.inEvent'), { plants: labels.join(', ') }));
   }
   return details;
 }
@@ -270,7 +286,19 @@ type CountedKind = (typeof countedKinds)[number];
 const isCounted = (kind: SimpleEventKind): kind is CountedKind =>
   (countedKinds as readonly SimpleEventKind[]).includes(kind);
 
-function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
+/**
+ * Ereignis erfassen: für die Gruppe, bei einzeln geführten Gruppen wahlweise für ausgewählte
+ * Pflanzen (0.4, E2), oder auf der Seite einer Pflanze nur für diese (`plant`).
+ */
+export function AddEvent({
+  state,
+  entry,
+  plant,
+}: {
+  state: Ready;
+  entry: GroupView;
+  plant?: PlantView;
+}) {
   const t = useT();
   const ids = {
     kind: useId(),
@@ -282,7 +310,11 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
     lotAmount: useId(),
   };
   const approxId = useId();
-  const [kind, setKind] = useState<SimpleEventKind>('germination');
+  const targetName = useId();
+  const kinds: readonly SimpleEventKind[] = plant ? plantEventKinds : simpleEventKinds;
+  const [kind, setKind] = useState<SimpleEventKind>(plant ? 'water' : 'germination');
+  const [target, setTarget] = useState<'group' | 'plants'>('group');
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [date, setDate] = useState(gardenDate());
   const [count, setCount] = useState('');
   const [approximate, setApproximate] = useState(false);
@@ -295,9 +327,14 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
   const [followUps, setFollowUps] = useState(true);
   const followId = useId();
   const { busy, run, view, fail } = useAction();
-  const counted = isCounted(kind);
+  const living = entry.plants.filter((view) => view.state.status === 'alive');
+  // Auswahl einzelner Pflanzen: nur bei einzeln geführten Gruppen; ein Verlust nennt immer Pflanzen.
+  const canChoose = !plant && living.length > 0 && isPlantEventKind(kind);
+  const forPlants = plant !== undefined || (canChoose && (kind === 'loss' || target === 'plants'));
+  const counted = isCounted(kind) && !forPlants;
   const withArea = kind === 'prick-out' || kind === 'plant-out';
-  const withLot = kind === 'sow-indoor' || kind === 'sow-direct' || kind === 'plant-out';
+  const withLot =
+    !forPlants && (kind === 'sow-indoor' || kind === 'sow-direct' || kind === 'plant-out');
   const lot = lotId ? state.inventory.lotById.get(lotId) : undefined;
   const needsAmount = lot !== undefined && lot.lot.unit !== 'piece' && lot.lot.unit !== 'unknown';
   const plantRef = entry.group.plantRef;
@@ -314,9 +351,11 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
     if (count.trim() !== '' && (parsedCount === null || !Number.isInteger(parsedCount))) {
       return fail('cultivation.error.count');
     }
-    if ((kind === 'germination' || kind === 'loss') && parsedCount === null) {
+    if ((kind === 'germination' || (kind === 'loss' && !forPlants)) && parsedCount === null) {
       return fail('cultivation.error.countRequired');
     }
+    const plantIds = plant ? [plant.plant.id] : forPlants ? [...selected] : null;
+    if (plantIds !== null && plantIds.length === 0) return fail('individual.error.select');
     const parsedAmount = amount.trim() === '' ? null : parseAmount(amount);
     if (
       kind === 'harvest' &&
@@ -340,6 +379,7 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
       lotId: withLot ? lotId : null,
       lotAmount: withLot && needsAmount ? booked : null,
       note: note.trim() || null,
+      plantIds,
     };
     const ok = await run(async () => {
       await addEvent(
@@ -358,12 +398,15 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
       setAmount('');
       setNote('');
       setLotAmount('');
+      setSelected(new Set());
     }
   };
 
   return (
     <section className="card" aria-labelledby="event-add">
-      <h2 id="event-add">{t('cultivation.event.heading')}</h2>
+      <h2 id="event-add">
+        {plant ? t('individual.event.heading') : t('cultivation.event.heading')}
+      </h2>
       <form className="stack" onSubmit={(event) => void submit(event)} data-testid="event-add">
         <div className="inline-form">
           <div className="form-field">
@@ -373,7 +416,7 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
               value={kind}
               onChange={(event) => setKind(event.target.value as SimpleEventKind)}
             >
-              {simpleEventKinds.map((value) => (
+              {kinds.map((value) => (
                 <option key={value} value={value}>
                   {t(`event.${value}`)}
                 </option>
@@ -389,7 +432,7 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
               onChange={(event) => setDate(event.target.value)}
             />
           </div>
-          {isCounted(kind) && (
+          {counted && (
             <>
               <div className="form-field">
                 <label htmlFor={ids.count}>{t(`cultivation.countFor.${kind}`)}</label>
@@ -450,6 +493,32 @@ function AddEvent({ state, entry }: { state: Ready; entry: GroupView }) {
             </>
           )}
         </div>
+        {canChoose && kind !== 'loss' && (
+          <fieldset className="choice">
+            <legend>{t('individual.for')}</legend>
+            {(['group', 'plants'] as const).map((option) => (
+              <label key={option}>
+                <input
+                  type="radio"
+                  name={targetName}
+                  value={option}
+                  checked={target === option}
+                  onChange={() => setTarget(option)}
+                />
+                {t(`individual.for.${option}`)}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {canChoose && kind === 'loss' && <p className="muted">{t('individual.lossHint')}</p>}
+        {canChoose && forPlants && (
+          <PlantChecklist
+            plants={living}
+            selected={selected}
+            onChange={setSelected}
+            legend={t('individual.select')}
+          />
+        )}
         {withLot && (
           <div className="inline-form">
             <LotSelect lots={lots} value={lotId} onChange={setLotId} label={t('cultivation.lot')} />
@@ -505,11 +574,16 @@ function SplitGroup({ state, entry }: { state: Ready; entry: GroupView }) {
   const [count, setCount] = useState('');
   const [date, setDate] = useState(gardenDate());
   const [areaId, setAreaId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const { busy, run, view, fail } = useAction();
   const [created, setCreated] = useState<string | null>(null);
+  // Einzeln geführt (0.4, E2): Die ausgewählten Pflanzen ziehen in die neue Gruppe um.
+  const tracked = entry.plants.length > 0;
+  const living = entry.plants.filter((plant) => plant.state.status === 'alive');
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const parsed = parseAmount(count);
+    const parsed = tracked ? selected.size : parseAmount(count);
+    if (tracked && parsed === 0) return fail('individual.error.select');
     if (parsed === null || !Number.isInteger(parsed) || parsed <= 0) {
       return fail('cultivation.error.countRequired');
     }
@@ -519,31 +593,45 @@ function SplitGroup({ state, entry }: { state: Ready; entry: GroupView }) {
         count: parsed,
         areaId,
         occurredOn: date,
+        plantIds: tracked ? [...selected] : null,
       });
       setCreated(group.id);
       return fill(t('cultivation.split.done'), { count: parsed });
     });
-    if (ok) setCount('');
+    if (ok) {
+      setCount('');
+      setSelected(new Set());
+    }
   };
+  if (tracked && living.length === 0) return null;
   return (
     <section className="card" aria-labelledby="group-split">
       <h2 id="group-split">{t('cultivation.split.heading')}</h2>
       <p className="muted">{t('cultivation.split.intro')}</p>
       <form
-        className="inline-form"
+        className={tracked ? 'stack' : 'inline-form'}
         onSubmit={(event) => void submit(event)}
         data-testid="group-split"
       >
-        <div className="form-field">
-          <label htmlFor={ids.count}>{t('cultivation.split.count')}</label>
-          <input
-            id={ids.count}
-            inputMode="numeric"
-            value={count}
-            onChange={(event) => setCount(event.target.value)}
-            size={6}
+        {tracked ? (
+          <PlantChecklist
+            plants={living}
+            selected={selected}
+            onChange={setSelected}
+            legend={t('individual.split.select')}
           />
-        </div>
+        ) : (
+          <div className="form-field">
+            <label htmlFor={ids.count}>{t('cultivation.split.count')}</label>
+            <input
+              id={ids.count}
+              inputMode="numeric"
+              value={count}
+              onChange={(event) => setCount(event.target.value)}
+              size={6}
+            />
+          </div>
+        )}
         <LocationSelect
           tree={state.tree}
           value={areaId}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hrefFor, hrefForLot, hrefForPlant, parseHash } from './router';
+import { hrefFor, hrefForIndividual, hrefForLot, hrefForPlant, parseHash } from './router';
 
 describe('parseHash', () => {
   it('leerer Hash ist die Startseite', () => {
@@ -52,5 +52,7 @@ describe('Bestand', () => {
     const id = '019b0000-0000-7000-8000-000000000001';
     expect(parseHash(hrefForLot(id))).toEqual({ name: 'lot', id });
     expect(parseHash('#/bestand/charge/abc').name).toBe('not-found');
+    expect(parseHash(hrefForIndividual(id))).toEqual({ name: 'individual', id });
+    expect(parseHash('#/garten/pflanze/abc').name).toBe('not-found');
   });
 });

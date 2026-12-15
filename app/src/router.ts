@@ -19,11 +19,16 @@ export type Route =
   | { name: 'rules' }
   /** Anbaugruppe (ID). */
   | { name: 'group'; id: string }
+  /** Einzelpflanze einer Anbaugruppe (ID, 0.4 Schritt 3). */
+  | { name: 'individual'; id: string }
   /** Charge des Bestands (ID). */
   | { name: 'lot'; id: string }
   | { name: 'not-found'; path: string };
 
-export type PageName = Exclude<Route['name'], 'not-found' | 'plant' | 'lot' | 'group'>;
+export type PageName = Exclude<
+  Route['name'],
+  'not-found' | 'plant' | 'lot' | 'group' | 'individual'
+>;
 
 const paths: Record<PageName, string> = {
   home: '/',
@@ -46,6 +51,7 @@ const paths: Record<PageName, string> = {
 const plantPrefix = '/pflanzen/';
 const lotPrefix = '/bestand/charge/';
 const groupPrefix = '/garten/anbau/';
+const individualPrefix = '/garten/pflanze/';
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function parseHash(hash: string): Route {
@@ -62,6 +68,10 @@ export function parseHash(hash: string): Route {
   if (normalized.startsWith(groupPrefix)) {
     const id = normalized.slice(groupPrefix.length);
     if (idPattern.test(id)) return { name: 'group', id };
+  }
+  if (normalized.startsWith(individualPrefix)) {
+    const id = normalized.slice(individualPrefix.length);
+    if (idPattern.test(id)) return { name: 'individual', id };
   }
   const match = (Object.keys(paths) as PageName[]).find((name) => paths[name] === normalized);
   return match ? { name: match } : { name: 'not-found', path: normalized };
@@ -81,6 +91,10 @@ export function hrefForLot(id: string): string {
 
 export function hrefForGroup(id: string): string {
   return `#${groupPrefix}${id}`;
+}
+
+export function hrefForIndividual(id: string): string {
+  return `#${individualPrefix}${id}`;
 }
 
 /** Anbau beginnen mit vorgewählter Charge oder Pflanze (Hash-Parameter, Route bleibt „garden“). */

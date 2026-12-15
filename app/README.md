@@ -59,6 +59,6 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | ------- | ------------------------------------------------------------------------------ | ------------------ |
 | 1       | Ablaufwerte je Pflanze, eigene Regeln (Schema v9), Reiter „Regeln“ im Kalender | automatisiert grün |
 | 2       | Anbauplanung mit Saatgutbedarf (Schema v10), Reiter „Planung“ im Garten        | automatisiert grün |
-| 3       | Einzelpflanzen (Schema v11)                                                    | offen              |
+| 3       | Einzelpflanzen (Schema v11), Seite einer Pflanze                               | automatisiert grün |
 | 4       | Etiketten mit QR-Code                                                          | offen              |
 | 5       | Abschluss 0.4, gemeinsamer Gerätetest 0.2–0.4                                  | offen              |
