@@ -6,7 +6,7 @@ import { formatStock, parseAmount } from '../inventory/format';
 import { materialTypes, units, wholeUnits, type MaterialType, type Unit } from '../inventory/model';
 import { useInventory, type LotView } from '../inventory/useInventory';
 import { normalizeSearch } from '../library/resolve';
-import { hrefFor, hrefForLot } from '../router';
+import { hashParams, hrefFor, hrefForLot } from '../router';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
 import { LocationSelect, LotBadges, PlantSelect } from './InventoryFields';
@@ -18,8 +18,14 @@ export function InventoryPage() {
   const t = useT();
   const state = useInventory();
   const [query, setQuery] = useState('');
-  const [locationId, setLocationId] = useState<string | null>(null);
+  // Vorauswahl aus der Adresse (Etikett am Lagerort, 0.4 Schritt 4).
+  const [locationId, setLocationId] = useState<string | null>(() => hashParams().get('ort'));
   const searchId = useId();
+  // Unbekannter oder gelöschter Ort aus der Adresse: kein Filter.
+  const location =
+    state.status === 'ready' && locationId !== null && state.tree.byId.has(locationId)
+      ? locationId
+      : null;
 
   return (
     <>
@@ -46,7 +52,7 @@ export function InventoryPage() {
             </div>
             <LocationSelect
               tree={state.tree}
-              value={locationId}
+              value={location}
               onChange={setLocationId}
               label={t('inventory.filterLocation')}
               noneLabel={t('inventory.allLocations')}
@@ -69,7 +75,7 @@ export function InventoryPage() {
           <LotList
             lots={state.lots}
             query={query}
-            within={locationId ? state.tree.subtree(locationId) : null}
+            within={location ? state.tree.subtree(location) : null}
           />
           <CreateLot />
         </>

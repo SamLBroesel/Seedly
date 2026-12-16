@@ -31,7 +31,7 @@ import { fill } from '../i18n';
 import { gardenDate } from '../inventory/actions';
 import { formatAmount, formatGardenDate, parseAmount } from '../inventory/format';
 import { units, type Unit } from '../inventory/model';
-import { hrefFor, hrefForGroup, hrefForLot } from '../router';
+import { hrefFor, hrefForGroup, hrefForLabels, hrefForLot } from '../router';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
 import { GroupFacts, LotSelect } from './CultivationPage';
@@ -106,6 +106,13 @@ function GroupDetail({ state, entry }: { state: Ready; entry: GroupView }) {
           </p>
         )}
         {group.note && <p className="muted">{group.note}</p>}
+        {!deleted && (
+          <p>
+            <a href={hrefForLabels([group.id, ...entry.plants.map((plant) => plant.plant.id)])}>
+              {t('labels.action')}
+            </a>
+          </p>
+        )}
       </section>
       <IndividualPlants state={state} entry={entry} readOnly={deleted} />
       <GroupTasks state={state} entry={entry} />

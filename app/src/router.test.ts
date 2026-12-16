@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { hrefFor, hrefForIndividual, hrefForLot, hrefForPlant, parseHash } from './router';
+import {
+  hrefFor,
+  hrefForIndividual,
+  hrefForInventoryAt,
+  hrefForLabels,
+  hrefForLot,
+  hrefForPlant,
+  parseHash,
+} from './router';
 
 describe('parseHash', () => {
   it('leerer Hash ist die Startseite', () => {
@@ -54,5 +62,11 @@ describe('Bestand', () => {
     expect(parseHash('#/bestand/charge/abc').name).toBe('not-found');
     expect(parseHash(hrefForIndividual(id))).toEqual({ name: 'individual', id });
     expect(parseHash('#/garten/pflanze/abc').name).toBe('not-found');
+    expect(parseHash(`#/q/${id}`)).toEqual({ name: 'qr', id });
+    expect(parseHash(`#/q/${id.toUpperCase()}`)).toEqual({ name: 'qr', id });
+    expect(parseHash('#/q/abc').name).toBe('not-found');
+    expect(parseHash(hrefForLabels([id, id]))).toEqual({ name: 'labels' });
+    expect(hrefForLabels([id])).toBe(`#/etiketten?ids=${id}`);
+    expect(hrefForInventoryAt(id)).toBe(`#/bestand?ort=${id}`);
   });
 });

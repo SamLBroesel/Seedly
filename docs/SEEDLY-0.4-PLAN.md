@@ -58,6 +58,7 @@ Status: **Freigegeben (E1–E4 entschieden 2026-12-09, jeweils wie vorgeschlagen
 - Druckseite `#/etiketten` mit Auswahl (aus Gruppe, Einzelpflanze, Charge, Lagerort oder Listen), Vorlage, Angaben; Druck-CSS mit `@page` und Millimetermaßen; QR nach E4/E5; Adresse `#/q/<ID>` sucht die ID im aktiven Arbeitsbereich (sonst in den anderen auf dem Gerät) und leitet weiter.
 - Zuletzt gewählte Vorlage und Angaben als Geräteeinstellung (keine neue Tabelle; LabelTemplate als eigene Entität erst mit dem Editor).
 - **Akzeptanz:** Unit-Tests: QR-Inhalt nur Link mit ID, Weiterleitung für jede Art, unbekannte ID; E2E: Druckansicht (Maße, keine Überläufe, Seitenumbrüche), QR-Bild vorhanden und mit einem Decoder im Test lesbar; axe.
+- **Umsetzung (2026-12-15):** Seite `#/etiketten` (Reiter „Etiketten“ im Garten), Links „Etikett drucken“ an Gruppe, Pflanze, Charge und Lagerort; `#/q/<ID>` mit Wechsel des Arbeitsbereichs; `qrcode-generator` (MIT) gesichtet und aufgenommen, `jsqr` als Test-Decoder. Details in DECISIONS; Gerätetest-Punkte 36–39 in RESULTS-0.3.
 
 ### Schritt 5 – Abschluss 0.4
 

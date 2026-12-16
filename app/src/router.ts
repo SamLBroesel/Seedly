@@ -17,6 +17,10 @@ export type Route =
   | { name: 'planning' }
   | { name: 'calendar' }
   | { name: 'rules' }
+  /** Etiketten drucken (0.4 Schritt 4). */
+  | { name: 'labels' }
+  /** QR-Adresse eines Etiketts: sucht die ID und leitet weiter. */
+  | { name: 'qr'; id: string }
   /** Anbaugruppe (ID). */
   | { name: 'group'; id: string }
   /** Einzelpflanze einer Anbaugruppe (ID, 0.4 Schritt 3). */
@@ -27,7 +31,7 @@ export type Route =
 
 export type PageName = Exclude<
   Route['name'],
-  'not-found' | 'plant' | 'lot' | 'group' | 'individual'
+  'not-found' | 'plant' | 'lot' | 'group' | 'individual' | 'qr'
 >;
 
 const paths: Record<PageName, string> = {
@@ -46,12 +50,14 @@ const paths: Record<PageName, string> = {
   planning: '/garten/planung',
   calendar: '/kalender',
   rules: '/kalender/regeln',
+  labels: '/etiketten',
 };
 
 const plantPrefix = '/pflanzen/';
 const lotPrefix = '/bestand/charge/';
 const groupPrefix = '/garten/anbau/';
 const individualPrefix = '/garten/pflanze/';
+const qrPrefix = '/q/';
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function parseHash(hash: string): Route {
@@ -72,6 +78,10 @@ export function parseHash(hash: string): Route {
   if (normalized.startsWith(individualPrefix)) {
     const id = normalized.slice(individualPrefix.length);
     if (idPattern.test(id)) return { name: 'individual', id };
+  }
+  if (normalized.startsWith(qrPrefix)) {
+    const id = normalized.slice(qrPrefix.length).toLowerCase();
+    if (idPattern.test(id)) return { name: 'qr', id };
   }
   const match = (Object.keys(paths) as PageName[]).find((name) => paths[name] === normalized);
   return match ? { name: match } : { name: 'not-found', path: normalized };
@@ -110,6 +120,18 @@ export function hrefForPlanning(plantRef?: string): string {
   return plantRef
     ? `#${paths.planning}?${new URLSearchParams({ pflanze: plantRef }).toString()}`
     : `#${paths.planning}`;
+}
+
+/** Bestand, gefiltert auf einen Lagerort (Ziel eines Etiketts am Lagerort). */
+export function hrefForInventoryAt(locationId: string): string {
+  return `#${paths.inventory}?${new URLSearchParams({ ort: locationId }).toString()}`;
+}
+
+/** Etiketten mit vorgewählten Objekten. */
+export function hrefForLabels(ids: readonly string[] = []): string {
+  return ids.length > 0
+    ? `#${paths.labels}?${new URLSearchParams({ ids: ids.join(',') }).toString()}`
+    : `#${paths.labels}`;
 }
 
 /** Parameter hinter „?“ in der Hash-Adresse. */

@@ -7,6 +7,7 @@ const tabs: { target: PageName; label: MessageKey }[] = [
   { target: 'garden', label: 'gardenTabs.cultivation' },
   { target: 'planning', label: 'gardenTabs.planning' },
   { target: 'areas', label: 'gardenTabs.areas' },
+  { target: 'labels', label: 'gardenTabs.labels' },
 ];
 
 export function GardenTabs({ current }: { current: PageName }) {

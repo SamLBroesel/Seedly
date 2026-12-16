@@ -11,6 +11,8 @@ export const storageKeys = {
   dropboxAuth: `${storageKeyPrefix}dropbox.auth`,
   /** Zeitpunkt der letzten .seedly-Sicherung auf diesem Gerät (Hinweis auf regelmäßige Sicherung). */
   lastBackupExport: `${storageKeyPrefix}backup.lastExport`,
+  /** Zuletzt gewählte Etikettenvorlage und Angaben (0.4 Schritt 4; nur dieses Gerät). */
+  labels: `${storageKeyPrefix}labels`,
 } as const;
 
 /** sessionStorage: nur für die Dauer eines Ablaufs (Anmeldung, Wiederherstellen). */

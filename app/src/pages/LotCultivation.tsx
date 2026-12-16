@@ -1,7 +1,7 @@
 import { sowingGermination, summarizeGroups, type GroupSummary } from '../cultivation/lifecycle';
 import { useRepositoryQuery } from '../data/useRepositoryQuery';
 import { fill } from '../i18n';
-import { hrefForGroup, hrefForSowing } from '../router';
+import { hrefForGroup, hrefForLabels, hrefForSowing } from '../router';
 import { useT } from '../ui';
 
 /**
@@ -41,6 +41,8 @@ export function LotCultivation(props: {
       {!props.readOnly && (
         <p>
           <a href={hrefForSowing({ lotId: props.lotId })}>{t('lotCultivation.sow')}</a>
+          {' · '}
+          <a href={hrefForLabels([props.lotId])}>{t('labels.action')}</a>
         </p>
       )}
       {rate && (

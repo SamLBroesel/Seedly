@@ -9,6 +9,8 @@ import { CultivationPage } from './pages/CultivationPage';
 import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { GroupPage } from './pages/GroupPage';
 import { IndividualPlantPage } from './pages/IndividualPlantPage';
+import { LabelsPage } from './pages/LabelsPage';
+import { QrPage } from './pages/QrPage';
 import { GardenPage } from './pages/GardenPage';
 import { HomePage } from './pages/HomePage';
 import { InventoryPage } from './pages/InventoryPage';
@@ -44,7 +46,7 @@ const navigation: { target: PageName; label: MessageKey; icon: string }[] = [
 ];
 
 /** Seiten, die in der Navigation unter einem Hauptbereich hervorgehoben werden. */
-const sectionOf: Record<PageName | 'plant' | 'lot' | 'group' | 'individual', PageName> = {
+const sectionOf: Record<PageName | 'plant' | 'lot' | 'group' | 'individual' | 'qr', PageName> = {
   home: 'home',
   garden: 'garden',
   areas: 'garden',
@@ -53,6 +55,8 @@ const sectionOf: Record<PageName | 'plant' | 'lot' | 'group' | 'individual', Pag
   rules: 'calendar',
   group: 'garden',
   individual: 'garden',
+  labels: 'garden',
+  qr: 'home',
   plants: 'inventory',
   plant: 'inventory',
   inventory: 'inventory',
@@ -244,6 +248,10 @@ function Page({ route }: { route: Route }) {
       return <RulesPage />;
     case 'group':
       return <GroupPage groupId={route.id} />;
+    case 'labels':
+      return <LabelsPage />;
+    case 'qr':
+      return <QrPage id={route.id} />;
     case 'individual':
       return <IndividualPlantPage plantId={route.id} />;
     case 'shopping':

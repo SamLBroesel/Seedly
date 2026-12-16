@@ -4,7 +4,7 @@ import { fill } from '../i18n';
 import { createLocation, deleteLocation, updateLocation } from '../inventory/actions';
 import type { LocationNode } from '../inventory/stock';
 import { useInventory } from '../inventory/useInventory';
-import { hrefFor } from '../router';
+import { hrefFor, hrefForLabels } from '../router';
 import { Heading, useT } from '../ui';
 import { LocationSelect } from './InventoryFields';
 import { useAction } from './useAction';
@@ -128,6 +128,12 @@ function LocationItem(props: { node: LocationNode; lots: number; state: Ready })
           >
             {t('locations.delete')}
           </button>
+          <a
+            href={hrefForLabels([location.id])}
+            aria-label={fill(t('labels.actionNamed'), { name: location.name })}
+          >
+            {t('labels.action')}
+          </a>
         </div>
       )}
       {mode === 'edit' && (

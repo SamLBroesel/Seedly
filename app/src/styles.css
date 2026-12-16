@@ -864,3 +864,110 @@ button:disabled {
   margin-inline-end: 6px;
   vertical-align: middle;
 }
+
+/*
+ * Etiketten (0.4 Schritt 4): Bögen in Millimetern; die Vorschau ist zugleich die Druckausgabe.
+ * Etiketten bleiben schwarz auf weiß (Druck), unabhängig vom Design der App.
+ */
+.label-preview {
+  margin-top: 16px;
+  overflow-x: auto;
+}
+
+.label-sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: max-content;
+}
+
+.label-sheet {
+  display: grid;
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  align-content: start;
+  background: #fff;
+  color: #000;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 25%);
+  overflow: hidden;
+}
+
+.label {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 1.5mm;
+  padding: 1.5mm;
+  overflow: hidden;
+  outline: 0.2mm dashed #bbb;
+  outline-offset: -0.1mm;
+}
+
+.label-qr {
+  flex: none;
+}
+
+.label-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+  font-family: system-ui, sans-serif;
+}
+
+.label-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.label-line--small {
+  font-size: 0.85em;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  /* Nur die Bögen drucken: App-Rahmen und Bedienung ausblenden. */
+  body:has(.label-sheets) {
+    background: #fff;
+  }
+
+  body:has(.label-sheets) #root > :not(main),
+  body:has(.label-sheets) .no-print {
+    display: none !important;
+  }
+
+  body:has(.label-sheets) main {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .label-preview {
+    margin: 0;
+    overflow: visible;
+  }
+
+  .label-sheets {
+    display: block;
+  }
+
+  .label-sheet {
+    box-shadow: none;
+    break-after: page;
+  }
+
+  .label-sheet:last-child {
+    break-after: auto;
+  }
+
+  .label {
+    outline: none;
+  }
+}

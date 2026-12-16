@@ -22,6 +22,7 @@ const pages = [
   './#/garten/planung',
   './#/kalender',
   './#/kalender/regeln',
+  './#/etiketten',
   './#/gibt-es-nicht',
 ];
 
@@ -79,6 +80,7 @@ test('Bedienelemente sind mindestens 44 px hoch (Touch-Ziele)', async ({ page })
     './#/garten/planung',
     './#/kalender',
     './#/kalender/regeln',
+    './#/etiketten',
   ]) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();

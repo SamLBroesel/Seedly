@@ -133,6 +133,10 @@ Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederher
 33. **Ereignis für einzelne Pflanzen:** Gießen, „Gilt für: einzelne Pflanzen“, Nr. 1 wählen. Im Verlauf steht „Gießen · für Nr. 1“; eine offene Gieß-Aufgabe der Gruppe bleibt offen. Dasselbe mit allen lebenden Pflanzen gewählt gilt für die ganze Gruppe und erledigt die Aufgabe.
 34. **Pflanzenseite und Aufteilen:** Nr. 1 öffnen, „Bearbeiten“: Name „Ochsenherz“, eigene Fläche wählen, speichern; „Ereignis für diese Pflanze“ → Schnitt. Zurück an der Gruppe: „Aufteilen“ zeigt die Pflanzen zur Auswahl; Nr. 4 mit einem Beet abteilen. Die neue Gruppe hat 1 Pflanze (Nr. 4), die alte 3 (oder 2 nach Punkt 32). Die neue Gruppe löschen: Nr. 4 ist wieder in der alten Gruppe.
 35. **Zwei Geräte:** Dieselbe Gruppe offline auf Gerät A mit 4, auf Gerät B mit 5 Pflanzen einzeln führen, dann online abgleichen: Auf beiden Geräten gibt es Nr. 1–5 genau einmal. Auf A Nr. 3 löschen, auf B gleichzeitig Nr. 2 als Verlust erfassen: Nach dem Abgleich zeigen beide Geräte dieselbe Anzahl.
+36. **Etiketten von der Gruppe aus** (Gruppe aus Punkt 31 → „Etikett drucken“): Garten → „Etiketten“ öffnet sich mit der Gruppe und ihren Pflanzen; die Vorschau zeigt den Bogen 70 × 37 mm mit QR-Codes. Vorlage und Angaben wechseln: Die Vorschau folgt sofort; nach dem Neuladen ist die Wahl noch da.
+37. **Druck:** „Drucken“ → im Druckdialog A4, Skalierung 100 %, keine Ränder, Kopf- und Fußzeilen aus. Auf dem Papier (oder als PDF) stehen nur die Etiketten; ein Etikett misst nachgemessen 70 × 37 mm bzw. 50 × 30 mm. Bitte Drucker und Browser notieren.
+38. **QR mit der Handykamera:** Den gedruckten Code mit der Kamera-App scannen: Seedly öffnet die Seite der Gruppe bzw. Pflanze (installierte App oder Browser). Ein Code einer Charge führt zur Charge, eines Lagerorts zum Bestand an diesem Ort.
+39. **Anderer Arbeitsbereich und fremdes Gerät:** Einen Code aus Arbeitsbereich A scannen, während B aktiv ist: Seedly wechselt zu A. Auf einem Gerät ohne diesen Arbeitsbereich erscheint „Auf diesem Gerät nicht vorhanden“.
 
 ## Freigabe
 
