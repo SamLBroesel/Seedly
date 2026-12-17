@@ -10,6 +10,10 @@ import { workspaceSchema } from './model';
 import { startCultivation } from '../cultivation/actions';
 import { cultivationEventSchema } from '../cultivation/model';
 import { addPlants } from '../cultivation/plants';
+import { createLot } from '../inventory/actions';
+import { addPhoto } from '../photos/actions';
+import { attachmentSchema } from '../photos/model';
+import { createJournalEntry } from '../journal/actions';
 
 // Migrationsrahmen (0.1 Schritt 3) mit einer künstlichen nächsten Version: Sicherung vor jeder
 // Migration, Abbruch rollt zurück, neuere Datenbank wird nicht geöffnet, anderes Fenster lädt neu.
@@ -303,5 +307,61 @@ describe('Migrationsrahmen', () => {
     // Die Gruppe lässt sich nach der Migration einzeln führen.
     await addPlants(state.repository, workspace.id, group.id, 1);
     expect(await db.individualPlants.where('groupId').equals(group.id).count()).toBe(1);
+  });
+
+  it('echte Migration v11 → v12 (Tagebuch): Fotos aus 0.2–0.4 behalten ihre Charge unverändert', async () => {
+    const name = nextName();
+    const v11 = openDatabase(name, dexieOptions, schemaVersions.slice(0, 11));
+    const repo = new Repository(v11);
+    const workspace = await repo.createWorkspace('Garten');
+    const lot = await createLot(repo, workspace.id, {
+      materialType: 'seed',
+      unit: 'piece',
+      label: 'Bohne',
+    });
+    // Foto, wie 0.4 es geschrieben hat (ohne Eintragsbezug).
+    const photo = await addPhoto(
+      repo,
+      workspace.id,
+      { kind: 'lot', id: lot.id },
+      {
+        name: 'tuete.jpg',
+        mimeType: 'image/jpeg',
+        data: new Uint8Array([1, 2, 3]).buffer,
+      },
+    );
+    const stored = await v11.attachments.get(photo.id);
+    expect(stored && 'entryId' in stored).toBe(false);
+    v11.close();
+
+    const state = await init(name);
+    expect(state).toMatchObject({ status: 'ready', version: current, migratedFrom: 11 });
+    if (state.status !== 'ready') return;
+    const db = state.repository.db;
+    expect(await db.journalEntries.count()).toBe(0);
+    const migrated = await db.attachments.where('lotId').equals(lot.id).toArray();
+    expect(migrated).toEqual([stored]);
+    expect(attachmentSchema.parse(migrated[0])).toMatchObject({ lotId: lot.id });
+    expect(await db.blobs.get(photo.sha256)).toBeDefined();
+    // Nach der Migration: Eintrag mit Foto, über den neuen Index auffindbar.
+    const entry = await createJournalEntry(
+      state.repository,
+      workspace.id,
+      { occurredOn: '2026-05-01', text: null, subject: { kind: 'lot', id: lot.id } },
+      { withPhotos: true },
+    );
+    await addPhoto(
+      state.repository,
+      workspace.id,
+      { kind: 'entry', id: entry.id },
+      {
+        name: 'keimling.jpg',
+        mimeType: 'image/jpeg',
+        data: new Uint8Array([4, 5, 6]).buffer,
+      },
+    );
+    expect(await db.attachments.where('entryId').equals(entry.id).count()).toBe(1);
+    expect(await db.attachments.where('lotId').equals(lot.id).count()).toBe(1);
+    expect(await db.journalEntries.where('subject.id').equals(lot.id).count()).toBe(1);
   });
 });

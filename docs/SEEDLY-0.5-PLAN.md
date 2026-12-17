@@ -36,6 +36,7 @@ Status: **Plan beschlossen 2026-12-17** (Auftraggeber: „ja, übernehmen. Die V
 - Seite „Tagebuch“ (Garten → Reiter „Tagebuch“): Zeitleiste aus Einträgen und Ereignissen, Filter nach Bezug und Zeitraum, neuer Eintrag mit Fotos; an Fläche, Gruppe, Pflanze und Charge ein Abschnitt „Tagebuch“ mit „Eintrag schreiben“ (Bezug vorbelegt).
 - Abgleich: Text nach Feldregel (gleiches Feld auf zwei Geräten → Konflikt wie bisher), Fotos werden zusammengeführt (SYNC).
 - **Akzeptanz:** Unit-Tests: Zeitleiste in richtiger Reihenfolge, Filter, Löschen eines Bezugs (Eintrag bleibt, Bezug entfällt sichtbar), Migration der Fotos v11→v12, zwei Geräte; E2E offline mit Foto; axe.
+- **Umsetzung (2026-12-17):** Schema v12 (`journalEntries`, Index `entryId` an den Anhängen), Nutzlast-Schema 6; Reiter „Tagebuch“ im Garten (`#/garten/tagebuch`), Seite eines Eintrags `#/garten/tagebuch/<ID>`, Abschnitt „Tagebuch“ an Gruppe, Einzelpflanze und Charge, Link „Tagebuch“ je Fläche. **Abweichung von E5:** Statt eines allgemeinen Bezugs (Art und ID) mit Umschreiben der vorhandenen Fotos bekommt der Anhang ein zweites, optionales Feld `entryId`; `lotId` darf dafür leer sein. Vorhandene Fotos, Sicherungen, Snapshots und Operationen aus 0.2–0.4 bleiben unverändert gültig, es wird nichts migriert (R2 entfällt). Ein dritter Bezug käme als weiteres Feld dazu. Nicht umgesetzt: abschnittsweises Nachladen aus der Datenbank; die Zeitleiste lädt alle Einträge und zeigt je 50 (Messung in Schritt 5).
 
 ### Schritt 2 – Ernte und Messwerte
 

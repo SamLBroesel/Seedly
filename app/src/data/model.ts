@@ -14,8 +14,10 @@ import { sequenceSteps } from '../tasks/sequences';
  * 4 (0.4 Schritt 2): Aufgaben aus der Anbauplanung (Herkunft „plan“, Planbezug), Planeinträge.
  * 5 (0.4 Schritt 3): Einzelpflanzen; Ereignisse mit Pflanzenbezug (`plantIds`). Ältere Geräte
  * würden das Feld beim Anwenden verlieren und stellen solche Operationen in Quarantäne.
+ * 6 (0.5 Schritt 1): Tagebucheinträge; Fotos mit Eintragsbezug (`entryId`, `lotId` null). Ältere
+ * Geräte könnten solche Fotos nicht lesen und stellen die Operationen in Quarantäne.
  */
-export const payloadSchemaVersion = 5 as const;
+export const payloadSchemaVersion = 6 as const;
 
 export const idSchema = z.uuid();
 export const timestampSchema = z.number().int().nonnegative();

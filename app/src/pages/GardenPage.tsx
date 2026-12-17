@@ -4,6 +4,7 @@ import { createArea, deleteArea, updateArea } from '../garden/actions';
 import { areaKinds, areaSize, type AreaFields, type AreaKind } from '../garden/model';
 import { useGarden, type AreaNode } from '../garden/useGarden';
 import { fill } from '../i18n';
+import { hrefForJournal } from '../router';
 import { parseAmount } from '../inventory/format';
 import { formatNumber } from '../library/format';
 import { lightLevels } from '../library/model';
@@ -127,6 +128,12 @@ function AreaItem(props: { node: AreaNode; state: Ready }) {
           >
             {t('locations.delete')}
           </button>
+          <a
+            href={hrefForJournal(`area:${area.id}`)}
+            aria-label={fill(t('journal.areaLinkNamed'), { name: area.name })}
+          >
+            {t('journal.areaLink')}
+          </a>
         </div>
       )}
       {mode === 'edit' && (

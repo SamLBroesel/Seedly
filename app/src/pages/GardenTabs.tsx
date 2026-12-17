@@ -2,9 +2,11 @@ import type { MessageKey } from '../i18n';
 import { hrefFor, type PageName } from '../router';
 import { useT } from '../ui';
 
-// Bereich „Garten“ (0.3): Anbau, Planung (0.4) und Flächen als Reiter (wie „Bestand“, C1).
+// Bereich „Garten“ (0.3): Anbau, Tagebuch (0.5), Planung (0.4) und Flächen als Reiter (wie
+// „Bestand“, C1).
 const tabs: { target: PageName; label: MessageKey }[] = [
   { target: 'garden', label: 'gardenTabs.cultivation' },
+  { target: 'journal', label: 'gardenTabs.journal' },
   { target: 'planning', label: 'gardenTabs.planning' },
   { target: 'areas', label: 'gardenTabs.areas' },
   { target: 'labels', label: 'gardenTabs.labels' },

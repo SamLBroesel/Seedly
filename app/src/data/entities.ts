@@ -24,6 +24,7 @@ import { taskSchema } from '../tasks/model';
 import { ruleFieldNames, ruleSchema } from '../rules/model';
 import { planEntryConflictFields, planEntrySchema } from '../planning/model';
 import { attachmentSchema } from '../photos/model';
+import { journalConflictFields, journalEntrySchema } from '../journal/model';
 import { workspaceSchema } from './model';
 
 // Registrierung der synchronisierten Entitätsarten. Neue Fachmodule tragen sich hier ein (plus
@@ -221,6 +222,16 @@ export const entityDefinitions = {
     table: 'individualPlants',
     schema: individualPlantSchema,
     conflictFields: ['name', 'areaId', 'groupId'],
+    immutable: false,
+    softDelete: true,
+    workspaceField: 'workspaceId',
+  },
+  // 0.5 Schritt 1: Tagebuch (Schema v12). Fotos daran sind Anhänge mit `entryId`.
+  journalEntry: {
+    type: 'journalEntry',
+    table: 'journalEntries',
+    schema: journalEntrySchema,
+    conflictFields: journalConflictFields,
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

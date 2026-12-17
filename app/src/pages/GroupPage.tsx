@@ -32,6 +32,7 @@ import { gardenDate } from '../inventory/actions';
 import { formatAmount, formatGardenDate, parseAmount } from '../inventory/format';
 import { units, type Unit } from '../inventory/model';
 import { hrefFor, hrefForGroup, hrefForLabels, hrefForLot } from '../router';
+import { JournalSection } from './JournalSection';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
 import { GroupFacts, LotSelect } from './CultivationPage';
@@ -117,6 +118,7 @@ function GroupDetail({ state, entry }: { state: Ready; entry: GroupView }) {
       <IndividualPlants state={state} entry={entry} readOnly={deleted} />
       <GroupTasks state={state} entry={entry} />
       <Timeline state={state} entry={entry} readOnly={deleted} />
+      <JournalSection subject={{ kind: 'group', id: group.id }} readOnly={deleted} />
       {!deleted && (
         <>
           <AddEvent state={state} entry={entry} />

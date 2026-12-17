@@ -238,11 +238,16 @@ describe('Sicherung mit Fotos (Formatversion 3)', () => {
       unit: 'piece',
     });
     const bytes = new Uint8Array(3000).map((_, index) => (index * 7) % 256);
-    const photo = await addPhoto(repo, garden.id, lot.id, {
-      name: 'tuete.jpg',
-      mimeType: 'image/jpeg',
-      data: bytes.buffer,
-    });
+    const photo = await addPhoto(
+      repo,
+      garden.id,
+      { kind: 'lot', id: lot.id },
+      {
+        name: 'tuete.jpg',
+        mimeType: 'image/jpeg',
+        data: bytes.buffer,
+      },
+    );
     return { db, garden, photo, bytes };
   }
 

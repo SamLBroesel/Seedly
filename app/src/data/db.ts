@@ -14,6 +14,7 @@ import type { PlanEntry } from '../planning/model';
 import type { GardenArea } from '../garden/model';
 import type { Plant, PlantCategory, PlantOverride } from '../library/model';
 import type { Attachment, StoredBlob, Transfer } from '../photos/model';
+import type { JournalEntry } from '../journal/model';
 import type { OutboxEntry, Workspace } from './model';
 import type { HlcState } from './hlc';
 
@@ -122,6 +123,7 @@ export type SeedlyDatabase = Dexie & {
   rules: EntityTable<Rule, 'id'>;
   planEntries: EntityTable<PlanEntry, 'id'>;
   individualPlants: EntityTable<IndividualPlant, 'id'>;
+  journalEntries: EntityTable<JournalEntry, 'id'>;
 };
 
 /** Eigener Name, getrennt vom Prototyp (`seedly-prototype`, D3). */
@@ -248,6 +250,17 @@ export const schemaVersions: readonly SchemaVersion[] = [
     version: 11,
     stores: {
       individualPlants: 'id, workspaceId, groupId',
+    },
+  },
+  /**
+   * 0.5 Schritt 1: Tagebuch (E1). Fotos erhalten optional den Eintragsbezug (E5); bestehende Fotos
+   * behalten ihre Charge und werden nicht umgeschrieben.
+   */
+  {
+    version: 12,
+    stores: {
+      journalEntries: 'id, workspaceId, subject.id',
+      attachments: 'id, workspaceId, lotId, sha256, entryId',
     },
   },
 ];

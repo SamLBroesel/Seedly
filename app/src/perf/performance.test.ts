@@ -182,11 +182,16 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         for (let i = 0; i < counts.photos; i++) {
           const lot = created[(i * 7) % created.length];
           if (!lot) throw new Error('Charge fehlt');
-          await addPhoto(repo, ws, lot.id, {
-            name: `foto-${i + 1}.png`,
-            mimeType: 'image/png',
-            data: photoBytes(i),
-          });
+          await addPhoto(
+            repo,
+            ws,
+            { kind: 'lot', id: lot.id },
+            {
+              name: `foto-${i + 1}.png`,
+              mimeType: 'image/png',
+              data: photoBytes(i),
+            },
+          );
         }
         return created;
       });

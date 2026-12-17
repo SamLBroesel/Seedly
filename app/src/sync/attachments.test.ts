@@ -55,7 +55,12 @@ async function setup(provider: SyncProvider, engine: { maxAttempts?: number } = 
 }
 
 function add(device: VirtualDevice, ws: string, lotId: string, data: ArrayBuffer, name = 'x.jpg') {
-  return addPhoto(device.repo, ws, lotId, { name, mimeType: 'image/jpeg', data });
+  return addPhoto(
+    device.repo,
+    ws,
+    { kind: 'lot', id: lotId },
+    { name, mimeType: 'image/jpeg', data },
+  );
 }
 
 /** Abgleich der Metadaten, danach Übertragung der Inhalte (wie der Controller). */

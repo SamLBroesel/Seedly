@@ -359,11 +359,16 @@ describe('SyncController: Fotoinhalte (P12)', () => {
       label: 'Bohne',
     });
     const data = new Uint8Array(600 * 1024).map((_, i) => i % 251).buffer;
-    const photo = await addPhoto(a.repository, a.first.id, lot.id, {
-      name: 'beet.jpg',
-      mimeType: 'image/jpeg',
-      data,
-    });
+    const photo = await addPhoto(
+      a.repository,
+      a.first.id,
+      { kind: 'lot', id: lot.id },
+      {
+        name: 'beet.jpg',
+        mimeType: 'image/jpeg',
+        data,
+      },
+    );
     const steps: string[] = [];
     a.controller.subscribe(() => {
       const step = a.controller.getState().transferProgress?.step;

@@ -3,6 +3,8 @@ import {
   hrefFor,
   hrefForIndividual,
   hrefForInventoryAt,
+  hrefForJournal,
+  hrefForJournalEntry,
   hrefForLabels,
   hrefForLot,
   hrefForPlant,
@@ -68,5 +70,16 @@ describe('Bestand', () => {
     expect(parseHash(hrefForLabels([id, id]))).toEqual({ name: 'labels' });
     expect(hrefForLabels([id])).toBe(`#/etiketten?ids=${id}`);
     expect(hrefForInventoryAt(id)).toBe(`#/bestand?ort=${id}`);
+  });
+
+  it('Tagebuch und Eintrag (0.5)', () => {
+    const id = '019b0000-0000-7000-8000-000000000001';
+    expect(parseHash(hrefFor('journal'))).toEqual({ name: 'journal' });
+    expect(hrefForJournal(`group:${id}`, { write: true })).toBe(
+      `#/garten/tagebuch?bezug=group%3A${id}&neu=1`,
+    );
+    expect(parseHash(hrefForJournal(`group:${id}`))).toEqual({ name: 'journal' });
+    expect(parseHash(hrefForJournalEntry(id))).toEqual({ name: 'journalEntry', id });
+    expect(parseHash('#/garten/tagebuch/abc').name).toBe('not-found');
   });
 });

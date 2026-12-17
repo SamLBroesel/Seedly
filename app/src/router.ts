@@ -15,6 +15,10 @@ export type Route =
   | { name: 'garden' }
   | { name: 'areas' }
   | { name: 'planning' }
+  /** Tagebuch (0.5 Schritt 1). */
+  | { name: 'journal' }
+  /** Tagebucheintrag (ID). */
+  | { name: 'journalEntry'; id: string }
   | { name: 'calendar' }
   | { name: 'rules' }
   /** Etiketten drucken (0.4 Schritt 4). */
@@ -31,7 +35,7 @@ export type Route =
 
 export type PageName = Exclude<
   Route['name'],
-  'not-found' | 'plant' | 'lot' | 'group' | 'individual' | 'qr'
+  'not-found' | 'plant' | 'lot' | 'group' | 'individual' | 'qr' | 'journalEntry'
 >;
 
 const paths: Record<PageName, string> = {
@@ -48,6 +52,7 @@ const paths: Record<PageName, string> = {
   garden: '/garten',
   areas: '/garten/flaechen',
   planning: '/garten/planung',
+  journal: '/garten/tagebuch',
   calendar: '/kalender',
   rules: '/kalender/regeln',
   labels: '/etiketten',
@@ -58,6 +63,7 @@ const lotPrefix = '/bestand/charge/';
 const groupPrefix = '/garten/anbau/';
 const individualPrefix = '/garten/pflanze/';
 const qrPrefix = '/q/';
+const journalEntryPrefix = '/garten/tagebuch/';
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function parseHash(hash: string): Route {
@@ -78,6 +84,10 @@ export function parseHash(hash: string): Route {
   if (normalized.startsWith(individualPrefix)) {
     const id = normalized.slice(individualPrefix.length);
     if (idPattern.test(id)) return { name: 'individual', id };
+  }
+  if (normalized.startsWith(journalEntryPrefix)) {
+    const id = normalized.slice(journalEntryPrefix.length);
+    if (idPattern.test(id)) return { name: 'journalEntry', id };
   }
   if (normalized.startsWith(qrPrefix)) {
     const id = normalized.slice(qrPrefix.length).toLowerCase();
@@ -132,6 +142,22 @@ export function hrefForLabels(ids: readonly string[] = []): string {
   return ids.length > 0
     ? `#${paths.labels}?${new URLSearchParams({ ids: ids.join(',') }).toString()}`
     : `#${paths.labels}`;
+}
+
+/**
+ * Tagebuch, gefiltert auf einen Bezug (`<art>:<id>`); `write` öffnet „Eintrag schreiben“ mit
+ * diesem Bezug.
+ */
+export function hrefForJournal(subject?: string | null, options: { write?: boolean } = {}): string {
+  const params = new URLSearchParams();
+  if (subject) params.set('bezug', subject);
+  if (options.write) params.set('neu', '1');
+  const query = params.toString();
+  return query ? `#${paths.journal}?${query}` : `#${paths.journal}`;
+}
+
+export function hrefForJournalEntry(id: string): string {
+  return `#${journalEntryPrefix}${id}`;
 }
 
 /** Parameter hinter „?“ in der Hash-Adresse. */

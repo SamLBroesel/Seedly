@@ -3,7 +3,7 @@ import { getRepository } from '../data/instance';
 import { useRepositoryQuery } from '../data/useRepositoryQuery';
 import { fill, type Locale } from '../i18n';
 import { addPhoto, deletePhoto } from '../photos/actions';
-import type { Attachment, Transfer } from '../photos/model';
+import type { Attachment, PhotoOwner, Transfer } from '../photos/model';
 import { jpegName, resizePhoto } from '../photos/resize';
 import { useDeviceSettings } from '../settings';
 import { useT, type Translate } from '../ui';
@@ -20,20 +20,23 @@ interface PhotoView {
 }
 
 /**
- * Fotos einer Charge (B2): aufnehmen oder auswählen, vor dem Speichern verkleinern (JPEG,
+ * Fotos einer Charge (B2) oder eines Tagebucheintrags (0.5, E5): aufnehmen oder auswählen, vor dem Speichern verkleinern (JPEG,
  * höchstens 2048 px, Metadaten wie der Aufnahmeort entfallen), offline ablegen; Übertragung
  * beim nächsten Abgleich.
  */
-export function PhotoSection(props: { workspaceId: string; lotId: string; readOnly: boolean }) {
+export function PhotoSection(props: { workspaceId: string; owner: PhotoOwner; readOnly: boolean }) {
+  const { owner } = props;
   const t = useT();
   const [{ locale }] = useDeviceSettings();
   const cameraId = useId();
   const fileId = useId();
+  const headingId = useId();
   const { busy, run, view } = useAction();
   const [cameraHint, setCameraHint] = useState(false);
   const photos = useRepositoryQuery(async (repository) => {
     const db = repository.db;
-    const attachments = (await db.attachments.where('lotId').equals(props.lotId).toArray())
+    const index = owner.kind === 'lot' ? 'lotId' : 'entryId';
+    const attachments = (await db.attachments.where(index).equals(owner.id).toArray())
       .filter((attachment) => attachment.deletedAt === null)
       .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
     return Promise.all(
@@ -43,7 +46,7 @@ export function PhotoSection(props: { workspaceId: string; lotId: string; readOn
         transfer: (await db.transfers.get([attachment.workspaceId, attachment.sha256])) ?? null,
       })),
     );
-  }, `photos:${props.lotId}`);
+  }, `photos:${owner.kind}:${owner.id}`);
 
   /**
    * Öffnet sich die Kamera, verliert die Seite den Fokus. Geschieht das nicht, hat Android das
@@ -71,7 +74,7 @@ export function PhotoSection(props: { workspaceId: string; lotId: string; readOn
     if (!file) return;
     void run(async () => {
       const photo = await resizePhoto(file);
-      await addPhoto(getRepository(), props.workspaceId, props.lotId, {
+      await addPhoto(getRepository(), props.workspaceId, owner, {
         name: jpegName(file.name),
         mimeType: photo.mimeType,
         data: photo.data,
@@ -83,9 +86,9 @@ export function PhotoSection(props: { workspaceId: string; lotId: string; readOn
   };
 
   return (
-    <section className="card" aria-labelledby="lot-photos">
-      <h2 id="lot-photos">{t('photos.heading')}</h2>
-      <p className="muted">{t('photos.intro')}</p>
+    <section className="card" aria-labelledby={headingId}>
+      <h2 id={headingId}>{t('photos.heading')}</h2>
+      <p className="muted">{t(owner.kind === 'lot' ? 'photos.intro' : 'photos.introEntry')}</p>
       {!props.readOnly && (
         <div className="actions">
           <label className="file-button" htmlFor={cameraId}>
@@ -165,11 +168,11 @@ export function PhotoSection(props: { workspaceId: string; lotId: string; readOn
   );
 }
 
-function PhotoThumb({ photo, t }: { photo: PhotoView; t: Translate }) {
+/** Objekt-URL des lokal gespeicherten Inhalts; null, solange er fehlt oder lädt. */
+function useBlobUrl(sha256: string, enabled: boolean): string | null {
   const [url, setUrl] = useState<string | null>(null);
-  const { sha256, name } = photo.attachment;
   useEffect(() => {
-    if (!photo.local) return;
+    if (!enabled) return;
     let created: string | null = null;
     let cancelled = false;
     void getRepository()
@@ -183,8 +186,14 @@ function PhotoThumb({ photo, t }: { photo: PhotoView; t: Translate }) {
       cancelled = true;
       if (created) URL.revokeObjectURL(created);
     };
-  }, [sha256, photo.local]);
-  if (!photo.local || !url) {
+  }, [sha256, enabled]);
+  return enabled ? url : null;
+}
+
+function PhotoThumb({ photo, t }: { photo: PhotoView; t: Translate }) {
+  const { sha256, name } = photo.attachment;
+  const url = useBlobUrl(sha256, photo.local);
+  if (!url) {
     return <div className="photo-thumb photo-placeholder" aria-hidden="true" />;
   }
   return (
@@ -192,6 +201,20 @@ function PhotoThumb({ photo, t }: { photo: PhotoView; t: Translate }) {
       <img className="photo-thumb" src={url} alt={name} />
     </a>
   );
+}
+
+/**
+ * Kleines Vorschaubild (Zeitleiste des Tagebuchs). Fehlt der Inhalt noch (Abgleich), steht ein
+ * Platzhalter mit dem Namen da.
+ */
+export function PhotoPreview({ attachment }: { attachment: Attachment }) {
+  const url = useBlobUrl(attachment.sha256, true);
+  if (!url) {
+    return (
+      <span className="photo-preview photo-placeholder" role="img" aria-label={attachment.name} />
+    );
+  }
+  return <img className="photo-preview" src={url} alt={attachment.name} />;
 }
 
 function describeStatus(photo: PhotoView, t: Translate): string {

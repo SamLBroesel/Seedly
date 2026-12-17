@@ -1,6 +1,6 @@
 import { sha256Hex } from '../data/hash';
 import { DomainError, type Repository } from '../data/repository';
-import { attachmentSchema, maxAttachmentBytes, type Attachment } from './model';
+import { attachmentSchema, maxAttachmentBytes, type Attachment, type PhotoOwner } from './model';
 
 // Schreibaktionen für Fotos. Inhalt, Übertragungszustand und Metadaten werden in einer
 // Transaktion geschrieben; nur die Metadaten gehen als Operation in die Outbox.
@@ -15,7 +15,7 @@ export interface NewPhoto {
 export async function addPhoto(
   repository: Repository,
   workspaceId: string,
-  lotId: string,
+  owner: PhotoOwner,
   photo: NewPhoto,
 ): Promise<Attachment> {
   const size = photo.data.byteLength;
@@ -26,11 +26,12 @@ export async function addPhoto(
   const sha256 = await sha256Hex(photo.data);
   return repository.mutate(async (ctx) => {
     const db = repository.db;
-    const lot = await db.lots.get(lotId);
-    if (!lot || lot.workspaceId !== workspaceId) {
-      throw new DomainError('not-found', 'Charge nicht gefunden');
+    const target =
+      owner.kind === 'lot' ? await db.lots.get(owner.id) : await db.journalEntries.get(owner.id);
+    if (!target || target.workspaceId !== workspaceId) {
+      throw new DomainError('not-found', 'Bezug des Fotos nicht gefunden');
     }
-    if (lot.deletedAt !== null) throw new DomainError('deleted', 'Charge ist gelöscht');
+    if (target.deletedAt !== null) throw new DomainError('deleted', 'Bezug ist gelöscht');
     if (!(await db.blobs.get(sha256))) {
       await db.blobs.put({
         sha256,
@@ -57,7 +58,8 @@ export async function addPhoto(
     const input = attachmentSchema.safeParse({
       id: ctx.newId(),
       workspaceId,
-      lotId,
+      lotId: owner.kind === 'lot' ? owner.id : null,
+      ...(owner.kind === 'entry' ? { entryId: owner.id } : {}),
       name: photo.name,
       mimeType: photo.mimeType,
       size,

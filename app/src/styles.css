@@ -814,6 +814,40 @@ button:disabled {
   background: var(--inset);
 }
 
+/* Tagebuch (0.5 Schritt 1): Zeitleiste mit kleinen Vorschaubildern. */
+.photo-preview {
+  display: inline-block;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+.photo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journal-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0 0;
+}
+
+.journal-item {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.journal-item:last-child {
+  border-bottom: none;
+}
+
 .file-button {
   display: inline-flex;
   align-items: center;

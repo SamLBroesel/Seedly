@@ -62,3 +62,13 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 | 3       | Einzelpflanzen (Schema v11), Seite einer Pflanze                                                      | automatisiert grün                   |
 | 4       | Etiketten mit QR-Code, Seite `#/etiketten`, QR-Adresse `#/q/<ID>`                                     | automatisiert grün                   |
 | 5       | Abschluss 0.4: Leistungsmessung, `docs/RESULTS-0.4.md`, Version 0.4.0; gemeinsamer Gerätetest 0.2–0.4 | automatisiert grün, Gerätetest offen |
+
+## Stand 0.5 (Plan: `docs/SEEDLY-0.5-PLAN.md`)
+
+| Schritt | Inhalt                                                                                   | Status             |
+| ------- | ---------------------------------------------------------------------------------------- | ------------------ |
+| 1       | Tagebuch mit Fotos (Schema v12), Reiter „Tagebuch“ im Garten, Zeitleiste mit Ereignissen | automatisiert grün |
+| 2       | Ernte (Qualität, Verwendung, kg) und Messwerte                                           | offen              |
+| 3       | Statistik mit Diagrammen und CSV                                                         | offen              |
+| 4       | Saisonrückblick (druckbar)                                                               | offen              |
+| 5       | Abschluss 0.5: Leistungsmessung, `docs/RESULTS-0.5.md`, Version 0.5.0; Gerätetest 0.5    | offen              |

@@ -11,6 +11,7 @@ import { hrefFor, hrefForGroup, hrefForLabels } from '../router';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
 import { AddEvent, eventDetails } from './GroupPage';
+import { JournalSection } from './JournalSection';
 import { PlantStatusBadge, plantLabel } from './IndividualPlants';
 import { LocationSelect } from './InventoryFields';
 import { useAction } from './useAction';
@@ -96,6 +97,7 @@ function PlantDetail({
         )}
       </section>
       <PlantTimeline state={state} plant={plant} group={group} readOnly={deleted} />
+      <JournalSection subject={{ kind: 'plant', id: plant.plant.id }} readOnly={deleted} />
       {!deleted && alive && group.summary.status !== 'closed' && (
         <AddEvent state={state} entry={group} plant={plant} />
       )}

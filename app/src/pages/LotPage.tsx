@@ -38,6 +38,7 @@ import { Heading, useT } from '../ui';
 import { LocationSelect, PlantSelect, ShelfInfo } from './InventoryFields';
 import { LotCultivation } from './LotCultivation';
 import { PhotoSection } from './PhotoSection';
+import { JournalSection } from './JournalSection';
 import { useAction } from './useAction';
 
 type Ready = Extract<ReturnType<typeof useInventory>, { status: 'ready' }>;
@@ -64,8 +65,13 @@ export function LotPage({ lotId }: { lotId: string }) {
     <>
       <LotSummary entry={entry} state={state} />
       {!deleted && <BookForm key={`book-${entry.lot.id}`} entry={entry} state={state} />}
-      <PhotoSection workspaceId={state.workspaceId} lotId={entry.lot.id} readOnly={deleted} />
+      <PhotoSection
+        workspaceId={state.workspaceId}
+        owner={{ kind: 'lot', id: entry.lot.id }}
+        readOnly={deleted}
+      />
       <LotCultivation lotId={entry.lot.id} readOnly={deleted} name={entry.name} />
+      <JournalSection subject={{ kind: 'lot', id: entry.lot.id }} readOnly={deleted} />
       <History entry={entry} state={state} readOnly={deleted} />
       {!deleted && <Relocate key={`move-${entry.lot.id}`} entry={entry} state={state} />}
       {!deleted && entry.lot.unit !== 'unknown' && (

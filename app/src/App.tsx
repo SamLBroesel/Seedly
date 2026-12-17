@@ -10,6 +10,7 @@ import { DiagnosticsPage } from './pages/DiagnosticsPage';
 import { GroupPage } from './pages/GroupPage';
 import { IndividualPlantPage } from './pages/IndividualPlantPage';
 import { LabelsPage } from './pages/LabelsPage';
+import { JournalEntryPage, JournalPage } from './pages/JournalPage';
 import { QrPage } from './pages/QrPage';
 import { GardenPage } from './pages/GardenPage';
 import { HomePage } from './pages/HomePage';
@@ -46,11 +47,13 @@ const navigation: { target: PageName; label: MessageKey; icon: string }[] = [
 ];
 
 /** Seiten, die in der Navigation unter einem Hauptbereich hervorgehoben werden. */
-const sectionOf: Record<PageName | 'plant' | 'lot' | 'group' | 'individual' | 'qr', PageName> = {
+const sectionOf: Record<Exclude<Route['name'], 'not-found'>, PageName> = {
   home: 'home',
   garden: 'garden',
   areas: 'garden',
   planning: 'garden',
+  journal: 'garden',
+  journalEntry: 'garden',
   calendar: 'calendar',
   rules: 'calendar',
   group: 'garden',
@@ -250,6 +253,10 @@ function Page({ route }: { route: Route }) {
       return <GroupPage groupId={route.id} />;
     case 'labels':
       return <LabelsPage />;
+    case 'journal':
+      return <JournalPage />;
+    case 'journalEntry':
+      return <JournalEntryPage entryId={route.id} />;
     case 'qr':
       return <QrPage id={route.id} />;
     case 'individual':
