@@ -71,7 +71,7 @@ test('Tagebuch offline: Eintrag mit Foto an der Gruppe, Zeitleiste, Filter, bear
   // Weder Text noch Foto: verständliche Meldung
   await form.getByRole('button', { name: 'Speichern' }).click();
   await expect(page.getByTestId('journal-new-error')).toHaveText(
-    'Bitte Text schreiben oder ein Foto hinzufügen.',
+    'Bitte Text schreiben, ein Foto hinzufügen oder einen Messwert eintragen.',
   );
   await form.getByLabel('Text').fill('Erste Keimblätter, Erde feucht halten.');
   await form.getByTestId('journal-photo-file').setInputFiles({

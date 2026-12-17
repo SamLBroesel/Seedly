@@ -1,8 +1,9 @@
-import { hrefFor } from '../router';
+import { hrefFor, hrefForHarvest } from '../router';
 import { fill } from '../i18n';
 import { Heading, useT } from '../ui';
 import { useWorkspaces } from '../workspace';
 import { BackupReminder } from './BackupReminder';
+import { QuickActions } from './GroupPage';
 import { InventoryOverview } from './InventoryOverview';
 import { TodayOverview } from './TodayOverview';
 import { StorageNotice } from './StorageNotice';
@@ -21,6 +22,11 @@ export function HomePage() {
             <a href={hrefFor('workspaces')}>{t('home.workspaceLink')}</a>
           </p>
         )}
+      </section>
+      <section className="card" aria-labelledby="home-quick">
+        <h2 id="home-quick">{t('quick.heading')}</h2>
+        <p className="muted">{t('quick.intro')}</p>
+        <QuickActions harvest={hrefForHarvest()} subject={null} />
       </section>
       <TodayOverview />
       <InventoryOverview />

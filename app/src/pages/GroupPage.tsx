@@ -8,14 +8,19 @@ import {
   updateGroup,
   type EventInput,
 } from '../cultivation/actions';
+import { formatHarvestTotals, harvestTotals } from '../cultivation/harvest';
 import {
   eventIcons,
+  harvestQualities,
   harvestUnits,
+  harvestUses,
   isPlantEventKind,
   plantEventKinds,
   simpleEventKinds,
   type CultivationEvent,
+  type HarvestQuality,
   type HarvestUnit,
+  type HarvestUse,
   type SimpleEventKind,
 } from '../cultivation/model';
 import {
@@ -31,7 +36,15 @@ import { fill } from '../i18n';
 import { gardenDate } from '../inventory/actions';
 import { formatAmount, formatGardenDate, parseAmount } from '../inventory/format';
 import { units, type Unit } from '../inventory/model';
-import { hrefFor, hrefForGroup, hrefForLabels, hrefForLot } from '../router';
+import {
+  hashParams,
+  hrefFor,
+  hrefForGroup,
+  hrefForHarvest,
+  hrefForJournal,
+  hrefForLabels,
+  hrefForLot,
+} from '../router';
 import { JournalSection } from './JournalSection';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
@@ -106,6 +119,7 @@ function GroupDetail({ state, entry }: { state: Ready; entry: GroupView }) {
             {t('cultivation.parentGroup')} <a href={hrefForGroup(parent.group.id)}>{parent.name}</a>
           </p>
         )}
+        <HarvestSummary events={entry.events} testId="group-harvest" />
         {group.note && <p className="muted">{group.note}</p>}
         {!deleted && (
           <p>
@@ -114,6 +128,12 @@ function GroupDetail({ state, entry }: { state: Ready; entry: GroupView }) {
             </a>
           </p>
         )}
+        {!deleted && (
+          <QuickActions
+            harvest={hrefForHarvest({ groupId: group.id })}
+            subject={`group:${group.id}`}
+          />
+        )}
       </section>
       <IndividualPlants state={state} entry={entry} readOnly={deleted} />
       <GroupTasks state={state} entry={entry} />
@@ -121,7 +141,7 @@ function GroupDetail({ state, entry }: { state: Ready; entry: GroupView }) {
       <JournalSection subject={{ kind: 'group', id: group.id }} readOnly={deleted} />
       {!deleted && (
         <>
-          <AddEvent state={state} entry={entry} />
+          <AddEvent state={state} entry={entry} onSeed={focusCollectSeed} />
           <SplitGroup state={state} entry={entry} />
           <CollectSeed state={state} entry={entry} />
           <EditGroup state={state} entry={entry} />
@@ -129,6 +149,54 @@ function GroupDetail({ state, entry }: { state: Ready; entry: GroupView }) {
       )}
     </>
   );
+}
+
+/** Schnellaktionen (0.5 Schritt 2): Ernte erfassen, Tagebuch, Messwert, mit vorbelegtem Bezug. */
+export function QuickActions({ harvest, subject }: { harvest: string; subject: string | null }) {
+  const t = useT();
+  return (
+    <nav className="actions" aria-label={t('quick.heading')} data-testid="quick-actions">
+      <a className="button-link" href={harvest}>
+        {t('quick.harvest')}
+      </a>
+      <a className="button-link" href={hrefForJournal(subject, { write: true })}>
+        {t('quick.journal')}
+      </a>
+      <a className="button-link" href={hrefForJournal(subject, { write: true, measure: true })}>
+        {t('quick.measure')}
+      </a>
+    </nav>
+  );
+}
+
+/** Erntesummen je Einheit (E7): „Geerntet: ca. 2,35 kg · 12 Stück (3 Ernten)“. */
+export function HarvestSummary({
+  events,
+  testId,
+}: {
+  events: readonly CultivationEvent[];
+  testId: string;
+}) {
+  const t = useT();
+  const [{ locale }] = useDeviceSettings();
+  const totals = harvestTotals(events);
+  if (totals.harvests === 0) return null;
+  const parts = formatHarvestTotals(totals, locale);
+  return (
+    <p data-testid={testId}>
+      {fill(t(parts.length > 0 ? 'harvest.total' : 'harvest.totalNone'), {
+        amounts: parts.join(' · '),
+        count: totals.harvests,
+      })}
+    </p>
+  );
+}
+
+/** Springt zum Formular „Saatgut gewinnen“ (nach einer Ernte mit Verwendung „Saatgut“). */
+function focusCollectSeed(): void {
+  const input = document.querySelector<HTMLInputElement>('[data-testid="group-seed"] input');
+  input?.scrollIntoView({ block: 'center' });
+  input?.focus();
 }
 
 export function eventDetails(
@@ -146,8 +214,11 @@ export function eventDetails(
     );
   }
   if (event.amount !== null && event.unit) {
-    details.push(formatAmount(event.amount, event.unit, locale));
+    const amount = formatAmount(event.amount, event.unit, locale);
+    details.push(event.approximate ? fill(t('stock.approximate'), { value: amount }) : amount);
   }
+  if (event.quality) details.push(t(`harvest.quality.${event.quality}`));
+  if (event.use) details.push(t(`harvest.use.${event.use}`));
   if (event.areaId) {
     const node = state.tree.byId.get(event.areaId);
     details.push(node ? node.path.join(' / ') : t('cultivation.areaDeleted'));
@@ -303,10 +374,16 @@ export function AddEvent({
   state,
   entry,
   plant,
+  initialKind,
+  onSeed,
 }: {
   state: Ready;
   entry: GroupView;
-  plant?: PlantView;
+  plant?: PlantView | undefined;
+  /** Vorgewählte Art (Schnellaktion „Ernte erfassen“). */
+  initialKind?: SimpleEventKind;
+  /** Nach einer Ernte für Saatgut: zum Formular „Saatgut gewinnen“; sonst Link zur Gruppe. */
+  onSeed?: () => void;
 }) {
   const t = useT();
   const ids = {
@@ -315,13 +392,18 @@ export function AddEvent({
     count: useId(),
     amount: useId(),
     unit: useId(),
+    quality: useId(),
+    use: useId(),
     note: useId(),
     lotAmount: useId(),
   };
+  const harvestApproxId = useId();
   const approxId = useId();
   const targetName = useId();
   const kinds: readonly SimpleEventKind[] = plant ? plantEventKinds : simpleEventKinds;
-  const [kind, setKind] = useState<SimpleEventKind>(plant ? 'water' : 'germination');
+  const [kind, setKind] = useState<SimpleEventKind>(
+    initialKind ?? (plant ? 'water' : 'germination'),
+  );
   const [target, setTarget] = useState<'group' | 'plants'>('group');
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [date, setDate] = useState(gardenDate());
@@ -329,6 +411,10 @@ export function AddEvent({
   const [approximate, setApproximate] = useState(false);
   const [amount, setAmount] = useState('');
   const [unit, setUnit] = useState<HarvestUnit>('piece');
+  const [quality, setQuality] = useState<HarvestQuality | ''>('');
+  const [use, setUse] = useState<HarvestUse | ''>('');
+  const [harvestApprox, setHarvestApprox] = useState(false);
+  const [seedHint, setSeedHint] = useState(false);
   const [areaId, setAreaId] = useState<string | null>(null);
   const [lotId, setLotId] = useState<string | null>(null);
   const [lotAmount, setLotAmount] = useState('');
@@ -381,15 +467,18 @@ export function AddEvent({
       kind,
       occurredOn: date,
       count: counted ? parsedCount : null,
-      approximate,
+      approximate: kind === 'harvest' ? harvestApprox : approximate,
       amount: kind === 'harvest' ? parsedAmount : null,
       unit: kind === 'harvest' ? unit : null,
+      quality: kind === 'harvest' && quality !== '' ? quality : null,
+      use: kind === 'harvest' && use !== '' ? use : null,
       areaId: withArea ? areaId : null,
       lotId: withLot ? lotId : null,
       lotAmount: withLot && needsAmount ? booked : null,
       note: note.trim() || null,
       plantIds,
     };
+    setSeedHint(false);
     const ok = await run(async () => {
       await addEvent(
         getRepository(),
@@ -403,8 +492,10 @@ export function AddEvent({
       return fill(t('cultivation.event.added'), { label: t(`event.${kind}`) });
     });
     if (ok) {
+      setSeedHint(kind === 'harvest' && use === 'seed');
       setCount('');
       setAmount('');
+      setHarvestApprox(false);
       setNote('');
       setLotAmount('');
       setSelected(new Set());
@@ -499,6 +590,45 @@ export function AddEvent({
                   ))}
                 </select>
               </div>
+              <div className="check">
+                <input
+                  id={harvestApproxId}
+                  type="checkbox"
+                  checked={harvestApprox}
+                  onChange={(event) => setHarvestApprox(event.target.checked)}
+                />
+                <label htmlFor={harvestApproxId}>{t('cultivation.approximate')}</label>
+              </div>
+              <div className="form-field">
+                <label htmlFor={ids.quality}>{t('harvest.quality')}</label>
+                <select
+                  id={ids.quality}
+                  value={quality}
+                  onChange={(event) => setQuality(event.target.value as HarvestQuality | '')}
+                >
+                  <option value="">{t('harvest.notGiven')}</option>
+                  {harvestQualities.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`harvest.quality.${value}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-field">
+                <label htmlFor={ids.use}>{t('harvest.use')}</label>
+                <select
+                  id={ids.use}
+                  value={use}
+                  onChange={(event) => setUse(event.target.value as HarvestUse | '')}
+                >
+                  <option value="">{t('harvest.notGiven')}</option>
+                  {harvestUses.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`harvest.use.${value}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </>
           )}
         </div>
@@ -573,6 +703,18 @@ export function AddEvent({
         </div>
       </form>
       {view('event-add')}
+      {seedHint && (
+        <p data-testid="harvest-seed-hint">
+          {t('harvest.seedHint')}{' '}
+          {onSeed ? (
+            <button type="button" onClick={onSeed}>
+              {t('harvest.seedAction')}
+            </button>
+          ) : (
+            <a href={`${hrefForGroup(entry.group.id)}?saatgut=1`}>{t('harvest.seedAction')}</a>
+          )}
+        </p>
+      )}
     </section>
   );
 }
@@ -679,6 +821,8 @@ function CollectSeed({ state, entry }: { state: Ready; entry: GroupView }) {
   const [date, setDate] = useState(gardenDate());
   const { busy, run, view, fail } = useAction();
   const [lotId, setLotId] = useState<string | null>(null);
+  // Von einer Ernte mit Verwendung „Saatgut“ (Seite einer Pflanze): gleich hierher.
+  const [focus] = useState(() => hashParams().get('saatgut') === '1');
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const parsed = amount.trim() === '' ? null : parseAmount(amount);
@@ -711,6 +855,7 @@ function CollectSeed({ state, entry }: { state: Ready; entry: GroupView }) {
             onChange={(event) => setAmount(event.target.value)}
             size={6}
             disabled={unit === 'unknown'}
+            autoFocus={focus}
           />
         </div>
         <div className="form-field">

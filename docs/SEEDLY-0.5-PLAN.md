@@ -44,6 +44,7 @@ Status: **Plan beschlossen 2026-12-17** (Auftraggeber: „ja, übernehmen. Die V
 - Messwerte (E3) im Tagebucheintrag: Größe, Wert, Einheit; Verlauf je Bezug.
 - Schnellaktionen in der Übersicht: „Ernte erfassen“, „Tagebuch“, „Messwert“ (UI), Kontext vorbelegt, wenn man von einer Gruppe kommt.
 - **Akzeptanz:** Unit-Tests: Summen je Einheit mit Umrechnung g/kg, mehrere Ernten je Gruppe und Pflanze, Messwert-Verlauf, ältere Geräte (Quarantäne); E2E offline; axe.
+- **Umsetzung (2026-12-17):** Kein neues Datenbankschema (bleibt v12), Nutzlast-Schema 7. Ernte: Felder `quality` und `use` (optional), Einheit `kilogram`, „ungefähr“ auch für Erntemengen; Summe „Geerntet: …“ an Gruppe, Einzelpflanze und auf der neuen Seite „Ernte erfassen“ (`#/garten/ernte`, vorbelegbar mit `gruppe` bzw. `pflanze`). Nach einer Ernte „für Saatgut“ führt „Saatgut gewinnen“ zum vorhandenen Formular an der Gruppe. Messwerte als Liste `measurements` im Eintrag (feste Größen mit fester Einheit oder eigene Größe mit Name und Einheit, höchstens 20); Verlauf je Größe als Tabelle mit einfachem SVG-Liniendiagramm (E6) im Tagebuch bei gewähltem Bezug und im Abschnitt „Tagebuch“ an Gruppe, Pflanze und Charge. Schnellaktionen „Ernte erfassen“, „Tagebuch“, „Messwert“ auf der Startseite (ohne Bezug) und an Gruppe und Einzelpflanze (mit Bezug). Nicht umgesetzt: Qualität und Verwendung nachträglich in der Oberfläche ändern (die Schreibaktion kann es; Mengen ändert man weiter durch Löschen und neu Erfassen).
 
 ### Schritt 3 – Statistik
 

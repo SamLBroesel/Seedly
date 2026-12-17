@@ -7,10 +7,10 @@ import { useCultivation, type GroupView, type PlantView } from '../cultivation/u
 import { getRepository } from '../data/instance';
 import { fill } from '../i18n';
 import { formatGardenDate } from '../inventory/format';
-import { hrefFor, hrefForGroup, hrefForLabels } from '../router';
+import { hrefFor, hrefForGroup, hrefForHarvest, hrefForLabels } from '../router';
 import { useDeviceSettings } from '../settings';
 import { Heading, useT } from '../ui';
-import { AddEvent, eventDetails } from './GroupPage';
+import { AddEvent, HarvestSummary, QuickActions, eventDetails } from './GroupPage';
 import { JournalSection } from './JournalSection';
 import { PlantStatusBadge, plantLabel } from './IndividualPlants';
 import { LocationSelect } from './InventoryFields';
@@ -89,11 +89,18 @@ function PlantDetail({
         <p>
           {t('individual.group')} <a href={hrefForGroup(group.group.id)}>{group.name}</a>
         </p>
+        <HarvestSummary events={plant.events} testId="plant-harvest" />
         {plant.plant.note && <p className="muted">{plant.plant.note}</p>}
         {!deleted && (
           <p>
             <a href={hrefForLabels([plant.plant.id])}>{t('labels.action')}</a>
           </p>
+        )}
+        {!deleted && alive && (
+          <QuickActions
+            harvest={hrefForHarvest({ plantId: plant.plant.id })}
+            subject={`plant:${plant.plant.id}`}
+          />
         )}
       </section>
       <PlantTimeline state={state} plant={plant} group={group} readOnly={deleted} />

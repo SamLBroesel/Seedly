@@ -6,13 +6,13 @@ Stand: 2026-12-17 (in Arbeit). Grundlage: [SEEDLY-0.5-PLAN.md](SEEDLY-0.5-PLAN.m
 
 ## Schritte
 
-| Schritt | Inhalt                                                                             | Automatisiert                                                                                                          | Gerätetest |
-| ------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------- |
-| 1       | Tagebuch mit Fotos, Zeitleiste mit den Ereignissen des Anbaus, Filter (Schema v12) | bestanden (Reihenfolge, Filter, gelöschte Bezüge, zwei Geräte mit Fotos, Migration v11→v12 mit Foto aus 0.4, E2E, axe) | Punkte 1–5 |
-| 2       | Ernte mit Qualität, Verwendung und kg; Messwerte                                   | offen                                                                                                                  | offen      |
-| 3       | Statistik                                                                          | offen                                                                                                                  | offen      |
-| 4       | Saisonrückblick                                                                    | offen                                                                                                                  | offen      |
-| 5       | Abschluss: Leistungsmessung, Doku, Version 0.5.0                                   | offen                                                                                                                  | offen      |
+| Schritt | Inhalt                                                                             | Automatisiert                                                                                                                             | Gerätetest |
+| ------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1       | Tagebuch mit Fotos, Zeitleiste mit den Ereignissen des Anbaus, Filter (Schema v12) | bestanden (Reihenfolge, Filter, gelöschte Bezüge, zwei Geräte mit Fotos, Migration v11→v12 mit Foto aus 0.4, E2E, axe)                    | Punkte 1–5 |
+| 2       | Ernte mit Qualität, Verwendung und kg; Messwerte; Schnellaktionen                  | bestanden (Summen g/kg mit „ca.“, mehrere Ernten je Gruppe und Pflanze, Messwert-Verlauf, zwei Geräte, Schema 7 und Quarantäne, E2E, axe) | Punkte 6–9 |
+| 3       | Statistik                                                                          | offen                                                                                                                                     | offen      |
+| 4       | Saisonrückblick                                                                    | offen                                                                                                                                     | offen      |
+| 5       | Abschluss: Leistungsmessung, Doku, Version 0.5.0                                   | offen                                                                                                                                     | offen      |
 
 ## Gerätetest 0.5
 
@@ -23,6 +23,10 @@ Auf dem Handy (installierte App) und einem zweiten Gerät, beide mit demselben A
 3. **Eintrag ändern und löschen:** Den Eintrag „Öffnen“, „Bearbeiten“, Text ändern, speichern; ein weiteres Foto hinzufügen. App schließen und wieder öffnen: alles da. „Eintrag löschen“ → „Ja, löschen“: zurück im Tagebuch, der Eintrag und seine Fotos sind weg.
 4. **Gelöschter Bezug:** Einen Eintrag an einem Beet schreiben, dann das Beet löschen (Garten → Flächen). Im Tagebuch steht der Eintrag weiter, als Bezug „Beet … (gelöscht)“.
 5. **Zwei Geräte:** Auf Gerät A einen Eintrag mit Foto schreiben, abgleichen. Gerät B zeigt den Eintrag nach dem Abgleich, das Foto nach dem Laden („Wird beim nächsten Abgleich geladen“ verschwindet). Auf beiden Geräten offline demselben Eintrag je ein Foto hinzufügen, dann online abgleichen: Der Eintrag hat auf beiden Geräten beide Fotos.
+6. **Ernte mit Waage** (Startseite → „Schnell erfassen“ → „Ernte erfassen“): Anbaugruppe wählen, Menge z. B. „1,2“, Einheit „Kilogramm“, Qualität „gut“, Verwendung „eingelagert“, „Erfassen“. „Geerntet: 1,2 kg (1 Ernte/n)“. Eine zweite Ernte in Gramm mit „ungefähr“ erfassen: die Summe steht in kg mit „ca.“. Bei einer einzeln geführten Gruppe eine Ernte nur für eine Pflanze erfassen: Sie erscheint auf der Seite der Pflanze mit eigener Summe.
+7. **Saatgut aus einer Ernte:** Eine Ernte mit Verwendung „für Saatgut“ erfassen, im Hinweis „Saatgut gewinnen“ wählen: Das Formular „Saatgut gewinnen“ der Gruppe ist im Blick, der Cursor steht im Feld „Menge“. Saatgut anlegen; die neue Charge erscheint im Bestand.
+8. **Messwerte am Beet:** An einer Gruppe „Messwert“ wählen: Tagebuch mit Bezug und einer Zeile „Größe 1“. Wuchshöhe eintragen, speichern. Später einen zweiten Wert und eine eigene Größe (Name und Einheit) eintragen. Im Tagebuch (Bezug gewählt) und an der Gruppe erscheint „Verlauf der Messwerte“ mit Tabelle und, ab zwei Werten, einer Linie.
+9. **Zwei Geräte mit Ernte und Messwerten:** Gerät A erfasst eine Ernte in kg und einen Eintrag mit Messwert, abgleichen: Gerät B zeigt beides mit denselben Summen. Ein Gerät mit 0.5 Schritt 1 (oder älter) zeigt diese Änderungen nicht, sondern meldet beim Abgleich „… Dateien in Dropbox konnten nicht gelesen werden und wurden übersprungen“; nach dem Aktualisieren kommen sie an.
 
 ## Freigabe
 

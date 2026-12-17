@@ -1,11 +1,12 @@
 import { fill, translate, type Locale } from '../i18n';
 import { formatNumber } from '../library/format';
+import type { HarvestUnit } from '../cultivation/model';
 import type { Movement, Unit } from './model';
 import type { StockSummary } from './stock';
 
 // Anzeige von Mengen (B3): Zahl mit Einheit, „ca.“ bei Schätzung, „Menge unbekannt“.
 
-export function formatAmount(amount: number, unit: Unit, locale: Locale): string {
+export function formatAmount(amount: number, unit: Unit | HarvestUnit, locale: Locale): string {
   if (unit === 'unknown') return translate(locale, 'unit.unknown');
   const form = amount === 1 ? 'one' : 'other';
   return fill(translate(locale, `unit.${unit}.${form}`), { value: formatNumber(amount, locale) });

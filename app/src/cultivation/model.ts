@@ -65,9 +65,17 @@ export const simpleEventKinds = [
 ] as const satisfies readonly EventKind[];
 export type SimpleEventKind = (typeof simpleEventKinds)[number];
 
-/** Einheiten einer Ernte (einfach, Statistik folgt mit 0.5). */
-export const harvestUnits = ['piece', 'gram', 'portion'] as const;
+/** Einheiten einer Ernte; Kilogramm seit 0.5 (E2, Nutzlast-Schema 7). */
+export const harvestUnits = ['piece', 'gram', 'kilogram', 'portion'] as const;
 export type HarvestUnit = (typeof harvestUnits)[number];
+
+/** Qualität einer Ernte (0.5 Schritt 2, E2). */
+export const harvestQualities = ['good', 'medium', 'poor'] as const;
+export type HarvestQuality = (typeof harvestQualities)[number];
+
+/** Verwendung einer Ernte (E2); „Saatgut“ bietet „Saatgut gewinnen“ an. */
+export const harvestUses = ['fresh', 'stored', 'processed', 'given', 'seed'] as const;
+export type HarvestUse = (typeof harvestUses)[number];
 
 export const eventIcons: Partial<Record<EventKind, string>> = {
   'sow-indoor': 'pre-grow',
@@ -108,6 +116,9 @@ export const cultivationEventSchema = z.object({
    * Optional ohne Standardwert (Nutzlast-Schema 5, SEEDLY-SYNC).
    */
   plantIds: z.array(idSchema).min(1).max(100).nullable().optional(),
+  /** Ernte: Qualität und Verwendung (0.5 Schritt 2, E2); optional ohne Standardwert. */
+  quality: z.enum(harvestQualities).nullable().optional(),
+  use: z.enum(harvestUses).nullable().optional(),
   note: optionalText(2000),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,

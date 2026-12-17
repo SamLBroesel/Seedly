@@ -32,6 +32,15 @@ import { GardenTabs } from './GardenTabs';
 import { eventDetails } from './GroupPage';
 import { plantLabel } from './IndividualPlants';
 import { PhotoPreview, PhotoSection } from './PhotoSection';
+import {
+  MeasurementFields,
+  MeasurementHistory,
+  MeasurementList,
+  emptyDraft,
+  fromDrafts,
+  toDrafts,
+  type MeasurementDraft,
+} from './Measurements';
 import { useAction } from './useAction';
 
 // Tagebuch (0.5 Schritt 1, E1): eigene Einträge mit Text und Fotos und die Ereignisse des Anbaus
@@ -250,7 +259,12 @@ export function JournalPage() {
       {(state.status === 'error' || journal.status === 'error') && <StateMessages status="error" />}
       {state.status === 'ready' && journal.status === 'ready' && journal.value && (
         <>
-          <NewEntry state={state} preset={preset} open={params.get('neu') === '1'} />
+          <NewEntry
+            state={state}
+            preset={preset}
+            open={params.get('neu') === '1'}
+            measure={params.get('messwert') === '1'}
+          />
           <Timeline state={state} journal={journal.value} preset={preset} />
         </>
       )}
@@ -258,7 +272,13 @@ export function JournalPage() {
   );
 }
 
-function NewEntry(props: { state: Ready; preset: JournalSubject | null; open: boolean }) {
+function NewEntry(props: {
+  state: Ready;
+  preset: JournalSubject | null;
+  open: boolean;
+  /** Schnellaktion „Messwert“: gleich mit einer Zeile für einen Messwert. */
+  measure: boolean;
+}) {
   const t = useT();
   const { state } = props;
   const ids = { date: useId(), text: useId(), camera: useId(), file: useId() };
@@ -267,6 +287,9 @@ function NewEntry(props: { state: Ready; preset: JournalSubject | null; open: bo
   const [subject, setSubject] = useState(props.preset ? subjectKey(props.preset) : '');
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [drafts, setDrafts] = useState<MeasurementDraft[]>(() =>
+    props.measure ? [emptyDraft()] : [],
+  );
   const { busy, run, view, fail } = useAction();
 
   const pick = (event: ChangeEvent<HTMLInputElement>) => {
@@ -279,7 +302,12 @@ function NewEntry(props: { state: Ready; preset: JournalSubject | null; open: bo
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!date) return fail('journal.error.date');
-    if (!text.trim() && files.length === 0) return fail('journal.error.empty');
+    const checked = fromDrafts(drafts);
+    if (!checked.ok) return fail(`measure.error.${checked.error}`);
+    const { measurements } = checked;
+    if (!text.trim() && files.length === 0 && measurements.length === 0) {
+      return fail('journal.error.empty');
+    }
     const ok = await run(async () => {
       // Erst alle Fotos verkleinern: Kann der Browser eines nicht lesen, entsteht kein Eintrag.
       const photos: { name: string; photo: ResizedPhoto }[] = [];
@@ -290,7 +318,7 @@ function NewEntry(props: { state: Ready; preset: JournalSubject | null; open: bo
       const entry = await createJournalEntry(
         repository,
         state.workspaceId,
-        { occurredOn: date, text, subject: parseSubjectKey(subject) },
+        { occurredOn: date, text, subject: parseSubjectKey(subject), measurements },
         { withPhotos: photos.length > 0 },
       );
       for (const { name, photo } of photos) {
@@ -312,6 +340,7 @@ function NewEntry(props: { state: Ready; preset: JournalSubject | null; open: bo
     if (ok) {
       setText('');
       setFiles([]);
+      setDrafts([]);
     }
   };
 
@@ -360,6 +389,7 @@ function NewEntry(props: { state: Ready; preset: JournalSubject | null; open: bo
               data-testid="journal-text"
             />
           </div>
+          <MeasurementFields drafts={drafts} onChange={setDrafts} />
           <div className="actions">
             <label className="file-button" htmlFor={ids.camera}>
               {t('photos.take')}
@@ -447,6 +477,15 @@ function Timeline(props: { state: Ready; journal: JournalData; preset: JournalSu
       { subject: parseSubjectKey(subject), from: from || null, to: to || null },
     );
   }, [state, journal, subject, from, to]);
+  // Messwerte im Verlauf: Einträge mit genau dem gewählten Bezug (ohne Zeitraum).
+  const measured = useMemo(() => {
+    const chosen = parseSubjectKey(subject);
+    return chosen
+      ? journal.entries.filter(
+          (entry) => entry.subject?.kind === chosen.kind && entry.subject.id === chosen.id,
+        )
+      : [];
+  }, [journal, subject]);
   const visible = items.slice(0, shown);
   const rest = Math.min(journalPageSize, items.length - shown);
   const filtered = subject !== '' || from !== '' || to !== '';
@@ -491,6 +530,7 @@ function Timeline(props: { state: Ready; journal: JournalData; preset: JournalSu
             {t('journal.filter.reset')}
           </button>
         )}
+        <MeasurementHistory entries={measured} />
       </section>
       <section className="card" aria-labelledby="journal-timeline">
         <h2 id="journal-timeline">{t('journal.timeline.heading')}</h2>
@@ -553,6 +593,7 @@ function TimelineRow(props: {
           </a>
         </span>
         {entry.text && <p className="journal-text">{entry.text}</p>}
+        <MeasurementList measurements={entry.measurements ?? []} />
         {props.photos.length > 0 && (
           <ul className="photo-strip" aria-label={t('photos.heading')}>
             {props.photos.map((photo) => (
@@ -643,6 +684,7 @@ function EntryDetail({ state, entry }: { state: Ready; entry: JournalEntry }) {
             {entry.text}
           </p>
         )}
+        <MeasurementList measurements={entry.measurements ?? []} />
       </section>
       <PhotoSection
         workspaceId={state.workspaceId}
@@ -661,15 +703,19 @@ function EditEntry({ state, entry, date }: { state: Ready; entry: JournalEntry; 
   const [occurredOn, setOccurredOn] = useState(entry.occurredOn);
   const [subject, setSubject] = useState(entry.subject ? subjectKey(entry.subject) : '');
   const [text, setText] = useState(entry.text ?? '');
+  const [drafts, setDrafts] = useState<MeasurementDraft[]>(() => toDrafts(entry.measurements));
   const { busy, run, view, fail } = useAction();
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!occurredOn) return fail('journal.error.date');
+    const checked = fromDrafts(drafts);
+    if (!checked.ok) return fail(`measure.error.${checked.error}`);
     const ok = await run(async () => {
       await updateJournalEntry(getRepository(), state.workspaceId, entry.id, {
         occurredOn,
         text,
         subject: parseSubjectKey(subject),
+        measurements: checked.measurements,
       });
       return t('journal.saved');
     });
@@ -687,6 +733,7 @@ function EditEntry({ state, entry, date }: { state: Ready; entry: JournalEntry; 
               setOccurredOn(entry.occurredOn);
               setSubject(entry.subject ? subjectKey(entry.subject) : '');
               setText(entry.text ?? '');
+              setDrafts(toDrafts(entry.measurements));
               setMode('edit');
             }}
           >
@@ -730,6 +777,7 @@ function EditEntry({ state, entry, date }: { state: Ready; entry: JournalEntry; 
               rows={6}
             />
           </div>
+          <MeasurementFields drafts={drafts} onChange={setDrafts} />
           <div className="actions">
             <button type="submit" className="primary" disabled={busy}>
               {t('journal.save')}

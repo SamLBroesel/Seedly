@@ -16,8 +16,11 @@ import { sequenceSteps } from '../tasks/sequences';
  * würden das Feld beim Anwenden verlieren und stellen solche Operationen in Quarantäne.
  * 6 (0.5 Schritt 1): Tagebucheinträge; Fotos mit Eintragsbezug (`entryId`, `lotId` null). Ältere
  * Geräte könnten solche Fotos nicht lesen und stellen die Operationen in Quarantäne.
+ * 7 (0.5 Schritt 2): Ernte mit Qualität, Verwendung und Einheit Kilogramm; Messwerte im
+ * Tagebucheintrag (`measurements`). Ältere Geräte kennen „kg“ nicht bzw. würden die Messwerte
+ * verlieren und stellen die Operationen in Quarantäne.
  */
-export const payloadSchemaVersion = 6 as const;
+export const payloadSchemaVersion = 7 as const;
 
 export const idSchema = z.uuid();
 export const timestampSchema = z.number().int().nonnegative();

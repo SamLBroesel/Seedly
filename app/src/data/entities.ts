@@ -179,7 +179,7 @@ export const entityDefinitions = {
     type: 'cultivationEvent',
     table: 'cultivationEvents',
     schema: cultivationEventSchema,
-    conflictFields: ['occurredOn', 'note'],
+    conflictFields: ['occurredOn', 'note', 'quality', 'use'],
     immutable: false,
     softDelete: true,
     workspaceField: 'workspaceId',

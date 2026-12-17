@@ -19,7 +19,9 @@ import {
   isPlantEventKind,
   type CultivationEvent,
   type CultivationGroup,
+  type HarvestQuality,
   type HarvestUnit,
+  type HarvestUse,
   type SimpleEventKind,
 } from './model';
 
@@ -49,6 +51,9 @@ export interface EventInput {
   approximate?: boolean;
   amount?: number | null;
   unit?: HarvestUnit | null;
+  /** Ernte (0.5, E2). */
+  quality?: HarvestQuality | null;
+  use?: HarvestUse | null;
   areaId?: string | null;
   lotId?: string | null;
   lotAmount?: number | null;
@@ -277,9 +282,13 @@ async function addEventIn(
     kind,
     occurredOn: checkDate(input.occurredOn),
     count,
-    approximate: plantIds === null && count !== null && (input.approximate ?? false),
+    // Ungefähr: eine Anzahl der Gruppe oder die Menge einer Ernte (auch je Pflanze, E7).
+    approximate: harvest
+      ? !!input.amount && (input.approximate ?? false)
+      : plantIds === null && count !== null && (input.approximate ?? false),
     amount: harvest ? (input.amount ?? null) : null,
     unit: harvest && input.amount ? (input.unit ?? 'piece') : null,
+    ...(harvest ? { quality: input.quality ?? null, use: input.use ?? null } : {}),
     areaId,
     lotId: lot?.id ?? null,
     targetGroupId: null,
@@ -355,18 +364,32 @@ function bookingAmount(lot: Lot, count: number | null, amount: number | null): n
   throw new DomainError('invalid', 'Entnahme aus der Charge fehlt');
 }
 
-/** Ändert Datum oder Notiz eines Ereignisses (Mengen: löschen und neu erfassen). */
+type EventChanges = Partial<Pick<CultivationEvent, 'occurredOn' | 'note' | 'quality' | 'use'>>;
+
+/**
+ * Ändert Datum oder Notiz eines Ereignisses, bei einer Ernte auch Qualität und Verwendung
+ * (Mengen: löschen und neu erfassen).
+ */
 export async function updateEvent(
   repository: Repository,
   workspaceId: string,
   id: string,
-  changes: Partial<Pick<CultivationEvent, 'occurredOn' | 'note'>>,
+  changes: EventChanges,
 ): Promise<void> {
   await repository.mutate(async (ctx) => {
-    await activeEvent(repository, workspaceId, id);
-    const checked: Partial<Pick<CultivationEvent, 'occurredOn' | 'note'>> = {};
+    const event = await activeEvent(repository, workspaceId, id);
+    const checked: EventChanges = {};
     if (changes.occurredOn !== undefined) checked.occurredOn = checkDate(changes.occurredOn);
     if (changes.note !== undefined) checked.note = text(changes.note);
+    if (changes.quality !== undefined || changes.use !== undefined) {
+      if (event.kind !== 'harvest') throw new DomainError('invalid', 'Nur bei einer Ernte');
+      const parsed = cultivationEventSchema
+        .pick({ quality: true, use: true })
+        .safeParse({ quality: changes.quality, use: changes.use });
+      if (!parsed.success) throw new DomainError('invalid', 'Ungültige Angaben zur Ernte');
+      if (changes.quality !== undefined) checked.quality = parsed.data.quality ?? null;
+      if (changes.use !== undefined) checked.use = parsed.data.use ?? null;
+    }
     await ctx.update('cultivationEvent', workspaceId, id, checked);
   });
 }

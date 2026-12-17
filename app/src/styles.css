@@ -848,6 +848,56 @@ button:disabled {
   border-bottom: none;
 }
 
+/* Messwerte (0.5 Schritt 2): Liste am Eintrag, Verlauf mit Diagramm und Tabelle. */
+.measure-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.measure-series table {
+  border-collapse: collapse;
+}
+
+.measure-series caption {
+  text-align: left;
+  font-weight: 600;
+}
+
+.measure-series th,
+.measure-series td {
+  padding: 4px 12px 4px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.line-chart {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+}
+
+/* Link als Schaltfläche (Schnellaktionen, 0.5 Schritt 2). */
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--field);
+  color: inherit;
+  text-decoration: none;
+}
+
+.button-link:hover {
+  border-color: var(--primary);
+}
+
 .file-button {
   display: inline-flex;
   align-items: center;

@@ -19,6 +19,8 @@ export type Route =
   | { name: 'journal' }
   /** Tagebucheintrag (ID). */
   | { name: 'journalEntry'; id: string }
+  /** Ernte erfassen (0.5 Schritt 2, Schnellaktion). */
+  | { name: 'harvest' }
   | { name: 'calendar' }
   | { name: 'rules' }
   /** Etiketten drucken (0.4 Schritt 4). */
@@ -53,6 +55,7 @@ const paths: Record<PageName, string> = {
   areas: '/garten/flaechen',
   planning: '/garten/planung',
   journal: '/garten/tagebuch',
+  harvest: '/garten/ernte',
   calendar: '/kalender',
   rules: '/kalender/regeln',
   labels: '/etiketten',
@@ -146,14 +149,27 @@ export function hrefForLabels(ids: readonly string[] = []): string {
 
 /**
  * Tagebuch, gefiltert auf einen Bezug (`<art>:<id>`); `write` öffnet „Eintrag schreiben“ mit
- * diesem Bezug.
+ * diesem Bezug, `measure` dazu gleich eine Zeile für einen Messwert (0.5 Schritt 2).
  */
-export function hrefForJournal(subject?: string | null, options: { write?: boolean } = {}): string {
+export function hrefForJournal(
+  subject?: string | null,
+  options: { write?: boolean; measure?: boolean } = {},
+): string {
   const params = new URLSearchParams();
   if (subject) params.set('bezug', subject);
-  if (options.write) params.set('neu', '1');
+  if (options.write || options.measure) params.set('neu', '1');
+  if (options.measure) params.set('messwert', '1');
   const query = params.toString();
   return query ? `#${paths.journal}?${query}` : `#${paths.journal}`;
+}
+
+/** Ernte erfassen, optional für eine Gruppe oder eine Einzelpflanze vorgewählt. */
+export function hrefForHarvest(preset: { groupId?: string; plantId?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (preset.groupId) params.set('gruppe', preset.groupId);
+  if (preset.plantId) params.set('pflanze', preset.plantId);
+  const query = params.toString();
+  return query ? `#${paths.harvest}?${query}` : `#${paths.harvest}`;
 }
 
 export function hrefForJournalEntry(id: string): string {

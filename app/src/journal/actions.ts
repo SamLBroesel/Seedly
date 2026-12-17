@@ -3,8 +3,11 @@ import { DomainError, type Repository } from '../data/repository';
 import {
   journalEntrySchema,
   maxJournalText,
+  maxMeasurements,
+  measurementSchema,
   type JournalEntry,
   type JournalSubject,
+  type Measurement,
 } from './model';
 
 // Schreibaktionen des Tagebuchs (0.5 Schritt 1). Fotos hängt `addPhoto` mit Eintragsbezug an;
@@ -14,6 +17,29 @@ export interface JournalInput {
   occurredOn: string;
   text: string | null;
   subject: JournalSubject | null;
+  /** Messwerte (0.5 Schritt 2, E3); beim Ändern: fehlt = unverändert. */
+  measurements?: readonly Measurement[];
+}
+
+/**
+ * Prüft Messwerte: feste Größe ohne Name und Einheit, eigene Größe mit Name. Leere Namen und
+ * Einheiten werden zu null.
+ */
+export function cleanMeasurements(measurements: readonly Measurement[]): Measurement[] {
+  if (measurements.length > maxMeasurements) throw new DomainError('invalid', 'Zu viele Messwerte');
+  return measurements.map((measurement) => {
+    const name = measurement.name?.trim() ? measurement.name.trim() : null;
+    const unit = measurement.unit?.trim() ? measurement.unit.trim() : null;
+    const parsed = measurementSchema.safeParse(
+      measurement.quantity
+        ? { quantity: measurement.quantity, name: null, unit: null, value: measurement.value }
+        : { quantity: null, name, unit, value: measurement.value },
+    );
+    if (!parsed.success || (parsed.data.quantity === null && parsed.data.name === null)) {
+      throw new DomainError('invalid', 'Ungültiger Messwert');
+    }
+    return parsed.data;
+  });
 }
 
 function cleanText(text: string | null): string | null {
@@ -46,8 +72,8 @@ async function checkSubject(
 }
 
 /**
- * Neuer Eintrag. Ohne Text nur, wenn Fotos folgen (`withPhotos`): die Oberfläche legt den Eintrag
- * an und hängt danach die Fotos an.
+ * Neuer Eintrag. Ohne Text nur mit Messwerten oder wenn Fotos folgen (`withPhotos`): die
+ * Oberfläche legt den Eintrag an und hängt danach die Fotos an.
  */
 export async function createJournalEntry(
   repository: Repository,
@@ -56,7 +82,8 @@ export async function createJournalEntry(
   options: { withPhotos?: boolean } = {},
 ): Promise<JournalEntry> {
   const text = cleanText(input.text);
-  if (text === null && !options.withPhotos) {
+  const measurements = cleanMeasurements(input.measurements ?? []);
+  if (text === null && measurements.length === 0 && !options.withPhotos) {
     throw new DomainError('invalid', 'Eintrag ohne Text und Fotos');
   }
   return repository.mutate(async (ctx) => {
@@ -67,6 +94,7 @@ export async function createJournalEntry(
       occurredOn: input.occurredOn,
       text,
       subject: input.subject,
+      ...(measurements.length > 0 ? { measurements } : {}),
       createdAt: ctx.now,
       updatedAt: ctx.now,
       deletedAt: null,
@@ -83,6 +111,8 @@ export async function updateJournalEntry(
   input: JournalInput,
 ): Promise<JournalEntry> {
   const text = cleanText(input.text);
+  const measurements =
+    input.measurements === undefined ? undefined : cleanMeasurements(input.measurements);
   return repository.mutate(async (ctx) => {
     const db = repository.db;
     const entry = await db.journalEntries.get(id);
@@ -97,7 +127,8 @@ export async function updateJournalEntry(
       entry.subject.kind === input.subject.kind &&
       entry.subject.id === input.subject.id;
     await checkSubject(db, workspaceId, input.subject, same);
-    if (text === null) {
+    const measured = (measurements ?? entry.measurements ?? []).length > 0;
+    if (text === null && !measured) {
       const photos = await db.attachments.where('entryId').equals(id).toArray();
       if (!photos.some((photo) => photo.deletedAt === null)) {
         throw new DomainError('invalid', 'Eintrag ohne Text und Fotos');
@@ -107,6 +138,7 @@ export async function updateJournalEntry(
       occurredOn: input.occurredOn,
       text,
       subject: input.subject,
+      ...(measurements !== undefined ? { measurements } : {}),
     });
   });
 }

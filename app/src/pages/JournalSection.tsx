@@ -6,6 +6,7 @@ import { subjectKey, type JournalSubject } from '../journal/model';
 import { hrefForJournal, hrefForJournalEntry } from '../router';
 import { useDeviceSettings } from '../settings';
 import { useT } from '../ui';
+import { MeasurementHistory, MeasurementList } from './Measurements';
 
 /** So viele Einträge zeigt der Abschnitt; der Rest steht im Tagebuch. */
 export const journalSectionLimit = 3;
@@ -46,6 +47,7 @@ export function JournalSection(props: { subject: JournalSubject; readOnly: boole
         ),
       );
       return {
+        own,
         total: own.length,
         latest: latest.map((entry, i) => ({ entry, photos: photos[i] })),
       };
@@ -84,11 +86,13 @@ export function JournalSection(props: { subject: JournalSubject; readOnly: boole
                       {fill(t('journal.entry.photos'), { count: photos ?? 0 })}
                     </span>
                   )}
+                  <MeasurementList measurements={entry.measurements ?? []} />
                 </li>
               );
             })}
           </ul>
         ))}
+      {entries.status === 'ready' && <MeasurementHistory entries={entries.value.own} />}
       <div className="actions">
         {!props.readOnly && <a href={hrefForJournal(key, { write: true })}>{t('journal.write')}</a>}
         <a href={hrefForJournal(key)}>
