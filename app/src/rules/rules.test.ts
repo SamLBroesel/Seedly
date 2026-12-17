@@ -29,7 +29,7 @@ import {
   type RuleInput,
 } from './actions';
 import { desiredTasksOf, plantInfoOf, ruleApplies, type PlantInfo } from './engine';
-import { runRules } from './runner';
+import { ruleBatchSize, runRules } from './runner';
 import type { Rule } from './model';
 
 // 0.4 Schritt 1: Ablaufwerte je Pflanze und eigene Regeln (E3, E8).
@@ -418,6 +418,21 @@ describe('Eigene Regeln (E3, E8)', () => {
     const { deleteEvent } = await import('../cultivation/actions');
     await deleteEvent(repo, ws, planted.id);
     expect(await ruleTasks(db, group.id)).toEqual([]);
+  });
+
+  it('großer Nachtrag wird in Paketen geschrieben und ist vollständig', async () => {
+    const { db, repo, ws } = await single('rules-batches');
+    const count = ruleBatchSize + 10;
+    for (let i = 0; i < count; i++) {
+      const group = await startCultivation(repo, ws, planting('system:carrot'));
+      await addEvent(repo, ws, group.id, { kind: 'plant-out', occurredOn: '2026-04-25' });
+    }
+    await createRule(repo, ws, { ...fertilize, scope: 'all', scopeRef: null });
+    const before = await db.outbox.count();
+    expect(await runRules(repo, ws, today, plants)).toEqual({ created: count, ended: 0 });
+    // Jede Aufgabe genau eine Operation; ein zweiter Lauf legt nichts mehr an.
+    expect((await db.outbox.count()) - before).toBe(count);
+    expect(await runRules(repo, ws, today, plants)).toEqual({ created: 0, ended: 0 });
   });
 
   it('Testlauf: dieselbe Berechnung ohne Datenbank', () => {

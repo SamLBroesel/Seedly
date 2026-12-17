@@ -64,6 +64,7 @@ Status: **Freigegeben (E1–E4 entschieden 2026-12-09, jeweils wie vorgeschlagen
 
 - Leistung mit dem Datenbestand aus 0.3 plus z. B. 200 Planeinträge, 500 Einzelpflanzen, 30 Regeln (Messläufe erweitern); `RESULTS-0.4.md`; Doku; Version 0.4.0.
 - **Gerätetest (Meilenstein):** gemeinsame Checkliste aus RESULTS-0.3 (Punkte 1–20) plus 0.4; danach Freigabe von 0.2, 0.3 und 0.4.
+- **Umsetzung (2026-12-16):** Messläufe um 200 Planeinträge, 500 Einzelpflanzen und 30 Regeln erweitert, 0.3.0 zum Vergleich am selben Tag gemessen. Drei Befunde behoben: Regellauf ohne Änderung (9,5 s → 0,4 s), Nachtrag der Regeln in Paketen zu 50, Kalender zeigt je Abschnitt zuerst 30 Aufgaben. Ergebnisse in [RESULTS-0.4.md](RESULTS-0.4.md); Version 0.4.0; Gerätetest offen (Punkte 1–40 in RESULTS-0.3).
 
 ## 4. Risiken
 

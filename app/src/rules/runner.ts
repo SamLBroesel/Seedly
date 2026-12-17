@@ -9,7 +9,7 @@ import {
   type PlantInfo,
 } from './engine';
 import type { Rule } from './model';
-import { isGroupEvent } from '../cultivation/model';
+import { isGroupEvent, type CultivationEvent } from '../cultivation/model';
 
 // Ausführung eigener Regeln (0.4, E8). Läuft beim Start, nach Änderungen an Regeln, Gruppen oder
 // Ereignissen und beim Tageswechsel (useRuleRunner) – nicht im Hintergrund bei geschlossener App
@@ -32,7 +32,7 @@ export async function desiredRuleTasks(
   workspaceId: string,
   today: string,
   plantInfo: (plantRef: string | null) => PlantInfo | null,
-): Promise<{ desired: DesiredTask[]; rules: Rule[] }> {
+): Promise<{ desired: DesiredTask[]; rules: Rule[]; eventsOf: Map<string, CultivationEvent[]> }> {
   const db = repository.db;
   const [rules, groups, events] = await Promise.all([
     db.rules.where('workspaceId').equals(workspaceId).toArray(),
@@ -40,8 +40,7 @@ export async function desiredRuleTasks(
     db.cultivationEvents.where('workspaceId').equals(workspaceId).toArray(),
   ]);
   const active = rules.filter((rule) => rule.deletedAt === null && rule.enabled);
-  if (active.length === 0) return { desired: [], rules };
-  const eventsOf = new Map<string, typeof events>();
+  const eventsOf = new Map<string, CultivationEvent[]>();
   for (const event of events) {
     // Regeln gelten für Gruppen; Ereignisse einzelner Pflanzen (0.4, E2) lösen nichts aus.
     if (!isGroupEvent(event)) continue;
@@ -49,6 +48,7 @@ export async function desiredRuleTasks(
     list.push(event);
     eventsOf.set(event.groupId, list);
   }
+  if (active.length === 0) return { desired: [], rules, eventsOf };
   const desired: DesiredTask[] = [];
   for (const group of groups) {
     if (group.deletedAt !== null) continue;
@@ -58,7 +58,7 @@ export async function desiredRuleTasks(
       desired.push(...desiredTasksOf(rule, group.id, groupEvents, plant, today));
     }
   }
-  return { desired, rules };
+  return { desired, rules, eventsOf };
 }
 
 /**
@@ -72,7 +72,12 @@ export async function runRules(
   today: string,
   plantInfo: (plantRef: string | null) => PlantInfo | null,
 ): Promise<RuleRunResult> {
-  const { desired, rules } = await desiredRuleTasks(repository, workspaceId, today, plantInfo);
+  const { desired, rules, eventsOf } = await desiredRuleTasks(
+    repository,
+    workspaceId,
+    today,
+    plantInfo,
+  );
   const withIds = await Promise.all(
     desired.map(async (task) => ({ ...task, id: await ruleTaskId(task.key) })),
   );
@@ -117,57 +122,81 @@ export async function runRules(
     const open = ruleTasks.filter(
       (task) => task.status === 'planned' && repeatRules.has(task.ruleId as string),
     );
-    const groupIds = [...new Set(open.map((task) => task.groupId as string))];
-    const events = groupIds.length
-      ? await db.cultivationEvents.where('groupId').anyOf(groupIds).toArray()
-      : [];
+    // Ende je Regel und Gruppe einmal bestimmen, aus den schon geladenen Ereignissen (0.4 Schritt 5:
+    // vorher eine zweite Abfrage und je Aufgabe ein Filter über alle Ereignisse – bei 1 500
+    // Aufgaben mehrere Sekunden je Lauf).
+    const ends = new Map<string, string | null>();
     for (const task of open) {
-      const rule = repeatRules.get(task.ruleId as string) as Rule;
-      const end = repeatEndOf(
-        rule,
-        events.filter((event) => event.groupId === task.groupId && isGroupEvent(event)),
-      );
+      const key = `${task.ruleId as string}|${task.groupId as string}`;
+      let end = ends.get(key);
+      if (end === undefined) {
+        const rule = repeatRules.get(task.ruleId as string) as Rule;
+        end = repeatEndOf(rule, eventsOf.get(task.groupId as string) ?? []);
+        ends.set(key, end);
+      }
       if (end !== null && task.due >= end) stale.push(task);
     }
   }
   if (missing.length === 0 && stale.length === 0) return { created: 0, ended: 0 };
 
-  return repository.mutate(async (ctx) => {
-    let created = 0;
-    for (const task of missing) {
-      if (await db.tasks.get(task.id)) continue;
-      const group = await db.cultivationGroups.get(task.groupId);
-      if (!group || group.deletedAt !== null) continue;
-      const entity = await ctx.create('task', workspaceId, {
-        id: task.id,
-        workspaceId,
-        title: task.title,
-        kind: task.kind,
-        groupId: task.groupId,
-        areaId: null,
-        earliest: null,
-        due: task.due,
-        latest: task.latest,
-        status: 'planned',
-        origin: 'rule',
-        sourceEventId: task.sourceEventId,
-        eventId: null,
-        completedOn: null,
-        ruleId: task.ruleId,
-        ruleVersion: task.ruleVersion,
-        note: null,
-        deletedAt: null,
-      });
-      taskSchema.parse(entity);
-      created += 1;
-    }
-    let ended = 0;
-    for (const task of stale) {
-      const current = await db.tasks.get(task.id);
-      if (current?.status !== 'planned' || current.deletedAt !== null) continue;
-      await ctx.update('task', workspaceId, task.id, { status: 'skipped' });
-      ended += 1;
-    }
-    return { created, ended };
-  });
+  // In Paketen schreiben: Eine Transaktion sperrt alle Tabellen, und ein großer Nachtrag (z. B.
+  // nach einer Woche ohne geöffnete App: Hunderte Aufgaben) hielt sonst Seiten sekundenlang an
+  // (0.4 Schritt 5). Abgeleitete IDs machen einen abgebrochenen Lauf beim nächsten Mal vollständig.
+  let created = 0;
+  for (const batch of chunks(missing, ruleBatchSize)) {
+    created += await repository.mutate(async (ctx) => {
+      let count = 0;
+      for (const task of batch) {
+        if (await db.tasks.get(task.id)) continue;
+        const group = await db.cultivationGroups.get(task.groupId);
+        if (!group || group.deletedAt !== null) continue;
+        const entity = await ctx.create('task', workspaceId, {
+          id: task.id,
+          workspaceId,
+          title: task.title,
+          kind: task.kind,
+          groupId: task.groupId,
+          areaId: null,
+          earliest: null,
+          due: task.due,
+          latest: task.latest,
+          status: 'planned',
+          origin: 'rule',
+          sourceEventId: task.sourceEventId,
+          eventId: null,
+          completedOn: null,
+          ruleId: task.ruleId,
+          ruleVersion: task.ruleVersion,
+          note: null,
+          deletedAt: null,
+        });
+        taskSchema.parse(entity);
+        count += 1;
+      }
+      return count;
+    });
+  }
+  let ended = 0;
+  for (const batch of chunks(stale, ruleBatchSize)) {
+    ended += await repository.mutate(async (ctx) => {
+      let count = 0;
+      for (const task of batch) {
+        const current = await db.tasks.get(task.id);
+        if (current?.status !== 'planned' || current.deletedAt !== null) continue;
+        await ctx.update('task', workspaceId, task.id, { status: 'skipped' });
+        count += 1;
+      }
+      return count;
+    });
+  }
+  return { created, ended };
+}
+
+/** Aufgaben je Schreibtransaktion eines Regellaufs. */
+export const ruleBatchSize = 50;
+
+function chunks<T>(items: readonly T[], size: number): T[][] {
+  const result: T[][] = [];
+  for (let i = 0; i < items.length; i += size) result.push(items.slice(i, i + size));
+  return result;
 }

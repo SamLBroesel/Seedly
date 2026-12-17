@@ -92,7 +92,7 @@ Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederher
 
 **Teil A – aus 0.2**
 
-1. **Update:** Installierte App öffnen, Update annehmen. Diagnose (Einstellungen-Symbol oben → Diagnose) zeigt `0.3.0`. Arbeitsbereiche und Dropbox-Verknüpfung sind noch da; unter Einstellungen → Lokale Sicherungen steht ein Eintrag „vor Aktualisierung v… → v8“.
+1. **Update:** Installierte App öffnen, Update annehmen. Diagnose (Einstellungen-Symbol oben → Diagnose) zeigt `0.4.0`. Arbeitsbereiche und Dropbox-Verknüpfung sind noch da; unter Einstellungen → Lokale Sicherungen steht ein Eintrag „vor Aktualisierung v… → v11“.
 2. **Pflanzen** (Bestand → Reiter „Pflanzen“): Suche „Paradeiser“ findet Tomate. Ein Feld überschreiben, danach zurücksetzen. Eigene Sorte unter einer Art anlegen.
 3. **Bestand:** Lagerorte mit Unterort anlegen. Eine Charge mit Anfangsbestand anlegen, eine Entnahme buchen, die Entnahme stornieren (der Storno steht am Datum der Entnahme), die Charge umlagern, einen Keimtest erfassen.
 4. **Offline:** Flugmodus, eine Charge anlegen und buchen, App neu laden (Daten bleiben), Netz an. Auf dem zweiten Gerät erscheint alles nach dem Abgleich.
@@ -116,7 +116,7 @@ Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederher
 19. **Zwei Geräte:** Auf beiden Geräten offline dieselbe offene Aufgabe erledigen, dann online. Nach dem Abgleich gibt es genau ein Ereignis und eine Folgeaufgabe, auf beiden Geräten gleich.
 20. **Gefühlte Geschwindigkeit:** Anbau, Gruppe und Kalender auf dem Smartphone flüssig genug? (Bezug zu Vorschlag 1.)
 
-**Teil C – neu in 0.4** (wird je Schritt ergänzt)
+**Teil C – neu in 0.4** (Ergebnisse und Messwerte: [RESULTS-0.4.md](RESULTS-0.4.md))
 
 21. **Ablaufwerte** (Bestand → Pflanzen → Tomate): Die Pflanze zeigt „Pikieren nach 14 Tage“, „Auspflanzen nach 35 Tage“, „Erste Ernte nach 60 Tage“. „Pikieren nach“ auf 10 ändern. Bei einer neuen Tomaten-Vorkultur steht nach dem Erledigen der Keimkontrolle „Pikieren“ 10 Tage nach der Keimung.
 22. **Feste Abläufe abschalten** (Kalender → Reiter „Regeln“): „Keimkontrolle nach der Aussaat“ abhaken. Eine neue Vorkultur legt dann gleich „Pikieren“ an statt der Keimkontrolle. Wieder einschalten. Das zweite Gerät zeigt nach dem Abgleich dieselbe Einstellung.
@@ -137,6 +137,7 @@ Ablauf auf zwei Geräten mit Dropbox (z. B. Smartphone und PC), danach Wiederher
 37. **Druck:** „Drucken“ → im Druckdialog A4, Skalierung 100 %, keine Ränder, Kopf- und Fußzeilen aus. Auf dem Papier (oder als PDF) stehen nur die Etiketten; ein Etikett misst nachgemessen 70 × 37 mm bzw. 50 × 30 mm. Bitte Drucker und Browser notieren.
 38. **QR mit der Handykamera:** Den gedruckten Code mit der Kamera-App scannen: Seedly öffnet die Seite der Gruppe bzw. Pflanze (installierte App oder Browser). Ein Code einer Charge führt zur Charge, eines Lagerorts zum Bestand an diesem Ort.
 39. **Anderer Arbeitsbereich und fremdes Gerät:** Einen Code aus Arbeitsbereich A scannen, während B aktiv ist: Seedly wechselt zu A. Auf einem Gerät ohne diesen Arbeitsbereich erscheint „Auf diesem Gerät nicht vorhanden“.
+40. **Lange Abschnitte im Kalender:** Gibt es in einem Abschnitt („Überfällig“, „Heute“, „Nächste 14 Tage“) mehr als 30 Aufgaben (z. B. mit der täglichen Regel aus Punkt 23 an mehreren Gruppen), zeigt der Kalender zuerst 30 und darunter „Alle n anzeigen“. Aufklappen und wieder zuklappen; der Kalender bleibt dabei flüssig.
 
 ## Freigabe
 

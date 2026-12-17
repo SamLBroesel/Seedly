@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { expect, test } from './fixtures';
 
 // 0.2 Schritt 4: Leistung im echten Browser mit realistischen Datenmengen (500 Chargen,
-// 5 000 Bewegungen, 200 Fotos). Läuft nur auf Anforderung: Die Sicherungsdatei erzeugt vorher
+// 5 000 Bewegungen, 200 Fotos; ab 0.3 Anbau und Kalender, ab 0.4 Planung, Einzelpflanzen, Regeln,
+// Etiketten). Läuft nur auf Anforderung: Die Sicherungsdatei erzeugt vorher
 // der Messlauf in src/perf/performance.test.ts (SEEDLY_PERF=1, SEEDLY_PERF_OUT=<Ordner>):
 //   SEEDLY_PERF_OUT=<Ordner> npx playwright test performance
 // Im Projekt „mobile“ wird die CPU per DevTools vierfach gedrosselt (Näherung an ein
@@ -12,6 +13,8 @@ const outDir = process.env.SEEDLY_PERF_OUT;
 test.skip(!outDir, 'nur mit SEEDLY_PERF_OUT (Leistungsmessung)');
 test.use({ locale: 'de-DE' });
 test.describe.configure({ timeout: 600_000 });
+// Gemessen wird, nicht bewertet: großzügige Wartezeit, damit ein langsamer Lauf eine Zahl ergibt.
+const slow = expect.configure({ timeout: 60_000 });
 
 test('Wiederherstellen und Seiten mit großem Datenbestand', async ({ page }, testInfo) => {
   if (!outDir) return;
@@ -27,36 +30,36 @@ test('Wiederherstellen und Seiten mit großem Datenbestand', async ({ page }, te
   }
 
   await page.goto('./#/einstellungen');
-  await expect(page.getByTestId('import-backup')).toBeAttached();
+  await slow(page.getByTestId('import-backup')).toBeAttached();
   const preview = page.getByTestId('backup-preview');
   await measure('restore.check.ms', async () => {
     await page.getByTestId('import-backup').setInputFiles(join(outDir, 'perf.seedly'));
-    await expect(preview).toContainText('Garten', { timeout: 300_000 });
+    await slow(preview).toContainText('Garten', { timeout: 300_000 });
   });
-  await expect(preview).toContainText('200');
+  await slow(preview).toContainText('200');
   await measure('restore.apply.ms', async () => {
     await preview.getByTestId('restore-backup').click();
-    await expect(page.getByTestId('restore-done')).toBeVisible({ timeout: 300_000 });
+    await slow(page.getByTestId('restore-done')).toBeVisible({ timeout: 300_000 });
   });
 
   await measure('start.overview.ms', async () => {
     await page.goto('./');
     await page.reload();
-    await expect(page.getByTestId('overview')).toBeVisible();
-    await expect(page.getByTestId('overview-recent')).toBeVisible();
+    await slow(page.getByTestId('overview')).toBeVisible();
+    await slow(page.getByTestId('overview-recent')).toBeVisible();
   });
   await measure('inventory.list.ms', async () => {
     await page.goto('./#/bestand');
-    await expect(page.getByTestId('lot')).toHaveCount(500);
+    await slow(page.getByTestId('lot')).toHaveCount(500);
   });
   await measure('inventory.filter.ms', async () => {
     await page.getByTestId('lot-search').fill('Sorte 49');
-    await expect(page.getByTestId('lot')).not.toHaveCount(500);
-    await expect(page.getByTestId('lot').first()).toContainText('Sorte 49');
+    await slow(page.getByTestId('lot')).not.toHaveCount(500);
+    await slow(page.getByTestId('lot').first()).toContainText('Sorte 49');
   });
   await measure('lot.page.ms', async () => {
     await page.getByTestId('lot').first().getByRole('link').first().click();
-    await expect(page.getByTestId('movement').first()).toBeVisible();
+    await slow(page.getByTestId('movement').first()).toBeVisible();
   });
   await measure('lot.photos.ms', async () => {
     await page.goto('./#/bestand');
@@ -66,32 +69,82 @@ test('Wiederherstellen und Seiten mit großem Datenbestand', async ({ page }, te
       .getByTestId('lots')
       .getByRole('link', { name: /Sorte 8$/ })
       .click();
-    await expect(page.getByTestId('photo').first().getByRole('img')).toBeVisible();
+    await slow(page.getByTestId('photo').first().getByRole('img')).toBeVisible();
   });
   await measure('garden.list.ms', async () => {
     await page.goto('./#/garten');
-    await expect(page.getByTestId('group')).toHaveCount(300);
+    await slow(page.getByTestId('group')).toHaveCount(300);
   });
   await measure('group.page.ms', async () => {
     await page.getByTestId('group').first().getByRole('link').click();
-    await expect(page.getByTestId('event')).toHaveCount(10);
+    await slow(page.getByTestId('event')).toHaveCount(10);
+  });
+  // 0.4: Eine einzeln geführte Gruppe und ihre Pflanzen (IDs direkt aus IndexedDB).
+  const plants = await page.evaluate(
+    () =>
+      new Promise<{ id: string; groupId: string; number: number }[]>((resolve, reject) => {
+        const open = indexedDB.open('seedly');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const request = open.result
+            .transaction('individualPlants')
+            .objectStore('individualPlants')
+            .getAll();
+          request.onsuccess = () => {
+            resolve(
+              (request.result as { id: string; groupId: string; number: number }[]).map(
+                ({ id, groupId, number }) => ({ id, groupId, number }),
+              ),
+            );
+            open.result.close();
+          };
+          request.onerror = () => reject(request.error);
+        };
+      }),
+  );
+  expect(plants).toHaveLength(500);
+  const first = plants[0] as { id: string; groupId: string; number: number };
+  await measure('group.plants.ms', async () => {
+    await page.goto(`./#/garten/anbau/${first.groupId}`);
+    await slow(page.getByTestId('plant')).toHaveCount(10);
+  });
+  await measure('plant.page.ms', async () => {
+    await page.goto(`./#/garten/pflanze/${first.id}`);
+    await slow(page.getByTestId('plant-event').first()).toBeVisible();
+  });
+  await measure('planning.ms', async () => {
+    await page.goto('./#/garten/planung');
+    await slow(page.getByTestId('plan-entry')).toHaveCount(200);
+  });
+  await measure('rules.ms', async () => {
+    await page.goto('./#/kalender/regeln');
+    await slow(page.getByTestId('rule-item')).toHaveCount(30);
+  });
+  await measure('labels.100.ms', async () => {
+    // Nr. 1 jeder Gruppe ist als verloren gebucht; die Etikettenseite bietet nur lebende an.
+    const ids = plants
+      .filter((plant) => plant.number !== 1)
+      .slice(0, 100)
+      .map((plant) => plant.id);
+    await page.goto(`./#/etiketten?ids=${ids.join(',')}`);
+    await slow(page.getByTestId('label-qr')).toHaveCount(100);
   });
   await measure('calendar.ms', async () => {
     await page.goto('./#/kalender');
-    await expect(page.locator('#calendar-agenda')).toBeVisible();
-    await expect(page.getByTestId('task').first()).toBeVisible();
+    await slow(page.locator('#calendar-agenda')).toBeVisible();
+    await slow(page.getByTestId('task').first()).toBeVisible();
   });
   await measure('search.ms', async () => {
     await page.goto('./#/suche');
     await page.getByTestId('global-search').fill('tomate');
-    await expect(page.getByTestId('search-lots').locator('li').first()).toBeVisible();
+    await slow(page.getByTestId('search-lots').locator('li').first()).toBeVisible();
   });
   await page.goto('./#/einstellungen');
   await measure('backup.export.ms', async () => {
     const download = page.waitForEvent('download', { timeout: 300_000 });
     await page.getByTestId('export-backup').click();
     await download;
-    await expect(page.getByTestId('export-done')).toBeVisible({ timeout: 300_000 });
+    await slow(page.getByTestId('export-done')).toBeVisible({ timeout: 300_000 });
   });
   const usage = await page.evaluate(async () => (await navigator.storage.estimate()).usage ?? 0);
   results['storage.usage.bytes'] = usage;

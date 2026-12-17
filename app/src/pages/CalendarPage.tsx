@@ -110,19 +110,48 @@ function isWithin(state: Ready, view: TaskView, areaId: string): boolean {
   return false;
 }
 
+/**
+ * Je Abschnitt zunächst die ersten Aufgaben (0.4 Schritt 5, Vorschlag 1 aus 0.3): Mit Regeln
+ * entstehen leicht Hunderte gleichzeitig fällige Aufgaben, jede mit Bedienelementen; alle auf
+ * einmal zu zeichnen dauerte auf einem langsamen Telefon zu lange.
+ */
+export const agendaSectionLimit = 30;
+
 function TaskList({ state, tasks, testId }: { state: Ready; tasks: TaskView[]; testId: string }) {
+  const t = useT();
+  const listId = useId();
+  const [all, setAll] = useState(false);
+  const limited = tasks.length > agendaSectionLimit;
+  const shown = limited && !all ? tasks.slice(0, agendaSectionLimit) : tasks;
   return (
-    <ul className="plain-list" data-testid={testId}>
-      {tasks.map((view) => (
-        <TaskItem
-          key={view.task.id}
-          view={view}
-          workspaceId={state.workspaceId}
-          library={state.inventory.library}
-          disabledSequences={state.disabledSequences}
-        />
-      ))}
-    </ul>
+    <>
+      <ul className="plain-list" id={listId} data-testid={testId}>
+        {shown.map((view) => (
+          <TaskItem
+            key={view.task.id}
+            view={view}
+            workspaceId={state.workspaceId}
+            library={state.inventory.library}
+            disabledSequences={state.disabledSequences}
+          />
+        ))}
+      </ul>
+      {limited && (
+        <div className="actions">
+          <button
+            type="button"
+            aria-expanded={all}
+            aria-controls={listId}
+            onClick={() => setAll(!all)}
+            data-testid={`${testId}-all`}
+          >
+            {all
+              ? fill(t('calendar.showFirst'), { count: agendaSectionLimit })
+              : fill(t('calendar.showAll'), { count: tasks.length })}
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 

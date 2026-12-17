@@ -12,6 +12,7 @@ import {
   createGerminationTest,
   createLocation,
   createLot,
+  gardenDate,
   setStockRule,
 } from '../inventory/actions';
 import type { Unit } from '../inventory/model';
@@ -29,10 +30,17 @@ import { createTask } from '../tasks/actions';
 import { agendaOf } from '../tasks/calendar';
 import { addDays } from '../tasks/sequences';
 import { FakeProvider } from '../sync/fakeProvider';
+import { addPlants } from '../cultivation/plants';
+import { createPlanEntry } from '../planning/actions';
+import { seasonNeeds, type LotInfo } from '../planning/need';
+import { createRule, type RuleInput } from '../rules/actions';
+import { plantInfoOf } from '../rules/engine';
+import { runRules } from '../rules/runner';
 import { closeAll, createDevice, link, newDatabase, type VirtualDevice } from '../sync/testing';
 
 // 0.2 Schritt 4: Leistungsmessung mit realistischen Datenmengen (Plan: 500 Chargen, 5 000
-// Bewegungen, 200 Fotos); 0.3 Schritt 4 ergänzt 300 Anbaugruppen, 3 000 Ereignisse, 1 000 Aufgaben. Läuft nur auf Anforderung (SEEDLY_PERF=1), nicht in CI: Die Werte
+// Bewegungen, 200 Fotos); 0.3 Schritt 4 ergänzt 300 Anbaugruppen, 3 000 Ereignisse, 1 000 Aufgaben;
+// 0.4 Schritt 5 ergänzt 200 Planeinträge, 500 Einzelpflanzen (50 Gruppen zu je 10), 30 Regeln. Läuft nur auf Anforderung (SEEDLY_PERF=1), nicht in CI: Die Werte
 // hängen vom Rechner ab und sind kein Bestehenskriterium, nur Beleg für RESULTS-0.2.md.
 // Hinweis: IndexedDB ist hier fake-indexeddb (in Node, deutlich langsamer als im Browser); die
 // Zeiten der Datenbankzugriffe sind deshalb nur Obergrenzen. Rechenlogik läuft unverändert.
@@ -52,6 +60,10 @@ const counts = {
   groups: 300,
   eventsPerGroup: 10,
   tasks: 1000,
+  planEntries: 200,
+  plantGroups: 50,
+  plantsPerGroup: 10,
+  rules: 30,
 };
 const day = '2026-12-08';
 
@@ -242,6 +254,89 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
       results['garden.sownFromLots'] = sownFromLots;
       expect(await db.movements.count()).toBe(counts.lots * counts.movementsPerLot + sownFromLots);
       expect(await db.attachments.count()).toBe(counts.photos);
+
+      // 0.4: Planeinträge der laufenden Saison (die Planungsseite zeigt sie), Einzelpflanzen mit
+      // eigenen Ereignissen, 30 Regeln (20 einmalig, 10 wiederholt) und ihr erster Lauf.
+      const season = Number(new Date().toISOString().slice(0, 4));
+      const library = resolveLibrary({ system, overrides: [], plants: [], locale: 'de' });
+      await measure('seed.v04.ms', async () => {
+        const lots = (await db.lots.where('workspaceId').equals(ws).toArray()).filter(
+          (lot) => lot.plantRef !== null,
+        );
+        const areas = await db.gardenAreas.where('workspaceId').equals(ws).toArray();
+        const methods = ['sow-indoor', 'sow-direct', 'plant-out'] as const;
+        for (let i = 0; i < counts.planEntries; i++) {
+          const lot = i % 2 === 0 ? lots[i % lots.length] : undefined;
+          const plantRef = lot?.plantRef ?? plantRefs[i % plantRefs.length] ?? '';
+          await createPlanEntry(
+            repo,
+            ws,
+            {
+              season,
+              plantRef,
+              label: i % 4 === 1 ? `Plan ${i + 1}` : null,
+              targetCount: 5 + (i % 20),
+              method: methods[i % methods.length] ?? 'sow-indoor',
+              plannedOn: addDays(`${season}-02-15`, (i * 3) % 120),
+              areaId: areas[i % areas.length]?.id ?? null,
+              lotId: lot?.id ?? null,
+              establishmentPercent: null,
+              reservePercent: null,
+              note: null,
+            },
+            `Plan ${i + 1}`,
+          );
+        }
+        const groups = await db.cultivationGroups.where('workspaceId').equals(ws).toArray();
+        for (let g = 0; g < counts.plantGroups; g++) {
+          const group = groups[g * 5];
+          if (!group) throw new Error('Gruppe fehlt');
+          const plants = await addPlants(repo, ws, group.id, counts.plantsPerGroup);
+          const ids = plants.map((plant) => plant.id);
+          await addEvent(repo, ws, group.id, {
+            kind: 'loss',
+            occurredOn: '2026-05-01',
+            plantIds: ids.slice(0, 1),
+          });
+          await addEvent(repo, ws, group.id, {
+            kind: 'water',
+            occurredOn: '2026-05-02',
+            plantIds: ids.slice(1, 4),
+          });
+        }
+        const triggers = ['sow-indoor', 'sow-direct', 'germination', 'plant-out', 'prune'] as const;
+        const kinds = ['fertilize', 'prune', 'water', 'harvest'] as const;
+        for (let r = 0; r < counts.rules; r++) {
+          const repeat = r >= 20;
+          const rule: RuleInput = {
+            name: `Regel ${r + 1}`,
+            enabled: true,
+            trigger: triggers[r % triggers.length] ?? 'germination',
+            scope: r % 3 === 0 ? 'all' : 'plant',
+            scopeRef: r % 3 === 0 ? null : (plantRefs[r % plantRefs.length] ?? null),
+            taskKind: repeat ? 'water' : (kinds[r % kinds.length] ?? 'fertilize'),
+            title: null,
+            mode: repeat ? 'repeat' : 'once',
+            offsetDays: 7 + r,
+            windowDays: repeat ? null : 14,
+            everyDays: repeat ? 7 : null,
+            untilKind: repeat ? 'harvest' : null,
+          };
+          await createRule(repo, ws, rule);
+        }
+      });
+      const info = (ref: string | null) => plantInfoOf(library, ref);
+      // Mit dem echten Datum: Die Browsermessung startet dann ohne Nachtrag. Mit
+      // SEEDLY_PERF_RULE_DAY=<früherer Tag> muss der Browser beim Start nachtragen (eigene Messung).
+      const ruleDay = process.env.SEEDLY_PERF_RULE_DAY ?? gardenDate();
+      const firstRun = await measure('rules.run.ms', () => runRules(repo, ws, ruleDay, info));
+      results['rules.created'] = firstRun.created;
+      results['rules.ended'] = firstRun.ended;
+      expect(
+        (await measure('rules.idle.ms', () => runRules(repo, ws, ruleDay, info))).created,
+      ).toBe(0);
+      expect(await db.individualPlants.count()).toBe(counts.plantGroups * counts.plantsPerGroup);
+      results['tasks.total'] = await db.tasks.count();
       results['outbox.entries'] = await db.outbox.count();
 
       // Was useInventory beim Öffnen des Bestands lädt und berechnet.
@@ -251,7 +346,6 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         movements: await db.movements.where('workspaceId').equals(ws).toArray(),
         rules: await db.stockRules.where('workspaceId').equals(ws).toArray(),
       }));
-      const library = resolveLibrary({ system, overrides: [], plants: [], locale: 'de' });
       const views = await measure('inventory.compute.ms', () => {
         const tree = buildLocationTree(loaded.locations, 'de');
         const all = new Map(loaded.locations.map((location) => [location.id, location]));
@@ -282,9 +376,15 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         groups: await db.cultivationGroups.where('workspaceId').equals(ws).toArray(),
         events: await db.cultivationEvents.where('workspaceId').equals(ws).toArray(),
         tasks: await db.tasks.where('workspaceId').equals(ws).toArray(),
+        plants: await db.individualPlants.where('workspaceId').equals(ws).toArray(),
+        plans: await db.planEntries.where('workspaceId').equals(ws).toArray(),
       }));
       const agenda = await measure('garden.compute.ms', () => {
-        const summaries = summarizeGroups(cultivation.groups, cultivation.events);
+        const summaries = summarizeGroups(
+          cultivation.groups,
+          cultivation.events,
+          cultivation.plants,
+        );
         expect(summaries.size).toBe(counts.groups);
         return agendaOf(
           cultivation.tasks.filter((task) => task.status === 'planned'),
@@ -293,10 +393,27 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         );
       });
       results['garden.agenda.due'] = agenda.overdue.length + agenda.today.length;
+      const needs = await measure('planning.compute.ms', () => {
+        const infos: LotInfo[] = views.lots.map(({ lot, stock }) => ({
+          id: lot.id,
+          plantRef: lot.plantRef,
+          unit: lot.unit,
+          quantity: stock.quantity,
+          approximate: stock.approximate,
+          testPercent: null,
+          sowingPercent: null,
+          deleted: false,
+        }));
+        return seasonNeeds(
+          cultivation.plans.filter((entry) => entry.season === season),
+          infos,
+        );
+      });
+      results['planning.plants'] = needs.length;
 
       // Sicherung mit allen Fotos: Export, vollständige Prüfung beim Einlesen.
       const exported = await measure('backup.export.ms', () =>
-        exportBackup(db, { appVersion: '0.3.0-perf' }),
+        exportBackup(db, { appVersion: '0.4.0-perf' }),
       );
       results['backup.bytes'] = exported.blob.size;
       const bytes = await exported.blob.arrayBuffer();
@@ -311,7 +428,7 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         createSnapshot({
           databaseName: db.name,
           toVersion: currentDatabaseVersion + 10,
-          appVersion: '0.3.0-perf',
+          appVersion: '0.4.0-perf',
           options: { indexedDB, IDBKeyRange },
           reason: 'before-migration',
         }),
@@ -341,7 +458,8 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
       expect(await b.db.movements.count()).toBe(
         counts.lots * counts.movementsPerLot + sownFromLots,
       );
-      expect(await b.db.tasks.count()).toBe(counts.tasks);
+      expect(await b.db.tasks.count()).toBe(await db.tasks.count());
+      expect(await b.db.individualPlants.count()).toBe(counts.plantGroups * counts.plantsPerGroup);
       // Ohne Snapshot: Beitritt über alle Operationen (Fall „Snapshot fehlt oder ungültig“).
       const c = createDevice({ name: 'perf-c', provider, workspaceId: ws });
       devices.push(c);
