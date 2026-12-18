@@ -133,6 +133,16 @@ test('Statistik offline: Kennzahlen, Diagramm, Tabellen, CSV', async ({ page, co
   await expect(page.getByTestId('stats-losses').locator('tbody tr')).toHaveText([/Tomate\s*2\s*1/]);
   await expect(page.getByText('Für diese Saison gibt es keinen Plan.')).toBeVisible();
   await noAxeViolations(page);
+  // Schmaler Bildschirm (wie in CI mit breiterer Schrift): Tabellen scrollen waagrecht und
+  // müssen dann per Tastatur erreichbar sein (axe „scrollable-region-focusable“).
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 280, height: 800 });
+  const scrolls = await page
+    .locator('.table-scroll')
+    .evaluateAll((regions) => regions.some((region) => region.scrollWidth > region.clientWidth));
+  expect(scrolls).toBe(true);
+  await noAxeViolations(page);
+  if (viewport) await page.setViewportSize(viewport);
 
   // CSV-Export
   const [download] = await Promise.all([

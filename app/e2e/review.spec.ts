@@ -101,6 +101,16 @@ test('Saisonrückblick offline: Zusammenfassung, Bestes, Foto, Notiz, Druck, Pla
     'Erste reife Tomaten, sehr aromatisch.',
   );
   await noAxeViolations(page);
+  // Schmaler Bildschirm (wie in CI mit breiterer Schrift): Tabellen scrollen waagrecht und
+  // müssen dann per Tastatur erreichbar sein (axe „scrollable-region-focusable“).
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 280, height: 800 });
+  const scrolls = await page
+    .locator('.table-scroll')
+    .evaluateAll((regions) => regions.some((region) => region.scrollWidth > region.clientWidth));
+  expect(scrolls).toBe(true);
+  await noAxeViolations(page);
+  if (viewport) await page.setViewportSize(viewport);
 
   // Druck: nur der Rückblick, ohne Bedienung
   await page.emulateMedia({ media: 'print' });

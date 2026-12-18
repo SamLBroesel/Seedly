@@ -41,7 +41,11 @@ afterEach(async () => {
 async function single(name: string) {
   const db = newDatabase(name);
   databases.push(db);
-  const repo = new TestRepository(db);
+  // Eigene Uhr, die bei jedem Schreiben weiterläuft: Die Zeitleiste ordnet am selben Tag nach
+  // Erfassungszeit. Mit der echten Uhr fallen auf schnellen Rechnern (CI) mehrere Einträge in
+  // dieselbe Millisekunde, dann entscheidet der Zufallsteil der UUIDv7 die Reihenfolge.
+  let clock = Date.UTC(2026, 3, 1);
+  const repo = new TestRepository(db, { now: () => (clock += 1000) });
   const ws = (await repo.createWorkspace('Garten')).id;
   return { db, repo, ws };
 }

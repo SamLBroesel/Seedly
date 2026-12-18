@@ -37,7 +37,10 @@ afterEach(async () => {
 async function single(name: string) {
   const db = newDatabase(name);
   databases.push(db);
-  const repo = new TestRepository(db);
+  // Eigene, weiterlaufende Uhr: Punkte am selben Tag ordnen nach Erfassungszeit (siehe
+  // journal.test.ts); mit der echten Uhr wäre die Reihenfolge in CI zufällig.
+  let clock = Date.UTC(2026, 4, 1);
+  const repo = new TestRepository(db, { now: () => (clock += 1000) });
   const ws = (await repo.createWorkspace('Garten')).id;
   return { db, repo, ws };
 }

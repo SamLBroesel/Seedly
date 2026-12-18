@@ -428,10 +428,13 @@ export function StatsTable({
   rows: { key: string; cells: string[] }[];
   testId: string;
 }) {
+  const captionId = useId();
   return (
-    <div className="table-scroll">
+    // Auf schmalen Bildschirmen waagrecht scrollbar: als Bereich benannt und per Tastatur
+    // erreichbar (axe „scrollable-region-focusable“, wie die Vorschau der Etiketten).
+    <div className="table-scroll" role="region" aria-labelledby={captionId} tabIndex={0}>
       <table className="stats-table" data-testid={testId}>
-        <caption>{caption}</caption>
+        <caption id={captionId}>{caption}</caption>
         <thead>
           <tr>
             {columns.map((column, index) => (
