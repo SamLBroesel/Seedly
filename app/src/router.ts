@@ -21,6 +21,8 @@ export type Route =
   | { name: 'journalEntry'; id: string }
   /** Ernte erfassen (0.5 Schritt 2, Schnellaktion). */
   | { name: 'harvest' }
+  /** Statistik einer Saison (0.5 Schritt 3). */
+  | { name: 'statistics' }
   | { name: 'calendar' }
   | { name: 'rules' }
   /** Etiketten drucken (0.4 Schritt 4). */
@@ -56,6 +58,7 @@ const paths: Record<PageName, string> = {
   planning: '/garten/planung',
   journal: '/garten/tagebuch',
   harvest: '/garten/ernte',
+  statistics: '/garten/statistik',
   calendar: '/kalender',
   rules: '/kalender/regeln',
   labels: '/etiketten',

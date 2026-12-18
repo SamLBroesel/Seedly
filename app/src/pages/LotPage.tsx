@@ -98,6 +98,13 @@ function LotSummary({ entry, state }: { entry: LotView; state: Ready }) {
     ['purchaseYear', t('lot.field.purchaseYear'), lot.purchaseYear?.toString() ?? null],
     ['harvestYear', t('lot.field.harvestYear'), lot.harvestYear?.toString() ?? null],
     ['bestBeforeYear', t('lot.field.bestBeforeYear'), lot.bestBeforeYear?.toString() ?? null],
+    [
+      'manufacturerGermination',
+      t('lot.field.manufacturerGermination'),
+      lot.manufacturerGermination == null
+        ? null
+        : fill(t('stats.percent'), { value: String(lot.manufacturerGermination) }),
+    ],
     ['organic', t('lot.field.organic'), yesNo(lot.organic)],
     ['hybrid', t('lot.field.hybrid'), yesNo(lot.hybrid)],
     [
@@ -641,6 +648,7 @@ function EditLot({ entry, state }: { entry: LotView; state: Ready }) {
     harvestYear: lot.harvestYear?.toString() ?? '',
     bestBeforeYear: lot.bestBeforeYear?.toString() ?? '',
     price: lot.price === null ? '' : lot.price.toString().replace('.', ','),
+    manufacturerGermination: lot.manufacturerGermination?.toString() ?? '',
     note: lot.note ?? '',
   });
   const [materialType, setMaterialType] = useState<MaterialType>(lot.materialType);
@@ -656,6 +664,7 @@ function EditLot({ entry, state }: { entry: LotView; state: Ready }) {
     harvestYear: useId(),
     bestBeforeYear: useId(),
     price: useId(),
+    manufacturerGermination: useId(),
     note: useId(),
     material: useId(),
     unit: useId(),
@@ -681,6 +690,17 @@ function EditLot({ entry, state }: { entry: LotView; state: Ready }) {
     if (Object.values(years).some((value) => Number.isNaN(value))) return fail('lot.error.year');
     const price = text.price.trim() === '' ? null : parseAmount(text.price);
     if (text.price.trim() !== '' && (price === null || price < 0)) return fail('lot.error.price');
+    const manufacturer =
+      text.manufacturerGermination.trim() === '' ? null : parseAmount(text.manufacturerGermination);
+    if (
+      text.manufacturerGermination.trim() !== '' &&
+      (manufacturer === null ||
+        !Number.isInteger(manufacturer) ||
+        manufacturer < 1 ||
+        manufacturer > 100)
+    ) {
+      return fail('lot.error.manufacturerGermination');
+    }
     const label = optional(text.label);
     if (plantRef === null && label === null) return fail('lot.error.name');
     const changes: Partial<LotFields> = {
@@ -693,6 +713,7 @@ function EditLot({ entry, state }: { entry: LotView; state: Ready }) {
       organic: fromTri(organic),
       hybrid: fromTri(hybrid),
       price,
+      manufacturerGermination: manufacturer,
       note: optional(text.note),
       ...(booked ? {} : { unit }),
     };
@@ -792,6 +813,7 @@ function EditLot({ entry, state }: { entry: LotView; state: Ready }) {
             {triField(fieldIds.hybrid, t('lot.field.hybrid'), hybrid, setHybrid)}
             {textField('price', t('lot.field.priceEur'), true)}
           </div>
+          {textField('manufacturerGermination', t('lot.field.manufacturerGermination'), true)}
           {textField('note', t('lot.field.note'))}
           <div className="actions">
             <button type="submit" className="primary" disabled={busy}>

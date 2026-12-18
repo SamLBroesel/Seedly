@@ -1,18 +1,18 @@
 # Version 0.5 – Ergebnisse
 
-Stand: 2026-12-17 (in Arbeit). Grundlage: [SEEDLY-0.5-PLAN.md](SEEDLY-0.5-PLAN.md). Ergebnis je Schritt: offen / bestanden / fehlgeschlagen. Einzelheiten zu jeder Umsetzung: [SEEDLY-DECISIONS.md](SEEDLY-DECISIONS.md).
+Stand: 2026-12-18 (in Arbeit). Grundlage: [SEEDLY-0.5-PLAN.md](SEEDLY-0.5-PLAN.md). Ergebnis je Schritt: offen / bestanden / fehlgeschlagen. Einzelheiten zu jeder Umsetzung: [SEEDLY-DECISIONS.md](SEEDLY-DECISIONS.md).
 
 **Freigabe 0.5: offen.** Sie folgt nach dem Gerätetest am Ende von 0.5. Offen sind außerdem der gemeinsame Gerätetest 0.2–0.4 ([RESULTS-0.3.md](RESULTS-0.3.md)) und der lokal zu langsame E2E-Test „zwei Geräte …“ (Abgleich, Desktop).
 
 ## Schritte
 
-| Schritt | Inhalt                                                                             | Automatisiert                                                                                                                             | Gerätetest |
-| ------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| 1       | Tagebuch mit Fotos, Zeitleiste mit den Ereignissen des Anbaus, Filter (Schema v12) | bestanden (Reihenfolge, Filter, gelöschte Bezüge, zwei Geräte mit Fotos, Migration v11→v12 mit Foto aus 0.4, E2E, axe)                    | Punkte 1–5 |
-| 2       | Ernte mit Qualität, Verwendung und kg; Messwerte; Schnellaktionen                  | bestanden (Summen g/kg mit „ca.“, mehrere Ernten je Gruppe und Pflanze, Messwert-Verlauf, zwei Geräte, Schema 7 und Quarantäne, E2E, axe) | Punkte 6–9 |
-| 3       | Statistik                                                                          | offen                                                                                                                                     | offen      |
-| 4       | Saisonrückblick                                                                    | offen                                                                                                                                     | offen      |
-| 5       | Abschluss: Leistungsmessung, Doku, Version 0.5.0                                   | offen                                                                                                                                     | offen      |
+| Schritt | Inhalt                                                                             | Automatisiert                                                                                                                             | Gerätetest   |
+| ------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 1       | Tagebuch mit Fotos, Zeitleiste mit den Ereignissen des Anbaus, Filter (Schema v12) | bestanden (Reihenfolge, Filter, gelöschte Bezüge, zwei Geräte mit Fotos, Migration v11→v12 mit Foto aus 0.4, E2E, axe)                    | Punkte 1–5   |
+| 2       | Ernte mit Qualität, Verwendung und kg; Messwerte; Schnellaktionen                  | bestanden (Summen g/kg mit „ca.“, mehrere Ernten je Gruppe und Pflanze, Messwert-Verlauf, zwei Geräte, Schema 7 und Quarantäne, E2E, axe) | Punkte 6–9   |
+| 3       | Statistik; Keimquote laut Hersteller; gekürzte Listen                              | bestanden (Kennzahlen mit Grenzfällen, CSV de/en, Hersteller-Keimquote im Bedarf, gekürzte Listen, E2E mit CSV-Download, axe)             | Punkte 10–12 |
+| 4       | Saisonrückblick                                                                    | offen                                                                                                                                     | offen        |
+| 5       | Abschluss: Leistungsmessung, Doku, Version 0.5.0                                   | offen                                                                                                                                     | offen        |
 
 ## Gerätetest 0.5
 
@@ -27,6 +27,10 @@ Auf dem Handy (installierte App) und einem zweiten Gerät, beide mit demselben A
 7. **Saatgut aus einer Ernte:** Eine Ernte mit Verwendung „für Saatgut“ erfassen, im Hinweis „Saatgut gewinnen“ wählen: Das Formular „Saatgut gewinnen“ der Gruppe ist im Blick, der Cursor steht im Feld „Menge“. Saatgut anlegen; die neue Charge erscheint im Bestand.
 8. **Messwerte am Beet:** An einer Gruppe „Messwert“ wählen: Tagebuch mit Bezug und einer Zeile „Größe 1“. Wuchshöhe eintragen, speichern. Später einen zweiten Wert und eine eigene Größe (Name und Einheit) eintragen. Im Tagebuch (Bezug gewählt) und an der Gruppe erscheint „Verlauf der Messwerte“ mit Tabelle und, ab zwei Werten, einer Linie.
 9. **Zwei Geräte mit Ernte und Messwerten:** Gerät A erfasst eine Ernte in kg und einen Eintrag mit Messwert, abgleichen: Gerät B zeigt beides mit denselben Summen. Ein Gerät mit 0.5 Schritt 1 (oder älter) zeigt diese Änderungen nicht, sondern meldet beim Abgleich „… Dateien in Dropbox konnten nicht gelesen werden und wurden übersprungen“; nach dem Aktualisieren kommen sie an.
+
+10. **Statistik einer Saison** (Garten → Reiter „Statistik“): Die laufende Saison ist gewählt. Es erscheinen Ertrag (Balken „Gewicht je Pflanze“ und „Gewicht je Fläche“ mit Tabellen), Keimquoten, Verluste, „Plan gegen Ergebnis“ und Aufgaben, passend zu dem, was in den Punkten 6–8 erfasst wurde. Eine Saison ohne Daten zeigt „Für diese Saison gibt es noch keine Daten.“ Auf dem Handy lassen sich breite Tabellen waagrecht schieben.
+11. **CSV:** „Als CSV exportieren“: Die Datei `seedly-statistik-<Jahr>.csv` öffnet sich in Excel bzw. Numbers mit Spalten (Bereich, Name, Kennzahl, Wert, Einheit, ungefähr), Umlaute und Dezimalkomma stimmen.
+12. **Keimquote laut Hersteller:** An einer Charge unter „Angaben bearbeiten“ z. B. 85 eintragen. In der Planung zeigt ein Eintrag mit dieser Charge (ohne Keimtest und Aussaat) „Keimquote 85 % laut Hersteller“; in der Statistik steht sie in „Keimquote je Charge“, sobald aus der Charge gesät wurde. Bestand mit mehr als 50 Chargen bzw. ein Monat mit mehr als 30 Aufgaben: zuerst gekürzt, „Alle … anzeigen“ klappt auf.
 
 ## Freigabe
 

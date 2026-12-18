@@ -135,6 +135,7 @@ export function emptyLotFields(): LotFields {
     organic: null,
     hybrid: null,
     price: null,
+    manufacturerGermination: null,
     note: null,
   };
 }

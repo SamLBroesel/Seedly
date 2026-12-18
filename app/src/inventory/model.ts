@@ -65,6 +65,11 @@ export const lotSchema = z.object({
   organic: z.boolean().nullable(),
   hybrid: z.boolean().nullable(),
   price: z.number().min(0).max(100000).nullable(),
+  /**
+   * Keimquote laut Hersteller in Prozent (0.5 Schritt 3, E9); optional ohne Standardwert
+   * (Nutzlast-Schema 8, SEEDLY-SYNC).
+   */
+  manufacturerGermination: z.number().int().min(1).max(100).nullable().optional(),
   note: optionalText(2000),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
@@ -87,6 +92,7 @@ export const lotFieldNames = [
   'organic',
   'hybrid',
   'price',
+  'manufacturerGermination',
   'note',
 ] as const satisfies readonly (keyof Lot)[];
 export type LotFieldName = (typeof lotFieldNames)[number];

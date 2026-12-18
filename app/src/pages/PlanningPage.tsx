@@ -196,9 +196,12 @@ function needText(need: Need, t: Translate): string {
   });
   const parts = [
     need.unit === 'seed'
-      ? fill(t(`plan.need.rate.${need.rateSource as 'test' | 'sowing' | 'default'}`), {
-          percent: String(need.ratePercent),
-        })
+      ? fill(
+          t(`plan.need.rate.${need.rateSource as 'test' | 'sowing' | 'manufacturer' | 'default'}`),
+          {
+            percent: String(need.ratePercent),
+          },
+        )
       : null,
     fill(t('plan.need.establishment'), { percent: String(need.establishmentPercent) }),
     fill(t('plan.need.reserve'), { percent: String(need.reservePercent) }),

@@ -220,7 +220,7 @@ describe('Ernte über zwei Geräte und ältere Geräte', () => {
     expect(await digest(b.db, ws)).toBe(await digest(a.db, ws));
   });
 
-  it('Operationen tragen Nutzlast-Schema 7; neuere kommen in Quarantäne, ältere gelten weiter', async () => {
+  it('Operationen tragen Nutzlast-Schema ab 7; neuere kommen in Quarantäne, ältere gelten weiter', async () => {
     const { db, repo, ws } = await single('harvest-schema');
     const group = await start(repo, ws, 'Bohne');
     const harvest = await addEvent(repo, ws, group.id, {
@@ -230,14 +230,17 @@ describe('Ernte über zwei Geräte und ältere Geräte', () => {
       unit: 'kilogram',
     });
     const operation = (await db.outbox.toArray()).find((op) => op.entityId === harvest.id);
-    expect(payloadSchemaVersion).toBe(7);
-    expect(operation?.schemaVersion).toBe(7);
+    expect(payloadSchemaVersion).toBeGreaterThanOrEqual(7);
+    expect(operation?.schemaVersion).toBe(payloadSchemaVersion);
     if (!operation) throw new Error('Operation fehlt');
     // Ein Gerät mit Schema 6 kennt „kg“ nicht: Es lehnt das Paket ab (Quarantäne) – hier
     // nachgestellt mit einer Operation aus der Zukunft.
-    expect(() => normalizeOperation({ ...operation, schemaVersion: 8 }, entityDefinitions)).toThrow(
-      /neuerer Version/,
-    );
+    expect(() =>
+      normalizeOperation(
+        { ...operation, schemaVersion: payloadSchemaVersion + 1 },
+        entityDefinitions,
+      ),
+    ).toThrow(/neuerer Version/);
     // Ernte eines 0.4-Geräts (Schema 5) ohne Qualität und Verwendung bleibt gültig.
     const old = { ...harvest } as Record<string, unknown>;
     delete old.quality;

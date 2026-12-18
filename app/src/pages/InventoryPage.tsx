@@ -12,6 +12,10 @@ import { Heading, useT } from '../ui';
 import { LocationSelect, LotBadges, PlantSelect } from './InventoryFields';
 import { useAction } from './useAction';
 import { InventoryTabs } from './InventoryTabs';
+import { ShowAllToggle } from './ShowAll';
+
+/** Zuerst so viele Chargen zeigen (E9, wie der Kalender); die Überschrift nennt alle. */
+export const lotListLimit = 50;
 
 /** Bestand: Chargen mit Menge und Lagerort, Filter, neue Charge (B4: Lagerorte hier erreichbar). */
 export function InventoryPage() {
@@ -88,7 +92,9 @@ function LotList(props: { lots: LotView[]; query: string; within: Set<string> | 
   const t = useT();
   const [{ locale }] = useDeviceSettings();
   const { lots, query, within } = props;
-  const shown = useMemo(() => {
+  const listId = useId();
+  const [all, setAll] = useState(false);
+  const matching = useMemo(() => {
     const needle = normalizeSearch(query);
     return lots.filter(
       (entry) =>
@@ -101,13 +107,15 @@ function LotList(props: { lots: LotView[]; query: string; within: Set<string> | 
         (within === null || (entry.location !== null && within.has(entry.location.item.id))),
     );
   }, [lots, query, within]);
+  const limited = matching.length > lotListLimit;
+  const shown = limited && !all ? matching.slice(0, lotListLimit) : matching;
   return (
     <section className="card" aria-labelledby="lot-list">
-      <h2 id="lot-list">{fill(t('inventory.count'), { count: shown.length })}</h2>
-      {shown.length === 0 ? (
+      <h2 id="lot-list">{fill(t('inventory.count'), { count: matching.length })}</h2>
+      {matching.length === 0 ? (
         <p>{lots.length === 0 ? t('inventory.empty') : t('inventory.noResults')}</p>
       ) : (
-        <ul className="plain-list" data-testid="lots">
+        <ul className="plain-list" data-testid="lots" id={listId}>
           {shown.map((entry) => (
             <li key={entry.lot.id} className="row" data-testid="lot">
               <span>
@@ -131,6 +139,16 @@ function LotList(props: { lots: LotView[]; query: string; within: Set<string> | 
             </li>
           ))}
         </ul>
+      )}
+      {limited && (
+        <ShowAllToggle
+          all={all}
+          onToggle={setAll}
+          total={matching.length}
+          limit={lotListLimit}
+          controls={listId}
+          testId="lots-all"
+        />
       )}
     </section>
   );

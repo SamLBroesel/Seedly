@@ -19,8 +19,10 @@ import { sequenceSteps } from '../tasks/sequences';
  * 7 (0.5 Schritt 2): Ernte mit Qualität, Verwendung und Einheit Kilogramm; Messwerte im
  * Tagebucheintrag (`measurements`). Ältere Geräte kennen „kg“ nicht bzw. würden die Messwerte
  * verlieren und stellen die Operationen in Quarantäne.
+ * 8 (0.5 Schritt 3): Charge mit Keimquote laut Hersteller (`manufacturerGermination`). Ältere
+ * Geräte würden das Feld verwerfen und stellen die Operationen in Quarantäne.
  */
-export const payloadSchemaVersion = 7 as const;
+export const payloadSchemaVersion = 8 as const;
 
 export const idSchema = z.uuid();
 export const timestampSchema = z.number().int().nonnegative();

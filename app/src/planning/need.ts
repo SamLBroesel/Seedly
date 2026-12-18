@@ -26,10 +26,12 @@ export interface LotInfo {
   testPercent: number | null;
   /** Tatsächliche Keimquote aus Aussaaten in Prozent. */
   sowingPercent: number | null;
+  /** Keimquote laut Hersteller in Prozent (0.5, E9); fehlt bei älteren Aufrufern. */
+  manufacturerPercent?: number | null;
   deleted: boolean;
 }
 
-export type RateSource = 'test' | 'sowing' | 'default' | 'none';
+export type RateSource = 'test' | 'sowing' | 'manufacturer' | 'default' | 'none';
 
 export interface StockCount {
   /** Summe der Stück-Chargen (nicht negativ). */
@@ -53,13 +55,19 @@ export interface Need {
   missing: number;
 }
 
-/** Keimquote: Keimtest der Charge, sonst tatsächliche Aussaaten, sonst Vorgabe. */
+/**
+ * Keimquote: Keimtest der Charge, sonst tatsächliche Aussaaten, sonst Angabe des Herstellers
+ * (0.5, E9), sonst Vorgabe. Eigene Erfahrung geht vor der Herstellerangabe.
+ */
 export function rateOf(lot: LotInfo | null): { percent: number; source: RateSource } {
   if (lot?.testPercent != null && lot.testPercent > 0) {
     return { percent: lot.testPercent, source: 'test' };
   }
   if (lot?.sowingPercent != null && lot.sowingPercent > 0) {
     return { percent: lot.sowingPercent, source: 'sowing' };
+  }
+  if (lot?.manufacturerPercent != null && lot.manufacturerPercent > 0) {
+    return { percent: lot.manufacturerPercent, source: 'manufacturer' };
   }
   return { percent: defaultGerminationPercent, source: 'default' };
 }

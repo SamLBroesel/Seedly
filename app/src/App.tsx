@@ -12,6 +12,7 @@ import { IndividualPlantPage } from './pages/IndividualPlantPage';
 import { LabelsPage } from './pages/LabelsPage';
 import { JournalEntryPage, JournalPage } from './pages/JournalPage';
 import { HarvestPage } from './pages/HarvestPage';
+import { StatisticsPage } from './pages/StatisticsPage';
 import { QrPage } from './pages/QrPage';
 import { GardenPage } from './pages/GardenPage';
 import { HomePage } from './pages/HomePage';
@@ -56,6 +57,7 @@ const sectionOf: Record<Exclude<Route['name'], 'not-found'>, PageName> = {
   journal: 'garden',
   journalEntry: 'garden',
   harvest: 'garden',
+  statistics: 'garden',
   calendar: 'calendar',
   rules: 'calendar',
   group: 'garden',
@@ -261,6 +263,8 @@ function Page({ route }: { route: Route }) {
       return <JournalEntryPage entryId={route.id} />;
     case 'harvest':
       return <HarvestPage />;
+    case 'statistics':
+      return <StatisticsPage />;
     case 'qr':
       return <QrPage id={route.id} />;
     case 'individual':

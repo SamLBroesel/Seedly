@@ -50,11 +50,13 @@ test('Wiederherstellen und Seiten mit großem Datenbestand', async ({ page }, te
   });
   await measure('inventory.list.ms', async () => {
     await page.goto('./#/bestand');
-    await slow(page.getByTestId('lot')).toHaveCount(500);
+    // Zuerst 50 Chargen (0.5, E9); die Überschrift nennt alle 500.
+    await slow(page.getByTestId('lot')).toHaveCount(50);
+    await slow(page.getByRole('heading', { name: /500/ })).toBeVisible();
   });
   await measure('inventory.filter.ms', async () => {
     await page.getByTestId('lot-search').fill('Sorte 49');
-    await slow(page.getByTestId('lot')).not.toHaveCount(500);
+    await slow(page.getByRole('heading', { name: /500/ })).toBeHidden();
     await slow(page.getByTestId('lot').first()).toContainText('Sorte 49');
   });
   await measure('lot.page.ms', async () => {

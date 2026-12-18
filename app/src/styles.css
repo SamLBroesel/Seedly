@@ -1055,3 +1055,83 @@ button:disabled {
     outline: none;
   }
 }
+
+/* Statistik (0.5 Schritt 3, E6): Tabellen, waagrechte Balken in --primary, Kennzahlen-Kacheln. */
+.table-scroll {
+  overflow-x: auto;
+  margin-block: 8px 16px;
+}
+
+.stats-table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+
+.stats-table caption {
+  text-align: left;
+  font-weight: 600;
+  padding-bottom: 4px;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: 6px 12px 6px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.stats-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-table tbody th {
+  font-weight: 400;
+}
+
+.stats-chart {
+  margin: 8px 0 0;
+}
+
+.stats-chart figcaption {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.bar-chart {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+}
+
+.bar-chart__label,
+.bar-chart__value {
+  fill: var(--text);
+  font-size: 11px;
+}
+
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.stat-tiles div {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.stat-tiles dt {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.stat-tiles dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

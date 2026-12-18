@@ -19,6 +19,7 @@ import { addDays } from '../tasks/sequences';
 import { Heading, useT } from '../ui';
 import { CalendarTabs } from './CalendarTabs';
 import { LocationSelect } from './InventoryFields';
+import { firstOfGroups, ShowAllToggle } from './ShowAll';
 import { TaskItem } from './TaskItem';
 import { useAction } from './useAction';
 
@@ -203,6 +204,8 @@ function Month({ state, tasks }: { state: Ready; tasks: TaskView[] }) {
   const allId = useId();
   const [month, setMonth] = useState(gardenDate().slice(0, 7));
   const [all, setAll] = useState(false);
+  const daysId = useId();
+  const [allDays, setAllDays] = useState(false);
   const title = new Intl.DateTimeFormat(locale, {
     month: 'long',
     year: 'numeric',
@@ -213,6 +216,10 @@ function Month({ state, tasks }: { state: Ready; tasks: TaskView[] }) {
     visible.map((view) => ({ ...view, id: view.task.id, due: view.task.due })),
     month,
   );
+  // Ganzer Monat zuerst mit den ersten Aufgaben (E9, wie die Abschnitte oben).
+  const total = [...days.values()].reduce((sum, entries) => sum + entries.length, 0);
+  const monthLimited = total > agendaSectionLimit;
+  const shownDays = monthLimited && !allDays ? firstOfGroups(days, agendaSectionLimit) : [...days];
   const stocked = useMemo(
     () =>
       plantsInStock(
@@ -250,14 +257,24 @@ function Month({ state, tasks }: { state: Ready; tasks: TaskView[] }) {
       {days.size === 0 ? (
         <p>{t('calendar.monthEmpty')}</p>
       ) : (
-        <ul className="plain-list" data-testid="month-days">
-          {[...days].map(([day, entries]) => (
+        <ul className="plain-list" data-testid="month-days" id={daysId}>
+          {shownDays.map(([day, entries]) => (
             <li key={day}>
               <h4>{formatGardenDate(day, locale)}</h4>
               <TaskList state={state} tasks={entries} testId="month-tasks" />
             </li>
           ))}
         </ul>
+      )}
+      {monthLimited && (
+        <ShowAllToggle
+          all={allDays}
+          onToggle={setAllDays}
+          total={total}
+          limit={agendaSectionLimit}
+          controls={daysId}
+          testId="month-all"
+        />
       )}
       <h3>{t('calendar.recommendations')}</h3>
       <div className="check">

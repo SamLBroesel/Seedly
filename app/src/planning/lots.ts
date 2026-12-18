@@ -20,6 +20,7 @@ export function lotInfosOf(
       approximate: view.stock.approximate,
       testPercent: view.germination ? germinationRate(view.germination) : null,
       sowingPercent: sowingGermination(view.lot.id, groups, summaries)?.rate ?? null,
+      manufacturerPercent: view.lot.manufacturerGermination ?? null,
       deleted: view.lot.deletedAt !== null,
     });
   }
