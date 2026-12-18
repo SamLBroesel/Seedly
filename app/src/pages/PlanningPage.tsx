@@ -60,7 +60,13 @@ export function plantLabel(library: ResolvedLibrary, entry: Pick<PlanEntry, 'pla
 
 function Planning({ state }: { state: Ready }) {
   const t = useT();
-  const [season, setSeason] = useState(() => Number(gardenDate().slice(0, 4)));
+  const [season, setSeason] = useState(() => {
+    // Saison aus dem Link (Rückblick: „Nächste Saison planen“), sonst die aktuelle.
+    const linked = Number(hashParams().get('saison'));
+    return Number.isInteger(linked) && linked >= 2000 && linked <= 2100
+      ? linked
+      : Number(gardenDate().slice(0, 4));
+  });
   const preset = useMemo(() => {
     const ref = hashParams().get('pflanze');
     return ref && state.inventory.library.byRef.has(ref) ? ref : null;

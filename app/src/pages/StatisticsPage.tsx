@@ -14,6 +14,7 @@ import {
   type SeasonStats,
   type YieldRow,
 } from '../stats/season';
+import { hrefForReview } from '../router';
 import { Heading, useT } from '../ui';
 import { GardenTabs } from './GardenTabs';
 
@@ -48,10 +49,8 @@ export function StatisticsPage() {
   );
 }
 
-function Statistics({ state }: { state: Ready }) {
-  const t = useT();
-  const [{ locale }] = useDeviceSettings();
-  const seasonId = useId();
+/** Daten und Saisons für Statistik und Rückblick (eine Berechnung je Saison). */
+export function useSeasonStats(state: Ready, initialSeason?: number) {
   const today = gardenDate();
   const data = useMemo(() => {
     const groups = [...state.groupById.values()];
@@ -68,7 +67,7 @@ function Statistics({ state }: { state: Ready }) {
     };
   }, [state]);
   const seasons = useMemo(() => seasonsWithData({ ...data, today }), [data, today]);
-  const [season, setSeason] = useState(() => Number(today.slice(0, 4)));
+  const [season, setSeason] = useState(() => initialSeason ?? Number(today.slice(0, 4)));
   const stats = useMemo(
     () =>
       seasonStats({
@@ -84,6 +83,42 @@ function Statistics({ state }: { state: Ready }) {
       }),
     [data, season, today, state],
   );
+  // Eine gewählte Saison ohne Daten (z. B. aus einem Link) bleibt wählbar.
+  const choices = seasons.includes(season) ? seasons : [...seasons, season].sort((a, b) => b - a);
+  return { season, setSeason, seasons: choices, stats };
+}
+
+/** Auswahl der Saison (Statistik und Rückblick). */
+export function SeasonSelect(props: {
+  season: number;
+  seasons: readonly number[];
+  onChange: (season: number) => void;
+}) {
+  const t = useT();
+  const id = useId();
+  return (
+    <div className="form-field">
+      <label htmlFor={id}>{t('stats.chooseSeason')}</label>
+      <select
+        id={id}
+        value={props.season}
+        data-testid="stats-season"
+        onChange={(event) => props.onChange(Number(event.target.value))}
+      >
+        {props.seasons.map((year) => (
+          <option key={year} value={year}>
+            {year}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function Statistics({ state }: { state: Ready }) {
+  const t = useT();
+  const [{ locale }] = useDeviceSettings();
+  const { season, setSeason, seasons, stats } = useSeasonStats(state);
 
   const exportCsv = () => {
     const url = URL.createObjectURL(
@@ -101,21 +136,7 @@ function Statistics({ state }: { state: Ready }) {
       <section className="card" aria-labelledby="stats-season-heading">
         <h2 id="stats-season-heading">{fill(t('stats.season'), { year: String(season) })}</h2>
         <div className="inline-form">
-          <div className="form-field">
-            <label htmlFor={seasonId}>{t('stats.chooseSeason')}</label>
-            <select
-              id={seasonId}
-              value={season}
-              data-testid="stats-season"
-              onChange={(event) => setSeason(Number(event.target.value))}
-            >
-              {seasons.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SeasonSelect season={season} seasons={seasons} onChange={setSeason} />
         </div>
         {stats.empty ? (
           <p data-testid="stats-empty">{t('stats.empty')}</p>
@@ -126,6 +147,9 @@ function Statistics({ state }: { state: Ready }) {
               <button type="button" onClick={exportCsv} data-testid="stats-export">
                 {t('stats.export')}
               </button>
+              <a className="button-link" href={hrefForReview(season)} data-testid="stats-review">
+                {t('review.open')}
+              </a>
             </div>
           </>
         )}
@@ -143,7 +167,7 @@ function Statistics({ state }: { state: Ready }) {
   );
 }
 
-function overview(stats: SeasonStats, locale: Locale): string {
+export function overview(stats: SeasonStats, locale: Locale): string {
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
   const parts = [fill(t('stats.groups'), { count: String(stats.groups) })];
   const amounts = formatHarvestTotals(stats.harvest, locale);
@@ -153,13 +177,17 @@ function overview(stats: SeasonStats, locale: Locale): string {
 
 const dash = '–';
 
-function amount(sum: HarvestSum | null, text: (value: number) => string, locale: Locale): string {
+export function amount(
+  sum: HarvestSum | null,
+  text: (value: number) => string,
+  locale: Locale,
+): string {
   if (!sum) return dash;
   const value = text(sum.value);
   return sum.approximate ? fill(translate(locale, 'stock.approximate'), { value }) : value;
 }
 
-function YieldTable({ rows, first }: { rows: YieldRow[]; first: 'plant' | 'area' }) {
+export function YieldTable({ rows, first }: { rows: YieldRow[]; first: 'plant' | 'area' }) {
   const t = useT();
   const [{ locale }] = useDeviceSettings();
   return (
@@ -389,7 +417,7 @@ function TaskSection({ stats }: { stats: SeasonStats }) {
   );
 }
 
-function StatsTable({
+export function StatsTable({
   caption,
   columns,
   rows,
@@ -433,7 +461,7 @@ function StatsTable({
   );
 }
 
-interface Bar {
+export interface Bar {
   key: string;
   label: string;
   value: number;
@@ -485,7 +513,7 @@ export function BarChart({ bars, max }: { bars: readonly Bar[]; max?: number }) 
   );
 }
 
-function Chart({ title, bars, max }: { title: string; bars: Bar[]; max?: number }) {
+export function Chart({ title, bars, max }: { title: string; bars: Bar[]; max?: number }) {
   if (bars.length === 0) return null;
   return (
     <figure className="stats-chart">

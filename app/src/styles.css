@@ -1135,3 +1135,85 @@ button:disabled {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Saisonrückblick (0.5 Schritt 4): Fotos im Raster, Bestes/Schwächstes nebeneinander, A4-Druck. */
+.review-photos {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.review-photos figure {
+  margin: 0;
+}
+
+.review-photos .photo-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.review-photos figcaption {
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.review-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.review-notes li + li {
+  margin-top: 12px;
+}
+
+.review-notes p {
+  margin: 0;
+}
+
+@page review {
+  size: A4;
+  margin: 15mm;
+}
+
+@media print {
+  .season-review {
+    page: review;
+  }
+
+  body:has(.season-review) {
+    background: #fff;
+  }
+
+  body:has(.season-review) #root > :not(main),
+  body:has(.season-review) .app-background,
+  .season-review .no-print {
+    display: none !important;
+  }
+
+  body:has(.season-review) main {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .season-review .card {
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+    margin: 0 0 8mm;
+    background: none;
+  }
+
+  .season-review .review-section,
+  .season-review figure,
+  .season-review tr {
+    break-inside: avoid;
+  }
+}

@@ -11,7 +11,7 @@ Stand: 2026-12-18 (in Arbeit). Grundlage: [SEEDLY-0.5-PLAN.md](SEEDLY-0.5-PLAN.m
 | 1       | Tagebuch mit Fotos, Zeitleiste mit den Ereignissen des Anbaus, Filter (Schema v12) | bestanden (Reihenfolge, Filter, gelöschte Bezüge, zwei Geräte mit Fotos, Migration v11→v12 mit Foto aus 0.4, E2E, axe)                    | Punkte 1–5   |
 | 2       | Ernte mit Qualität, Verwendung und kg; Messwerte; Schnellaktionen                  | bestanden (Summen g/kg mit „ca.“, mehrere Ernten je Gruppe und Pflanze, Messwert-Verlauf, zwei Geräte, Schema 7 und Quarantäne, E2E, axe) | Punkte 6–9   |
 | 3       | Statistik; Keimquote laut Hersteller; gekürzte Listen                              | bestanden (Kennzahlen mit Grenzfällen, CSV de/en, Hersteller-Keimquote im Bedarf, gekürzte Listen, E2E mit CSV-Download, axe)             | Punkte 10–12 |
-| 4       | Saisonrückblick                                                                    | offen                                                                                                                                     | offen        |
+| 4       | Saisonrückblick (druckbar)                                                         | bestanden (Auswahl Bestes/Schwächstes, Fotos und Notizen über die Monate, Kürzen, E2E mit Druckmedium und Planungslink, axe)              | Punkt 13     |
 | 5       | Abschluss: Leistungsmessung, Doku, Version 0.5.0                                   | offen                                                                                                                                     | offen        |
 
 ## Gerätetest 0.5
@@ -31,6 +31,7 @@ Auf dem Handy (installierte App) und einem zweiten Gerät, beide mit demselben A
 10. **Statistik einer Saison** (Garten → Reiter „Statistik“): Die laufende Saison ist gewählt. Es erscheinen Ertrag (Balken „Gewicht je Pflanze“ und „Gewicht je Fläche“ mit Tabellen), Keimquoten, Verluste, „Plan gegen Ergebnis“ und Aufgaben, passend zu dem, was in den Punkten 6–8 erfasst wurde. Eine Saison ohne Daten zeigt „Für diese Saison gibt es noch keine Daten.“ Auf dem Handy lassen sich breite Tabellen waagrecht schieben.
 11. **CSV:** „Als CSV exportieren“: Die Datei `seedly-statistik-<Jahr>.csv` öffnet sich in Excel bzw. Numbers mit Spalten (Bereich, Name, Kennzahl, Wert, Einheit, ungefähr), Umlaute und Dezimalkomma stimmen.
 12. **Keimquote laut Hersteller:** An einer Charge unter „Angaben bearbeiten“ z. B. 85 eintragen. In der Planung zeigt ein Eintrag mit dieser Charge (ohne Keimtest und Aussaat) „Keimquote 85 % laut Hersteller“; in der Statistik steht sie in „Keimquote je Charge“, sobald aus der Charge gesät wurde. Bestand mit mehr als 50 Chargen bzw. ein Monat mit mehr als 30 Aufgaben: zuerst gekürzt, „Alle … anzeigen“ klappt auf.
+13. **Rückblick drucken:** Statistik → „Saisonrückblick“: Kacheln, Ertrag, „Was gut lief“ / „Was schwächer lief“, Keimquoten, Fotos und Notizen der Saison. „Drucken“ → Vorschau zeigt nur den Rückblick auf A4 mit Rand, ohne Navigation und Knöpfe; „Als PDF speichern“ ergibt ein lesbares PDF (Fotos sichtbar, keine abgeschnittenen Tabellen). „Saison <nächstes Jahr> planen“ öffnet die Planung mit der Folgesaison. Passen „Was gut lief“ und „Was schwächer lief“ so (Auswahlregeln siehe DECISIONS)?
 
 ## Freigabe
 

@@ -57,6 +57,7 @@ Status: **Plan beschlossen 2026-12-17** (Auftraggeber: „ja, übernehmen. Die V
 
 - Rückblick je Saison als Seite und Druckansicht (A4): Zusammenfassung, Ertrag, Bestes und Schwächstes, Keimquoten, ausgewählte Fotos und Notizen; Link „Nächste Saison planen“ in die Planung.
 - **Akzeptanz:** Unit-Tests der Auswahl (Bestes/Schwächstes, Fotos), E2E Druckmedium wie bei den Etiketten, axe.
+- **Umsetzung (2026-12-18):** Seite `#/garten/rueckblick?saison=<Jahr>`, erreichbar über „Saisonrückblick“ auf der Statistik. Inhalt: Kennzahlen-Kacheln (Gruppen, Geerntetes, Ernten, Verluste, Planziel, Aufgaben), Ertrag je Pflanze mit Balken und Tabelle, „Bestes und Schwächstes“, Keimquoten je Pflanze, bis zu 6 Fotos und 6 Notizen aus dem Tagebuch der Saison, über die Monate verteilt. „Saison <Jahr+1> planen“ öffnet die Planung der Folgesaison (neuer Parameter `saison`). Druck auf A4 mit 15 mm Rand (benannte Druckseite), ohne Kopf, Navigation und Bedienelemente. Auswahl in `stats/review.ts`; Gewichte verschiedener Pflanzen werden nicht gegeneinander bewertet (siehe DECISIONS). Kein neues Schema.
 
 ### Schritt 5 – Abschluss 0.5
 

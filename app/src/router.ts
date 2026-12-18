@@ -23,6 +23,8 @@ export type Route =
   | { name: 'harvest' }
   /** Statistik einer Saison (0.5 Schritt 3). */
   | { name: 'statistics' }
+  /** Saisonrückblick (0.5 Schritt 4), Parameter `saison`. */
+  | { name: 'review' }
   | { name: 'calendar' }
   | { name: 'rules' }
   /** Etiketten drucken (0.4 Schritt 4). */
@@ -59,6 +61,7 @@ const paths: Record<PageName, string> = {
   journal: '/garten/tagebuch',
   harvest: '/garten/ernte',
   statistics: '/garten/statistik',
+  review: '/garten/rueckblick',
   calendar: '/kalender',
   rules: '/kalender/regeln',
   labels: '/etiketten',
@@ -131,11 +134,18 @@ export function hrefForSowing(preset: { lotId?: string; plantRef?: string }): st
   return `#${paths.garden}?${params.toString()}`;
 }
 
-/** Planung mit vorgewählter Pflanze (0.4, E9). */
-export function hrefForPlanning(plantRef?: string): string {
-  return plantRef
-    ? `#${paths.planning}?${new URLSearchParams({ pflanze: plantRef }).toString()}`
-    : `#${paths.planning}`;
+/** Planung mit vorgewählter Pflanze (0.4, E9) bzw. Saison (0.5, Rückblick). */
+export function hrefForPlanning(plantRef?: string, season?: number): string {
+  const params = new URLSearchParams();
+  if (plantRef) params.set('pflanze', plantRef);
+  if (season !== undefined) params.set('saison', String(season));
+  const query = params.toString();
+  return query ? `#${paths.planning}?${query}` : `#${paths.planning}`;
+}
+
+/** Saisonrückblick einer Saison (0.5 Schritt 4). */
+export function hrefForReview(season: number): string {
+  return `#${paths.review}?${new URLSearchParams({ saison: String(season) }).toString()}`;
 }
 
 /** Bestand, gefiltert auf einen Lagerort (Ziel eines Etiketts am Lagerort). */
