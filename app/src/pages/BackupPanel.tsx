@@ -211,7 +211,7 @@ function Preview(props: { parsed: ParsedBackup; onRestore: () => void; onCancel:
       {props.parsed.preview.photoBytes > 0 && (
         <p>
           {fill(t('backupFile.preview.photoBytes'), {
-            size: (props.parsed.preview.photoBytes / 1024 / 1024).toFixed(1),
+            size: formatBytes(props.parsed.preview.photoBytes, locale),
           })}
         </p>
       )}

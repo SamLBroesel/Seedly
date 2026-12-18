@@ -37,10 +37,19 @@ import { createRule, type RuleInput } from '../rules/actions';
 import { plantInfoOf } from '../rules/engine';
 import { runRules } from '../rules/runner';
 import { closeAll, createDevice, link, newDatabase, type VirtualDevice } from '../sync/testing';
+import { createJournalEntry } from '../journal/actions';
+import { measurementSeries } from '../journal/measurements';
+import type { JournalSubject } from '../journal/model';
+import { buildTimeline } from '../journal/timeline';
+import { statsCsv } from '../stats/csv';
+import { highlights, reviewNotes, reviewPhotos } from '../stats/review';
+import { seasonStats } from '../stats/season';
 
 // 0.2 Schritt 4: Leistungsmessung mit realistischen Datenmengen (Plan: 500 Chargen, 5 000
 // Bewegungen, 200 Fotos); 0.3 Schritt 4 ergänzt 300 Anbaugruppen, 3 000 Ereignisse, 1 000 Aufgaben;
-// 0.4 Schritt 5 ergänzt 200 Planeinträge, 500 Einzelpflanzen (50 Gruppen zu je 10), 30 Regeln. Läuft nur auf Anforderung (SEEDLY_PERF=1), nicht in CI: Die Werte
+// 0.4 Schritt 5 ergänzt 200 Planeinträge, 500 Einzelpflanzen (50 Gruppen zu je 10), 30 Regeln;
+// 0.5 Schritt 5 ergänzt 1 000 Tagebucheinträge, 300 Fotos daran, 2 000 Messwerte, 600 Ernten
+// sowie Zeitleiste, Statistik und Rückblick. Läuft nur auf Anforderung (SEEDLY_PERF=1), nicht in CI: Die Werte
 // hängen vom Rechner ab und sind kein Bestehenskriterium, nur Beleg für RESULTS-0.2.md.
 // Hinweis: IndexedDB ist hier fake-indexeddb (in Node, deutlich langsamer als im Browser); die
 // Zeiten der Datenbankzugriffe sind deshalb nur Obergrenzen. Rechenlogik läuft unverändert.
@@ -64,6 +73,12 @@ const counts = {
   plantGroups: 50,
   plantsPerGroup: 10,
   rules: 30,
+  journalEntries: 1000,
+  journalPhotos: 300,
+  measurements: 2000,
+  harvests: 600,
+  /** 3 Ernten je Gruppe; die übrigen 100 Gruppen stehen noch (Wiederholungen „bis zur Ernte“ laufen). */
+  harvestedGroups: 200,
 };
 const day = '2026-12-08';
 
@@ -330,6 +345,80 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
           await createRule(repo, ws, rule);
         }
       });
+      // 0.5: Tagebuch (1 000 Einträge über die Saison verteilt, an Gruppen, Flächen, Chargen,
+      // Pflanzen oder dem ganzen Garten; 300 davon mit Foto, 400 mit je 5 Messwerten) und 600
+      // Ernten (3 je Gruppe an 200 Gruppen, gemischte Einheiten). Vor dem Regellauf: Ernten beenden
+      // wiederkehrende Aufgaben „bis zur Ernte“, der Datenbestand bleibt so in sich stimmig.
+      await measure('seed.v05.ms', async () => {
+        const groups = await db.cultivationGroups.where('workspaceId').equals(ws).toArray();
+        const areas = await db.gardenAreas.where('workspaceId').equals(ws).toArray();
+        const lots = await db.lots.where('workspaceId').equals(ws).toArray();
+        const plants = await db.individualPlants.where('workspaceId').equals(ws).toArray();
+        const subjectOf = (i: number): JournalSubject | null => {
+          const kind = i % 10;
+          const pick = <T extends { id: string }>(list: T[]) => list[i % list.length]?.id ?? '';
+          if (kind < 5) return { kind: 'group', id: pick(groups) };
+          if (kind < 7) return { kind: 'area', id: pick(areas) };
+          if (kind === 7) return { kind: 'lot', id: pick(lots) };
+          if (kind === 8) return { kind: 'plant', id: pick(plants) };
+          return null;
+        };
+        for (let i = 0; i < counts.journalEntries; i++) {
+          const measured = i % 5 < 2;
+          const photo = i % 10 < 3;
+          const entry = await createJournalEntry(
+            repo,
+            ws,
+            {
+              occurredOn: addDays(`${season}-03-01`, i % 270),
+              text: i % 4 === 3 && photo ? null : `Notiz ${i + 1}: Beobachtung im Beet`,
+              subject: subjectOf(i),
+              measurements: measured
+                ? [
+                    { quantity: 'height', name: null, unit: null, value: 5 + (i % 90) },
+                    { quantity: 'soil-temperature', name: null, unit: null, value: 8 + (i % 15) },
+                    { quantity: 'soil-moisture', name: null, unit: null, value: 20 + (i % 60) },
+                    { quantity: 'soil-ph', name: null, unit: null, value: 6 + (i % 10) / 10 },
+                    { quantity: null, name: 'Blätter', unit: null, value: 2 + (i % 30) },
+                  ]
+                : [],
+            },
+            { withPhotos: photo },
+          );
+          if (photo) {
+            await addPhoto(
+              repo,
+              ws,
+              { kind: 'entry', id: entry.id },
+              {
+                name: `tagebuch-${i + 1}.png`,
+                mimeType: 'image/png',
+                data: photoBytes(counts.photos + i),
+              },
+            );
+          }
+        }
+        const units = ['kilogram', 'gram', 'piece', 'portion'] as const;
+        const qualities = ['good', 'medium', 'poor'] as const;
+        const uses = ['fresh', 'stored', 'processed', 'given', 'seed'] as const;
+        for (let h = 0; h < counts.harvests; h++) {
+          const group = groups[h % counts.harvestedGroups];
+          if (!group) throw new Error('Gruppe fehlt');
+          const unit = units[h % units.length] ?? 'piece';
+          await addEvent(repo, ws, group.id, {
+            kind: 'harvest',
+            occurredOn: addDays(`${season}-06-01`, (h * 7) % 150),
+            amount:
+              unit === 'kilogram' ? 0.5 + (h % 8) / 4 : unit === 'gram' ? 100 + h : 1 + (h % 12),
+            unit,
+            approximate: h % 9 === 0,
+            quality: qualities[h % qualities.length] ?? null,
+            use: uses[h % uses.length] ?? null,
+          });
+        }
+      });
+      expect(await db.journalEntries.count()).toBe(counts.journalEntries);
+      expect(await db.attachments.count()).toBe(counts.photos + counts.journalPhotos);
       const info = (ref: string | null) => plantInfoOf(library, ref);
       // Mit dem echten Datum: Die Browsermessung startet dann ohne Nachtrag. Mit
       // SEEDLY_PERF_RULE_DAY=<früherer Tag> muss der Browser beim Start nachtragen (eigene Messung).
@@ -416,9 +505,76 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
       });
       results['planning.plants'] = needs.length;
 
+      // 0.5: Tagebuch (Zeitleiste ohne und mit Bezug, Messwert-Verläufe), Statistik und Rückblick
+      // der Saison, wie die Seiten sie berechnen.
+      const journal = await measure('journal.load.ms', async () => ({
+        entries: await db.journalEntries.where('workspaceId').equals(ws).toArray(),
+        photos: await db.attachments.where('workspaceId').equals(ws).toArray(),
+        areas: await db.gardenAreas.where('workspaceId').equals(ws).toArray(),
+      }));
+      const timelineData = {
+        entries: journal.entries,
+        events: cultivation.events,
+        groups: cultivation.groups,
+        plants: cultivation.plants,
+        areaWithChildren: (areaId: string) =>
+          journal.areas.filter((area) => area.parentId === areaId).map((area) => area.id),
+      };
+      const timeline = await measure('journal.timeline.ms', () =>
+        buildTimeline(timelineData, { subject: null, from: null, to: null }),
+      );
+      results['journal.timeline.items'] = timeline.length;
+      const firstArea = journal.areas.find((area) => area.parentId === null);
+      await measure('journal.timelineArea.ms', () =>
+        buildTimeline(timelineData, {
+          subject: firstArea ? { kind: 'area', id: firstArea.id } : null,
+          from: null,
+          to: null,
+        }),
+      );
+      const series = await measure('journal.measurements.ms', () =>
+        measurementSeries(journal.entries),
+      );
+      results['journal.measurementSeries'] = series.length;
+      const tests = await db.germinationTests.where('workspaceId').equals(ws).toArray();
+      const lotNames = new Map(views.lots.map(({ lot, name }) => [lot.id, name]));
+      const stats = await measure('stats.compute.ms', () =>
+        seasonStats({
+          season,
+          today: day,
+          groups: cultivation.groups,
+          events: cultivation.events,
+          plants: cultivation.plants,
+          plans: cultivation.plans,
+          tasks: cultivation.tasks,
+          lots: loaded.lots,
+          tests,
+          plantName: (ref) => library.byRef.get(ref)?.values.name ?? '?',
+          lotName: (lot) => lotNames.get(lot.id) ?? '?',
+          areaOf: (areaId) => {
+            const area = journal.areas.find((entry) => entry.id === areaId);
+            return area ? { id: area.id, name: area.name } : null;
+          },
+        }),
+      );
+      expect(stats.harvest.harvests).toBe(counts.harvests);
+      await measure('stats.csv.ms', () => statsCsv(stats, 'de'));
+      await measure('review.compute.ms', () => {
+        const photosOf = new Map<string, typeof journal.photos>();
+        for (const photo of journal.photos) {
+          if (!photo.entryId) continue;
+          photosOf.set(photo.entryId, [...(photosOf.get(photo.entryId) ?? []), photo]);
+        }
+        return {
+          highlights: highlights(stats),
+          photos: reviewPhotos(journal.entries, photosOf, season),
+          notes: reviewNotes(journal.entries, season),
+        };
+      });
+
       // Sicherung mit allen Fotos: Export, vollständige Prüfung beim Einlesen.
       const exported = await measure('backup.export.ms', () =>
-        exportBackup(db, { appVersion: '0.4.0-perf' }),
+        exportBackup(db, { appVersion: '0.5.0-perf' }),
       );
       results['backup.bytes'] = exported.blob.size;
       const bytes = await exported.blob.arrayBuffer();
@@ -433,7 +589,7 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
         createSnapshot({
           databaseName: db.name,
           toVersion: currentDatabaseVersion + 10,
-          appVersion: '0.4.0-perf',
+          appVersion: '0.5.0-perf',
           options: { indexedDB, IDBKeyRange },
           reason: 'before-migration',
         }),
@@ -481,7 +637,7 @@ describe.skipIf(!enabled)('Leistung mit realistischen Datenmengen', () => {
       results['sync.photoUpload.result'] = JSON.stringify(up);
       const down = await measure('sync.photoDownload.ms', () => b.engine.transferAttachments());
       results['sync.photoDownload.result'] = JSON.stringify(down);
-      expect(await b.db.blobs.count()).toBe(counts.photos);
+      expect(await b.db.blobs.count()).toBe(counts.photos + counts.journalPhotos);
     },
   );
 });

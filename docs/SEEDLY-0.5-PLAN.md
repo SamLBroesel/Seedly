@@ -63,6 +63,7 @@ Status: **Plan beschlossen 2026-12-17** (Auftraggeber: „ja, übernehmen. Die V
 
 - Leistung mit dem Datenbestand aus 0.4 plus z. B. 1 000 Tagebucheinträge, 300 Fotos, 2 000 Messwerte, 600 Ernten; RESULTS-0.5; Doku; Version 0.5.0.
 - **Gerätetest:** Checkliste 0.5 (Foto am Beet aufnehmen, Ernte mit Waage, Rückblick drucken, zwei Geräte).
+- **Umsetzung (2026-12-18):** Messläufe um 1 000 Tagebucheinträge, 300 Fotos, 2 000 Messwerte und 600 Ernten erweitert (Ernten an 200 von 300 Gruppen, damit Regelaufgaben bleiben), dazu Zeitleiste, Statistik und Rückblick in Node und Browser; 0.4.0 in Node am selben Tag zum Vergleich. Größenanzeige der Sicherungsvorschau lokalisiert. Ergebnisse, Befunde und Checkliste (Punkt 14: Update) in [RESULTS-0.5.md](RESULTS-0.5.md). Version 0.5.0.
 
 ## 4. Risiken
 

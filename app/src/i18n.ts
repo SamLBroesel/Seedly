@@ -682,7 +682,7 @@ const de = {
   'sync.issue.not-found':
     'Ein Foto konnte nicht übertragen werden. Seedly versucht es später erneut.',
   'backupFile.preview.photos': '{count} Fotos',
-  'backupFile.preview.photoBytes': 'Fotoinhalte: {size} MB.',
+  'backupFile.preview.photoBytes': 'Fotoinhalte: {size}.',
   'backupFile.preview.missingPhotos':
     '{count} Foto(s) sind ohne Inhalt gesichert (waren noch nicht geladen); der Abgleich lädt sie nach.',
   'notFound.heading': 'Seite nicht gefunden',
@@ -2065,7 +2065,7 @@ const en: Record<MessageKey, string> = {
   'sync.photosRejected': '{count} photo(s) in the cloud were damaged and were not used.',
   'sync.issue.not-found': 'A photo could not be transferred. Seedly will try again later.',
   'backupFile.preview.photos': '{count} photos',
-  'backupFile.preview.photoBytes': 'Photo contents: {size} MB.',
+  'backupFile.preview.photoBytes': 'Photo contents: {size}.',
   'backupFile.preview.missingPhotos':
     '{count} photo(s) are backed up without content (not loaded yet); sync will load them.',
   'notFound.heading': 'Page not found',

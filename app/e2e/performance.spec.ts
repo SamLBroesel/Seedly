@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 
 // 0.2 Schritt 4: Leistung im echten Browser mit realistischen Datenmengen (500 Chargen,
 // 5 000 Bewegungen, 200 Fotos; ab 0.3 Anbau und Kalender, ab 0.4 Planung, Einzelpflanzen, Regeln,
-// Etiketten). Läuft nur auf Anforderung: Die Sicherungsdatei erzeugt vorher
+// Etiketten, ab 0.5 Tagebuch, Statistik und Rückblick). Läuft nur auf Anforderung: Die Sicherungsdatei erzeugt vorher
 // der Messlauf in src/perf/performance.test.ts (SEEDLY_PERF=1, SEEDLY_PERF_OUT=<Ordner>):
 //   SEEDLY_PERF_OUT=<Ordner> npx playwright test performance
 // Im Projekt „mobile“ wird die CPU per DevTools vierfach gedrosselt (Näherung an ein
@@ -36,7 +36,7 @@ test('Wiederherstellen und Seiten mit großem Datenbestand', async ({ page }, te
     await page.getByTestId('import-backup').setInputFiles(join(outDir, 'perf.seedly'));
     await slow(preview).toContainText('Garten', { timeout: 300_000 });
   });
-  await slow(preview).toContainText('200');
+  await slow(preview).toContainText('500 Fotos');
   await measure('restore.apply.ms', async () => {
     await preview.getByTestId('restore-backup').click();
     await slow(page.getByTestId('restore-done')).toBeVisible({ timeout: 300_000 });
@@ -79,7 +79,9 @@ test('Wiederherstellen und Seiten mit großem Datenbestand', async ({ page }, te
   });
   await measure('group.page.ms', async () => {
     await page.getByTestId('group').first().getByRole('link').click();
-    await slow(page.getByTestId('event')).toHaveCount(10);
+    // 10 Ereignisse aus 0.3, bei geernteten Gruppen 3 Ernten aus 0.5.
+    await slow(page.getByTestId('event').first()).toBeVisible();
+    results['group.events'] = await page.getByTestId('event').count();
   });
   // 0.4: Eine einzeln geführte Gruppe und ihre Pflanzen (IDs direkt aus IndexedDB).
   const plants = await page.evaluate(
@@ -140,6 +142,28 @@ test('Wiederherstellen und Seiten mit großem Datenbestand', async ({ page }, te
     await page.goto('./#/suche');
     await page.getByTestId('global-search').fill('tomate');
     await slow(page.getByTestId('search-lots').locator('li').first()).toBeVisible();
+  });
+  // 0.5: Zeitleiste (1 000 Einträge und 3 600 Ereignisse, zuerst 50), weitere 50, Statistik und
+  // Rückblick der laufenden Saison (600 Ernten, Fotos aus dem Tagebuch).
+  await measure('journal.ms', async () => {
+    await page.goto('./#/garten/tagebuch');
+    await slow(page.getByTestId('journal-items').locator(':scope > li')).toHaveCount(50);
+    await slow(page.getByTestId('journal-more')).toBeVisible();
+  });
+  await measure('journal.more.ms', async () => {
+    await page.getByTestId('journal-more').click();
+    await slow(page.getByTestId('journal-items').locator(':scope > li')).toHaveCount(100);
+  });
+  await measure('statistics.ms', async () => {
+    await page.goto('./#/garten/statistik');
+    await slow(page.getByTestId('stats-overview')).toBeVisible();
+    await slow(page.getByTestId('stats-yield-plant')).toBeVisible();
+  });
+  const season = new Date().getFullYear();
+  await measure('review.ms', async () => {
+    await page.goto(`./#/garten/rueckblick?saison=${season}`);
+    await slow(page.getByTestId('review-summary')).toBeVisible();
+    await slow(page.getByTestId('review-photos').getByRole('img').first()).toBeVisible();
   });
   await page.goto('./#/einstellungen');
   await measure('backup.export.ms', async () => {

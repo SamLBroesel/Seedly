@@ -65,10 +65,10 @@ Branding-Assets werden vor `dev`/`build` aus `../assets/branding` kopiert (`scri
 
 ## Stand 0.5 (Plan: `docs/SEEDLY-0.5-PLAN.md`)
 
-| Schritt | Inhalt                                                                                   | Status             |
-| ------- | ---------------------------------------------------------------------------------------- | ------------------ |
-| 1       | Tagebuch mit Fotos (Schema v12), Reiter „Tagebuch“ im Garten, Zeitleiste mit Ereignissen | automatisiert grün |
-| 2       | Ernte (Qualität, Verwendung, kg) und Messwerte                                           | automatisiert grün |
-| 3       | Statistik mit Diagrammen und CSV                                                         | automatisiert grün |
-| 4       | Saisonrückblick (druckbar)                                                               | automatisiert grün |
-| 5       | Abschluss 0.5: Leistungsmessung, `docs/RESULTS-0.5.md`, Version 0.5.0; Gerätetest 0.5    | offen              |
+| Schritt | Inhalt                                                                                   | Status                               |
+| ------- | ---------------------------------------------------------------------------------------- | ------------------------------------ |
+| 1       | Tagebuch mit Fotos (Schema v12), Reiter „Tagebuch“ im Garten, Zeitleiste mit Ereignissen | automatisiert grün                   |
+| 2       | Ernte (Qualität, Verwendung, kg) und Messwerte                                           | automatisiert grün                   |
+| 3       | Statistik mit Diagrammen und CSV                                                         | automatisiert grün                   |
+| 4       | Saisonrückblick (druckbar)                                                               | automatisiert grün                   |
+| 5       | Abschluss 0.5: Leistungsmessung, `docs/RESULTS-0.5.md`, Version 0.5.0; Gerätetest 0.5    | automatisiert grün, Gerätetest offen |
